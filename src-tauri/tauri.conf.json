@@ -1,0 +1,25 @@
+{
+  "productName": "Liner",
+  "version": "0.1.0",
+  "identifier": "com.pbjorklund.liner",
+  "build": {
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Liner",
+        "width": 1080,
+        "height": 840,
+        "minWidth": 375,
+        "minHeight": 520
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; object-src 'none'; img-src https: data:; base-uri 'none'"
+    }
+  },
+  "bundle": {
+    "active": false
+  }
+}
