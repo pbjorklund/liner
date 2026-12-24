@@ -35,7 +35,7 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
   });
   t.after(() => browser.close());
   const context = await browser.newContext({
-    viewport: { width: 480, height: 750 },
+    viewport: { width: 980, height: 750 },
   });
   const page = await context.newPage();
   page.setDefaultTimeout(4500);
@@ -58,7 +58,12 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
       if (window.extraNotes && args.song)
         return [
           { id: 11, fragment: "Third marker", body: "Future note" },
-          { id: 10, fragment: "Second marker continued", body: "Next note" },
+          {
+            id: 10,
+            fragment: "Second marker continued",
+            body: "Next note",
+            url: "https://genius.com/10",
+          },
           { id: 9, fragment: "First marker", body: "First note" },
           { id: 13, fragment: "unmatched", body: "Unmatched note" },
         ];
@@ -83,22 +88,32 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
             { id: 10, fragment: "second", body: "Next note" },
           ];
     }
+    window.seeks = [];
+    function scan(args) {
+      return window.removed
+        ? {}
+        : {
+            "Fixture - Added.lrc": [
+              "v1",
+              args.known["Fixture - Added.lrc"]
+                ? null
+                : "[00:00]Connected line",
+            ],
+          };
+    }
     window.__TAURI_INTERNALS__ = {
       invoke: async (cmd, args) => {
         switch (cmd) {
           case "library_folder":
             return args.action === "choose" ? "/fixture" : null;
           case "scan_folder":
-            return window.removed
-              ? {}
-              : {
-                  "Fixture - Added.lrc": [
-                    "v1",
-                    args.known["Fixture - Added.lrc"]
-                      ? null
-                      : "[00:00]Connected line",
-                  ],
-                };
+            return scan(args);
+          case "seek":
+            window.seeks.push(args);
+            if (window.rejectSeek)
+              throw Error("SONE cannot seek in this track.");
+            window.track.position = args.positionMs;
+            return;
           case "set_secret":
             if (window.locked) throw Error("Unlock your login keyring");
             window.saved = args.value;
@@ -129,7 +144,7 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
     window.extraNotes = true;
     localStorage.setItem(
       'liner:"1"',
-      "[00:01]First marker\n[00:03]Second marker\n[00:04]Continued\n[00:05]Gap\n[00:06]Third marker",
+      "[00:01]First marker\n[00:03]Second marker\n[00:04]Continued\n[00:05]Gap\n[00:06]Third marker\n[00:07]Fourth marker\n[00:08]Fifth marker\n[00:09]End",
     );
   });
   await handsFree.goto(server.resolvedUrls.local[0]);
@@ -145,7 +160,6 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
     "First note",
     "Next note",
     "Future note",
-    "Unmatched note",
   ]);
   assert.equal(await pane.locator(".summary").count(), 0);
   assert.equal(
@@ -175,20 +189,77 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
     );
   }
   await checkCenter();
+  assert.equal(
+    await handsFree.getByRole("button", { name: /Genius/ }).count(),
+    1,
+  );
+  await handsFree.locator(".mast .genius-link").click();
+  assert.equal(
+    await handsFree.evaluate(() => window.opened),
+    "https://genius.com/test",
+  );
+  assert.equal(await pane.getByText("Unmatched note").count(), 0);
+  assert.equal(await pane.locator(".pinned").count(), 0);
+  await handsFree.locator(".lines").focus();
+  await handsFree.keyboard.press("End");
+  await handsFree.waitForFunction(() => {
+    const box = document.querySelector(".lines");
+    return box.scrollHeight - box.clientHeight - box.scrollTop < 1;
+  });
+  await pane.getByText("Next note").click();
+  await handsFree.getByText("Pinned at 0:03").waitFor();
+  assert.equal(await handsFree.locator(".row.pinned").count(), 2);
+  await handsFree.waitForFunction(
+    () => {
+      const mid = (selector) => {
+        const r = document.querySelector(selector).getBoundingClientRect();
+        return r.top + r.height / 2;
+      };
+      return Math.abs(mid(".passage-mark.pinned") - mid(".lines")) < 2;
+    },
+    null,
+    { timeout: 3000 },
+  );
+  assert.deepEqual(await handsFree.evaluate(() => window.seeks), []);
+  await handsFree.getByText("Resume live").click();
   await handsFree.evaluate(() => {
     window.track.playing = false;
     window.track.position = 3200;
   });
   await activeNote.getByText("Next note").waitFor();
   await checkCenter();
-  assert.deepEqual(await handsFree.locator(".linked .mark").allTextContents(), [
-    "2",
-    "2",
-  ]);
+  const passage = handsFree.getByRole("button", {
+    name: "Footnote 2",
+    exact: true,
+  });
+  async function checkPassage() {
+    assert.equal(await passage.count(), 1);
+    const first = await handsFree.locator('[data-line="1"]').boundingBox();
+    const last = await handsFree.locator('[data-line="2"]').boundingBox();
+    const mark = await passage.boundingBox();
+    assert.ok(
+      Math.abs(
+        (first.y + last.y + last.height) / 2 - (mark.y + mark.height / 2),
+      ) < 1,
+    );
+    assert.equal(await handsFree.locator(".row.linked").count(), 2);
+  }
+  await checkPassage();
   assert.equal(await activeNote.locator(".reference").innerText(), "2");
   await handsFree.evaluate(() => (window.track.position = 4100));
   await handsFree.locator(".live").getByText("Continued").waitFor();
   await checkCenter();
+  await checkPassage();
+  await passage.click();
+  await handsFree.getByText("Pinned at 0:03").waitFor();
+  assert.equal(await handsFree.locator(".row.pinned").count(), 2);
+  assert.deepEqual(await handsFree.evaluate(() => window.seeks), []);
+  await handsFree.getByText("Continued", { exact: true }).click();
+  await handsFree.locator(".row.pinned").first().waitFor({ state: "detached" });
+  assert.equal(
+    await handsFree.evaluate(() => window.seeks.at(-1).positionMs),
+    4000,
+  );
   await pane.focus();
   await handsFree.keyboard.press("End");
   await handsFree.getByText("Resume live").waitFor();
@@ -205,7 +276,7 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
   await handsFree.evaluate(() => (window.track.position = 5100));
   await handsFree.locator(".live").getByText("Gap").waitFor();
   assert.equal(await activeNote.count(), 0);
-  assert.equal(await pane.locator("article").count(), 4);
+  assert.equal(await pane.locator("article").count(), 3);
   await handsFree.evaluate(() => (window.track.position = 1050));
   await activeNote.getByText("First note").waitFor();
   await checkCenter();
@@ -217,6 +288,28 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
     .waitFor();
   await handsFree.keyboard.press("Escape");
   await handsFree.getByRole("dialog").waitFor({ state: "hidden" });
+  await handsFree.setViewportSize({ width: 390, height: 540 });
+  await handsFree.locator(".continuous").waitFor();
+  assert.equal(await pane.count(), 0);
+  assert.equal(await handsFree.locator(".inline-note[open]").count(), 3);
+  await handsFree
+    .locator('[data-line="2"] + details')
+    .getByText("Next note")
+    .waitFor();
+  await handsFree.locator(".inline-note summary").first().click();
+  assert.equal(await handsFree.locator(".inline-note[open]").count(), 2);
+  await handsFree.getByText("Collapse all").click();
+  assert.equal(await handsFree.locator(".inline-note[open]").count(), 0);
+  await handsFree.getByText("Expand all").click();
+  assert.equal(await handsFree.locator(".inline-note[open]").count(), 3);
+  await handsFree.evaluate(() =>
+    window.scrollTo(0, document.body.scrollHeight),
+  );
+  assert.ok(
+    await handsFree
+      .locator(".track-header")
+      .evaluate((el) => el.getBoundingClientRect().bottom <= 0),
+  );
   await handsFree.evaluate(() => localStorage.removeItem('liner:"1"'));
   await handsFree.close();
   await page.goto(server.resolvedUrls.local[0]);
@@ -254,7 +347,7 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
   await page.getByRole("dialog").getByText("Album overview text").waitFor();
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.setViewportSize({ width: 1080, height: 840 });
-  const activeLine = page.locator(".row.live button");
+  const activeLine = page.locator(".row.live .line");
   assert.ok(
     (await rail.boundingBox()).x >
       (await activeLine.boundingBox()).x +
@@ -268,7 +361,8 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
     .locator("article:not([aria-current])")
     .getByText("First note")
     .waitFor();
-  await page.getByText("First marker").click();
+  await page.getByRole("button", { name: "Footnote 1", exact: true }).click();
+  assert.deepEqual(await page.evaluate(() => window.seeks), []);
   await page.getByText("Pinned at 0:01").waitFor();
   await rail.locator(".note.pinned").getByText("First note").waitFor();
   await note("Next note");
@@ -293,13 +387,15 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
   await rail.locator(".note.pinned .live-label").waitFor();
   await page.evaluate(() => (window.track.position = 3200));
   await note("Next note");
-  await page.setViewportSize({ width: 480, height: 750 });
-  assert.equal(await page.locator(".footnote-link").isVisible(), false);
   await page.getByText("Resume live").click();
   assert.equal(await page.locator(".pinned").count(), 0);
   await note("Next note");
-  await page.evaluate(() => (window.track.position = 1100));
+  await page.getByText("First marker").click();
   await note("First note");
+  assert.deepEqual(await page.evaluate(() => window.seeks), [
+    { trackId: "1", positionMs: 1000 },
+  ]);
+  assert.equal(await page.locator(".pinned").count(), 0);
   await options.click();
   await page.getByRole("button", { name: /All notes/ }).click();
   assert.deepEqual(await page.locator(".notes .reference").allTextContents(), [
@@ -308,7 +404,6 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
   ]);
   await options.click();
   await page.getByRole("button", { name: "Live lines" }).click();
-  await options.click();
   await page.getByRole("button", { name: "Genius", exact: true }).click();
   assert.equal(
     await page.evaluate(() => window.opened),
@@ -328,6 +423,7 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.evaluate(() => {
     window.track.playing = false;
+    window.track.position = 1100;
     window.track.id = "2";
     window.track.title = "New song";
   });
@@ -338,7 +434,18 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
   await current.filter({ hasText: "Library A" }).waitFor();
   await options.click();
   await page.getByText("Earlier", { exact: true }).click();
+  await page.keyboard.press("Escape");
   await current.filter({ hasText: "Library B" }).waitFor();
+  await page.getByText("Library A", { exact: true }).click();
+  await current.filter({ hasText: "Library A" }).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.seeks.at(-1)), {
+    trackId: "2",
+    positionMs: 900,
+  });
+  assert.equal(await page.evaluate(() => window.track.playing), false);
+  await page.evaluate(() => (window.rejectSeek = true));
+  await page.getByText("Library B", { exact: true }).click();
+  await page.getByText("SONE cannot seek in this track.").waitFor();
   await page.reload();
   await current.filter({ hasText: "First marker" }).waitFor();
   await page.evaluate(() => {

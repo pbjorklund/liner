@@ -1,0 +1,126 @@
+package com.pbjorklund.liner;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import java.io.*;
+import java.net.*;
+import org.json.*;
+
+final class Genius {
+  static final class UserError extends Exception {
+    UserError(String message) {
+      super(message);
+    }
+  }
+  static Object call(Context context, String action, String value) throws Exception {
+    SharedPreferences prefs = context.getSharedPreferences("genius", Context.MODE_PRIVATE);
+    if (action.equals("save")) {
+      Token.save(prefs, value);
+      return !value.isEmpty();
+    }
+    String token = Token.read(prefs);
+    if (action.equals("connected"))
+      return !token.isEmpty();
+    if (token.isEmpty())
+      throw new UserError("Connect Genius first.");
+    if (action.equals("search"))
+      return search(token, value);
+    long id = Long.parseLong(value);
+    if (action.equals("notes"))
+      return notes(token, id);
+    if (!action.equals("album") && !action.equals("song"))
+      throw new UserError("Unknown request.");
+    JSONObject item = get(token, action + "s/" + id + "?text_format=plain").getJSONObject(action);
+    JSONObject details = new JSONObject();
+    JSONObject description = item.optJSONObject("description");
+    if (description != null)
+      details.put("description", description.optString("plain", ""));
+    details.put("url", item.optString("url"));
+    details.put(
+        "date", item.optString("release_date_for_display", item.optString("release_date", "")));
+    JSONObject album = item.optJSONObject("album");
+    if (album != null) {
+      details.put("albumId", album.optLong("id")).put("albumName", album.optString("name"));
+      if (!album.isNull("cover_art_url"))
+        details.put("cover", album.getString("cover_art_url"));
+      JSONObject artist = album.optJSONObject("artist");
+      if (artist != null)
+        details.put("albumArtist", artist.optString("name"));
+    }
+    return details;
+  }
+  private static JSONArray search(String token, String query) throws Exception {
+    JSONArray hits = get(token, "search?q=" + Uri.encode(query)).getJSONArray("hits"),
+              results = new JSONArray();
+    for (int i = 0; i < hits.length(); i++) {
+      JSONObject row = hits.getJSONObject(i).getJSONObject("result");
+      if (!row.has("title") || !row.has("primary_artist"))
+        continue;
+      results.put(new JSONObject()
+              .put("id", row.getLong("id"))
+              .put("title", row.getString("title"))
+              .put("artist", row.getJSONObject("primary_artist").getString("name"))
+              .put("url", row.optString("url")));
+    }
+    return results;
+  }
+  private static JSONArray notes(String token, long id) throws Exception {
+    JSONArray results = new JSONArray();
+    for (int page = 1; page <= 20; page++) {
+      JSONArray rows =
+          get(token, "referents?song_id=" + id + "&text_format=plain&per_page=50&page=" + page)
+              .getJSONArray("referents");
+      for (int i = 0; i < rows.length(); i++) {
+        JSONObject row = rows.getJSONObject(i);
+        if ("description".equals(row.optString("classification")))
+          continue;
+        JSONArray annotations = row.getJSONArray("annotations");
+        for (int j = 0; j < annotations.length(); j++) {
+          JSONObject note = annotations.getJSONObject(j);
+          String body = note.getJSONObject("body").optString("plain", "");
+          if (body.isEmpty())
+            continue;
+          JSONArray authors = note.optJSONArray("authors");
+          JSONObject author = authors == null ? null : authors.optJSONObject(0);
+          JSONObject user = author == null ? null : author.optJSONObject("user");
+          results.put(new JSONObject()
+                  .put("id", note.getLong("id"))
+                  .put("fragment", row.optString("fragment"))
+                  .put("body", body)
+                  .put("url", note.optString("url"))
+                  .put("author", user == null ? "" : user.optString("name")));
+        }
+      }
+      if (rows.length() < 50)
+        break;
+    }
+    return results;
+  }
+  private static JSONObject get(String token, String path) throws Exception {
+    HttpURLConnection conn =
+        (HttpURLConnection) new URL("https://api.genius.com/" + path).openConnection();
+    conn.setInstanceFollowRedirects(false);
+    conn.setConnectTimeout(10000);
+    conn.setReadTimeout(15000);
+    conn.setRequestProperty("Authorization", "Bearer " + token);
+    try {
+      int code = conn.getResponseCode();
+      if (code == 401 || code == 403)
+        throw new UserError("Genius rejected access. Check your token.");
+      if (code != 200)
+        throw new UserError("Genius returned HTTP " + code + ". Try again later.");
+      try (BufferedReader reader =
+               new BufferedReader(new InputStreamReader(conn.getInputStream(), UTF_8))) {
+        StringBuilder data = new StringBuilder();
+        String line;
+        while ((line = reader.readLine()) != null) data.append(line);
+        return new JSONObject(data.toString()).getJSONObject("response");
+      }
+    } finally {
+      conn.disconnect();
+    }
+  }
+}

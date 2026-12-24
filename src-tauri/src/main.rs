@@ -2,21 +2,26 @@ use serde_json::{json, Value};
 use std::{collections::HashMap, process::Command, time::Duration};
 use zbus::{proxy::CacheProperties, zvariant::OwnedValue, Connection, Proxy};
 
+mod artwork;
 mod credentials;
 mod folder;
 mod lyrics;
+mod seek;
 mod theme;
 mod title_bar;
 const SONE: &str = "org.mpris.MediaPlayer2.io.github.lullabyX.sone";
 
-async fn snapshot(bus: &Connection) -> zbus::Result<Value> {
-    let player: Proxy<'_> = zbus::proxy::Builder::new(bus)
+async fn player_proxy(bus: &Connection) -> zbus::Result<Proxy<'_>> {
+    zbus::proxy::Builder::new(bus)
         .destination(SONE)?
         .path("/org/mpris/MediaPlayer2")?
         .interface("org.mpris.MediaPlayer2.Player")?
         .cache_properties(CacheProperties::No)
         .build()
-        .await?;
+        .await
+}
+async fn snapshot(bus: &Connection) -> zbus::Result<Value> {
+    let player = player_proxy(bus).await?;
     let mut meta: HashMap<String, OwnedValue> = player.get_property("Metadata").await?;
     let art = meta
         .remove("mpris:artUrl")
@@ -31,11 +36,17 @@ async fn snapshot(bus: &Connection) -> zbus::Result<Value> {
     let title = take("xesam:title");
     let url = take("xesam:url");
     let album = take("xesam:album");
+    let date = take("xesam:contentCreated");
     if title.is_empty() {
         return Ok(Value::Null);
     }
     let artist = meta
         .remove("xesam:artist")
+        .and_then(|v| Vec::<String>::try_from(v).ok())
+        .unwrap_or_default()
+        .join(", ");
+    let album_artist = meta
+        .remove("xesam:albumArtist")
         .and_then(|v| Vec::<String>::try_from(v).ok())
         .unwrap_or_default()
         .join(", ");
@@ -46,7 +57,7 @@ async fn snapshot(bus: &Connection) -> zbus::Result<Value> {
     let position: i64 = player.get_property("Position").await?;
     let status: String = player.get_property("PlaybackStatus").await?;
     Ok(
-        json!({"title":title,"artist":artist,"album":album,"id":url,"art":art,"duration":length/1000,"position":position/1000,"playing":status=="Playing"}),
+        json!({"title":title,"artist":artist,"album":album,"albumArtist":album_artist,"date":date,"id":url,"art":art,"duration":length/1000,"position":position/1000,"playing":status=="Playing"}),
     )
 }
 #[tauri::command]
@@ -90,7 +101,7 @@ async fn genius(
         return Ok(json!({
           "description":description,"url":item["url"],
           "albumId":item["album"]["id"],"albumName":item["album"]["name"],
-          "date":item["release_date_for_display"],"artist":item["artist"]["name"],"name":item["name"]
+          "date":item["release_date_for_display"].as_str().or_else(||item["release_date"].as_str()),"artist":item["artist"]["name"],"name":item["name"]
         }));
     }
     if let Some(q) = query {
@@ -217,6 +228,8 @@ fn main() {
         .manage(http)
         .invoke_handler(tauri::generate_handler![
             playback,
+            artwork::artwork,
+            seek::seek,
             genius,
             credentials::has_token,
             open_genius,

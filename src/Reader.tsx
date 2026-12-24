@@ -1,33 +1,58 @@
+import { AnnotationBody } from "./AnnotationBody.tsx";
 import { useMemo, useRef, useState } from "react";
+import { MobileReader, useCompact } from "./MobileReader.tsx";
 import { FootnoteLink } from "./FootnoteLink.tsx";
 import { LocateFixed, Pin, AudioLines } from "lucide-react";
-import { align, parseLrc, type Note } from "./timing.ts";
+import { type Reading, passages, type Passage, type Note } from "./timing.ts";
 
 import { scrollHandlers, useFollow } from "./useFollow.ts";
 function Annotation({
+  passage,
+  showPassage,
   highlighted,
   pinned,
   at,
   number,
   note,
-  open,
 }: {
+  passage?: Passage;
+  showPassage: (p: Passage) => void;
   highlighted: boolean;
   pinned: boolean;
   at?: number;
   number: number;
   note: Note;
-  open: (url: string) => void;
 }) {
   return (
     <article
       className={pinned ? "note pinned" : "note"}
+      data-navigable={passage ? true : undefined}
+      onClick={(event) => {
+        if (
+          !passage ||
+          (event.target as Element).closest("button") ||
+          window.getSelection()?.isCollapsed === false
+        )
+          return;
+        showPassage(passage);
+      }}
       aria-current={highlighted ? "true" : undefined}
     >
       <header>
-        <span className="reference" aria-label={"Footnote " + number}>
-          {number}
-        </span>
+        {passage ? (
+          <button
+            className="reference"
+            aria-label={"Show lyrics for footnote " + number}
+            title="Show matching lyrics"
+            onClick={() => showPassage(passage)}
+          >
+            {number}
+          </button>
+        ) : (
+          <span className="reference" aria-label={"Footnote " + number}>
+            {number}
+          </span>
+        )}
         {at !== undefined && <time>{stamp(at)}</time>}
         {pinned && (
           <strong className="pin-label">
@@ -40,9 +65,8 @@ function Annotation({
           </strong>
         )}
         <span className="by">{note.author || "Genius community"}</span>
-        {note.url && <button onClick={() => open(note.url)}>Genius ↗</button>}
       </header>
-      <div className="body">{note.body}</div>
+      <AnnotationBody text={note.body} />
     </article>
   );
 }
@@ -65,47 +89,109 @@ function verseClass(
     pinned ? "pinned" : "",
   ].join(" ");
 }
+function contains(p: Passage, index: number) {
+  return p.start <= index && index <= p.end;
+}
+function PassageMarks({
+  spans,
+  linked,
+  locked,
+  numbers,
+  pin,
+}: {
+  spans: Passage[];
+  linked: Passage[];
+  locked: Passage | null;
+  numbers: Map<number, number>;
+  pin: (p: Passage) => void;
+}) {
+  return spans.map((p) => {
+    const number = numbers.get(p.note.id);
+    return (
+      <div
+        key={p.start + ":" + p.note.id}
+        className={
+          "passage-mark" +
+          (linked.includes(p) ? " linked" : "") +
+          (locked === p ? " pinned" : "")
+        }
+        data-note={p.note.id}
+        data-multiline={p.end > p.start}
+        style={{
+          gridRow: p.start + 1 + " / " + (p.end + 2),
+          // Implicit columns before the single explicit lyric column.
+          gridColumn: -3 - p.lane,
+        }}
+      >
+        <button
+          className="mark"
+          aria-label={"Footnote " + number}
+          aria-pressed={locked === p}
+          title="Pin or unpin annotation"
+          onClick={() => pin(p)}
+        >
+          {number}
+        </button>
+      </div>
+    );
+  });
+}
+function usePassages(aligned: Note[][], current: number) {
+  const spans = useMemo(() => passages(aligned), [aligned]);
+  const [selection, setLocked] = useState<Passage | null>(null);
+  const locked = selection && spans.includes(selection) ? selection : null;
+  const active = locked?.start ?? current;
+  const linkedSpans = locked
+    ? [locked]
+    : spans.filter((p) => contains(p, active));
+  const selected = locked ? [locked.note] : notesFor(aligned, active);
+  return { spans, locked, setLocked, active, linkedSpans, selected };
+}
 function notesFor(aligned: Note[][], index: number) {
   return aligned[index] ?? [];
+}
+// Prefer the occurrence closest to playback when a chorus repeats.
+function nearestPassages(spans: Passage[], current: number, split: boolean) {
+  const result = new Map<number, Passage>();
+  if (!split) return result;
+  const distance = (p: Passage) =>
+    Math.max(0, p.start - current, current - p.end);
+  for (const span of spans) {
+    const previous = result.get(span.note.id);
+    if (!previous || distance(span) < distance(previous))
+      result.set(span.note.id, span);
+  }
+  return result;
 }
 function targetIndex(active: number, selected: Note[]) {
   return active < 0 ? -1 : selected[0]?.id;
 }
-export function Reader({
-  source,
+export function Reader(props: React.ComponentProps<typeof DesktopReader>) {
+  const compact = useCompact();
+  if (compact && !props.children) return <MobileReader {...props} />;
+  return <DesktopReader {...props} />;
+}
+function DesktopReader({
+  seek,
+  offset,
+  reading,
   position,
-  notes,
-  open,
   children,
   allNotes,
 }: {
+  seek: (at: number) => Promise<boolean>;
+  offset: number;
   allNotes: boolean;
-  source: string;
+  reading: Reading;
   position: number;
-  notes: Note[];
   children?: React.ReactNode;
-  open: (url: string) => void;
 }) {
-  const lines = useMemo(() => parseLrc(source), [source]);
-  const aligned = useMemo(() => align(lines, notes), [lines, notes]);
-  // Number by first appearance, not Genius API order. Repeated passages reuse the same number.
-  const ordered = useMemo(
-    () =>
-      Array.from(
-        new Map([...aligned.flat(), ...notes].map((n) => [n.id, n])).values(),
-      ),
-    [aligned, notes],
-  );
-  const numbers = useMemo(
-    () => new Map(ordered.map((n, i) => [n.id, i + 1])),
-    [ordered],
-  );
-  const [locked, setLocked] = useState<number | null>(null);
+  const { lines, aligned, ordered, numbers } = reading;
   const current = lines.findLastIndex((l) => l.at <= position);
-  const active = locked ?? current;
+  const { spans, locked, setLocked, active, linkedSpans, selected } =
+    usePassages(aligned, current);
   const [readingLyrics, setReadingLyrics] = useState(false);
   const [browsing, setBrowsing] = useState(false);
-  const selected = notesFor(aligned, active);
   const liveNotes = notesFor(aligned, current);
   const pinned = locked !== null;
   function resume() {
@@ -113,13 +199,21 @@ export function Reader({
     setBrowsing(false);
     setReadingLyrics(false);
   }
-  function pin(i: number) {
+  function pin(p: Passage) {
     resume();
-    if (i !== locked) setLocked(i);
+    if (p !== locked) setLocked(p);
   }
   const container = useRef<HTMLElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const split = !allNotes && ordered.length > 0;
+  const destinations = useMemo(
+    () => nearestPassages(spans, current, split),
+    [spans, current, split],
+  );
+  function showPassage(p: Passage) {
+    setReadingLyrics(false);
+    setLocked(p);
+  }
   const starts = useMemo(() => {
     const map = new Map<number, number>();
     aligned.forEach((row, i) =>
@@ -129,7 +223,13 @@ export function Reader({
     );
     return map;
   }, [aligned, lines]);
-  useFollow(container, ".active", active, readingLyrics || allNotes, aligned);
+  useFollow(
+    container,
+    pinned ? ".passage-mark.pinned" : ".active",
+    active,
+    readingLyrics || allNotes,
+    aligned,
+  );
   useFollow(
     rail,
     pinned ? ".note.pinned header" : ".note[aria-current] header",
@@ -152,9 +252,7 @@ export function Reader({
               <div className="verse">
                 {lines.map((line, i) => {
                   const live = i === current;
-                  const linked = aligned[i].some((note) =>
-                    selected.includes(note),
-                  );
+                  const linked = linkedSpans.some((p) => contains(p, i));
                   const distance = Math.min(Math.abs(i - active), 6);
                   return (
                     <div
@@ -164,10 +262,11 @@ export function Reader({
                         live,
                         linked,
                         i === active,
-                        i === locked,
+                        linked && pinned,
                       )}
                       style={
                         {
+                          gridRow: i + 1,
                           "--d": distance,
                         } as React.CSSProperties
                       }
@@ -175,31 +274,38 @@ export function Reader({
                       <button
                         className="line"
                         aria-current={live ? "true" : undefined}
-                        aria-pressed={i === locked}
-                        onClick={() => pin(i)}
+                        title={"Seek in SONE to " + stamp(line.at + offset)}
+                        onClick={() =>
+                          void seek(line.at).then((ok) => {
+                            if (ok) resume();
+                          })
+                        }
                       >
-                        {i === locked && (
+                        {i === locked?.start && (
                           <Pin className="line-pin" aria-hidden="true" />
                         )}
                         <span>{line.text || "♪"}</span>
-                        {aligned[i].map((note) => (
-                          <sup
-                            className="mark"
-                            key={note.id}
-                            aria-label={"Footnote " + numbers.get(note.id)}
-                          >
-                            {numbers.get(note.id)}
-                          </sup>
-                        ))}
                       </button>
                     </div>
                   );
                 })}
+                <PassageMarks
+                  spans={spans}
+                  linked={linkedSpans}
+                  locked={locked}
+                  numbers={numbers}
+                  pin={pin}
+                />
               </div>
             </section>
           ))}
         {split && selected.length > 0 && (
-          <FootnoteLink pinned={pinned} line={active} key={selected[0].id} />
+          <FootnoteLink
+            pinned={pinned}
+            line={active}
+            noteId={selected[0].id}
+            key={selected[0].id}
+          />
         )}
         {ordered.length > 0 && (
           <div
@@ -214,12 +320,13 @@ export function Reader({
               {ordered.map((note, index) => (
                 <Annotation
                   key={note.id}
+                  passage={destinations.get(note.id)}
+                  showPassage={showPassage}
                   number={index + 1}
                   highlighted={liveNotes.includes(note)}
                   pinned={pinned && selected.includes(note)}
                   at={starts.get(note.id)}
                   note={note}
-                  open={open}
                 />
               ))}
             </div>
@@ -227,7 +334,7 @@ export function Reader({
         )}
       </div>
       <ReadingStatus
-        pinnedAt={locked === null ? null : lines[locked].at}
+        pinnedAt={locked === null ? null : lines[locked.start].at}
         browsing={readingLyrics || browsing}
         resume={resume}
       />

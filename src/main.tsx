@@ -8,8 +8,10 @@ import { collection, importFiles, resolve } from "./library.ts";
 import { useEffect, useState, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
-import { ArrowUpRight, AudioLines, FilePlus, Settings2 } from "lucide-react";
+import { Mast } from "./Mast.tsx";
+import { FilePlus } from "lucide-react";
 import {
+  reading,
   autoMatch,
   parseLrc,
   type Note,
@@ -20,7 +22,6 @@ import { TrackOptions, ReadingControls } from "./TrackOptions.tsx";
 import { Insights } from "./Insights.tsx";
 import { Reader } from "./Reader.tsx";
 import "./style.css";
-import { NowPlaying } from "./NowPlaying.tsx";
 type Library = Awaited<ReturnType<typeof collection>>;
 function App() {
   useTheme();
@@ -80,17 +81,6 @@ function App() {
   }, []);
   return (
     <main>
-      <header className="mast">
-        <b>
-          <AudioLines /> Liner
-        </b>
-        <span className={track?.playing ? "on" : ""}>
-          {track?.playing ? "Playing" : track ? "Paused" : "Waiting"} · SONE
-        </span>
-        <button aria-label="Settings" onClick={() => setSettings(!settings)}>
-          <Settings2 />
-        </button>
-      </header>
       {!settings && account.error && <p role="alert">{account.error}</p>}
       {folder.error && <p role="alert">{folder.error}</p>}
       {settings && (
@@ -206,7 +196,10 @@ function App() {
           connect={() => setSettings(true)}
         />
       ) : (
-        <p className="empty">{status}</p>
+        <>
+          <Mast status="Waiting · SONE" settings={() => setSettings(true)} />
+          <p className="empty">{status}</p>
+        </>
       )}
     </main>
   );
@@ -252,6 +245,7 @@ function Session({
     [message, setMessage] = useState(""),
     [choose, setChoose] = useState(false),
     [retry, setRetry] = useState(0);
+  const model = useMemo(() => reading(source ?? "", notes), [source, notes]);
   const query = track.artist + " " + track.title;
   useEffect(() => {
     let live = true;
@@ -303,6 +297,19 @@ function Session({
       live = false;
     };
   }, [song, revision]);
+  async function seek(at: number) {
+    setProblem("");
+    try {
+      await invoke("seek", {
+        trackId: track.id,
+        positionMs: Math.max(0, at + offset),
+      });
+      return true;
+    } catch (error) {
+      setProblem(String(error));
+      return false;
+    }
+  }
   function open(url: string) {
     invoke("open_genius", { url }).catch((e) => setProblem(String(e)));
   }
@@ -324,33 +331,29 @@ function Session({
   }
   return (
     <>
+      <Mast
+        status={track.playing ? "Playing · SONE" : "Paused · SONE"}
+        playing={track.playing}
+        settings={connect}
+        genius={() =>
+          open(
+            song?.url ||
+              "https://genius.com/search?q=" + encodeURIComponent(query),
+          )
+        }
+        linkTitle={song ? "Open song on Genius" : "Search Genius"}
+      />
       <header className="track-header">
-        <NowPlaying
-          track={track}
-          position={timerClock.read(performance.now())}
-        />
         <Insights
+          position={timerClock.read(performance.now())}
           key={song?.id}
           id={song?.id}
           revision={revision}
           track={track}
-          open={open}
         />
         <TrackOptions>
           {" "}
           <nav className="actions utility">
-            <button
-              className={song ? "primary" : "ghost"}
-              onClick={() =>
-                open(
-                  song?.url ??
-                    "https://genius.com/search?q=" + encodeURIComponent(query),
-                )
-              }
-            >
-              {song ? "Genius" : "Search Genius"}
-              <ArrowUpRight />
-            </button>
             <label className="ghost">
               <FilePlus />
               {source ? "Replace LRC" : "Add LRC"}
@@ -405,7 +408,7 @@ function Session({
           <ReadingControls
             source={source}
             manual={manual}
-            notesCount={notes.length}
+            notesCount={model.ordered.length}
             mode={mode}
             setMode={setMode}
             filename={matchFile?.name}
@@ -426,11 +429,11 @@ function Session({
       )}
       <Reader
         key={source || "empty"}
-        source={source || ""}
-        notes={notes}
-        allNotes={notes.length > 0 && (!source || mode === "all")}
-        open={open}
+        reading={model}
+        allNotes={model.ordered.length > 0 && (!source || mode === "all")}
         position={timerClock.read(performance.now()) - offset}
+        seek={seek}
+        offset={offset}
       >
         {synced.state === "loading" && !source ? (
           <div className="lines" aria-busy="true">

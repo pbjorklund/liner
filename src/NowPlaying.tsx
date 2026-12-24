@@ -1,3 +1,5 @@
+import { Cover } from "./Cover.tsx";
+import { ReleaseDate } from "./ReleaseDate.tsx";
 import type { Track } from "./timing.ts";
 const clock = (ms: number) =>
   Math.floor(ms / 60000) +
@@ -6,14 +8,21 @@ const clock = (ms: number) =>
 export function NowPlaying({
   track,
   position,
+  songDate,
 }: {
+  songDate?: string;
   track: Track;
   position: number;
 }) {
   return (
     <div className="song">
       {track.art ? (
-        <img className="cover" src={track.art} alt="" />
+        <Cover
+          key={track.art}
+          src={track.art}
+          album={track.album}
+          artist={track.albumArtist || track.artist}
+        />
       ) : (
         <div className="cover blank" aria-hidden="true">
           ♪
@@ -22,8 +31,11 @@ export function NowPlaying({
       <div>
         <h1>{track.title}</h1>
         <p>
-          {track.artist}
-          {track.album ? " · " + track.album : ""}
+          <span>
+            {track.artist}
+            {track.album ? " · " + track.album : ""}
+          </span>
+          <ReleaseDate date={songDate?.trim() || track.date} />
         </p>
         <div className="time">
           <span>{clock(position)}</span>

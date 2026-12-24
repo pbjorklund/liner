@@ -16,6 +16,8 @@ export type Track = {
   position: number;
   playing: boolean;
   art?: string;
+  albumArtist?: string;
+  date?: string;
 };
 export function parseLrc(source: string): Line[] {
   const offset = Number(source.match(/\[offset:([+-]?\d+)\]/i)?.[1] ?? 0);
@@ -72,6 +74,47 @@ export function autoMatch(track: Track, hits: Song[]) {
   );
   return alternatives.length === 1 ? alternatives[0] : undefined;
 }
+export type Passage = { note: Note; start: number; end: number; lane: number };
+// Separate occurrences share a footnote number but occupy distinct grid spans.
+export function passages(rows: Note[][]) {
+  const result: Passage[] = [];
+  const last = new Map<number, Passage>();
+  rows.forEach((row, i) => {
+    for (const note of row) {
+      const prev = last.get(note.id);
+      if (prev && prev.end === i - 1) {
+        prev.end = i;
+        continue;
+      }
+      const span = { note, start: i, end: i, lane: 0 };
+      last.set(note.id, span);
+      result.push(span);
+    }
+  });
+  const laneEnds: number[] = [];
+  for (const span of result) {
+    const free = laneEnds.findIndex((end) => end < span.start);
+    span.lane = free === -1 ? laneEnds.length : free;
+    laneEnds[span.lane] = span.end;
+  }
+  return result;
+}
+// Only the standalone reader (no lyrics loaded) can show unanchored notes.
+// Derive the list and its footnote numbers from the same matches in every view.
+export function reading(source: string, notes: Note[]) {
+  const timed = parseLrc(source);
+  const lines =
+    source && !timed.length
+      ? source.split(/\r?\n/).map((text) => ({ text, at: 0 }))
+      : timed;
+  const unique = [...new Map(notes.map((n) => [n.id, n])).values()];
+  const aligned = align(lines, unique);
+  const ordered = source ? [...new Set(aligned.flat())] : unique;
+  const numbers = new Map(ordered.map((n, i) => [n.id, i + 1]));
+  return { lines, aligned, ordered, numbers };
+}
+export type Reading = ReturnType<typeof reading>;
+
 // Match complete token spans across line boundaries, including repeated choruses.
 export function align(lines: Line[], notes: Note[]) {
   const result = lines.map(() => new Set<Note>());

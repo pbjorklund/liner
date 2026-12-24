@@ -1,0 +1,124 @@
+main:has(.continuous),
+main.phone {
+  height: auto;
+  min-height: 100dvh;
+  display: block;
+  padding-bottom: 15vh;
+}
+.phone {
+  max-width: 720px;
+}
+.phone h1 {
+  white-space: normal;
+}
+.phone h2 {
+  font-size: 17px;
+}
+.phone p {
+  margin-block: 8px;
+}
+.phone button,
+.phone label,
+.continuous nav button {
+  min-height: 42px;
+  font-size: 14px;
+}
+.phone input:not([type="file"]) {
+  min-width: 0;
+  width: 100%;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  font-size: 16px;
+}
+.phone form {
+  padding: 10px 0;
+}
+.phone .search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.phone .results button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+  padding-block: 12px;
+}
+.phone .summary p {
+  font-size: 15px;
+}
+.phone .mast {
+  padding-block: 12px;
+}
+.continuous {
+  --signal: color-mix(in srgb, var(--link) 68%, var(--fg));
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+  max-width: 70ch;
+  margin-inline: auto;
+}
+.continuous nav {
+  border-top: 1px solid var(--rule);
+  justify-content: space-between;
+  color: var(--quiet);
+  font-size: 12px;
+  margin-bottom: 12px;
+}
+.continuous .row {
+  padding: 5px 0;
+}
+.continuous .line {
+  font-size: 17px;
+  line-height: 1.55;
+  opacity: 1;
+}
+.continuous .live .line {
+  color: var(--signal);
+}
+.continuous .live .line:before {
+  left: -9px;
+}
+.inline-note {
+  margin: 0 0 12px 14px;
+  color: var(--quiet);
+}
+.inline-note[aria-current] {
+  color: var(--fg);
+}
+.inline-note summary {
+  font-size: 12px;
+  cursor: pointer;
+  padding: 7px 0 4px;
+  color: var(--quiet);
+}
+.inline-note summary::marker,
+.inline-note .reference,
+.inline-note[aria-current] summary {
+  color: var(--signal);
+}
+.inline-note .reference {
+  margin-right: 5px;
+}
+.inline-note .body {
+  font-size: 15px;
+}
+.inline-note button {
+  color: var(--link);
+}
+.continuous h2 {
+  margin-top: 24px;
+  font-size: 15px;
+}
+@media (max-width: 700px) {
+  main:has(.continuous) .song-about > .summary p {
+    max-height: none;
+    display: block;
+    overflow: visible;
+    font-size: 14px;
+  }
+  main:has(.continuous) .song-about > .summary {
+    padding-top: 12px;
+  }
+}

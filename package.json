@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "screenshots": "node scripts/shot.mjs",
+    "apk": "node scripts/apk.mjs",
     "build": "tsc --noEmit && vite build && cargo build --manifest-path src-tauri/Cargo.toml",
     "test": "node --test tests/*.test.mjs",
     "start": "./src-tauri/target/debug/liner"

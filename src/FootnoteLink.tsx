@@ -3,9 +3,11 @@ import { useLayoutEffect, useRef } from "react";
 // Hide the connector when either end is outside its scroll pane.
 export function FootnoteLink({
   line,
+  noteId,
   pinned,
 }: {
   line: number;
+  noteId: number;
   pinned: boolean;
 }) {
   const path = useRef<SVGPathElement>(null);
@@ -14,7 +16,9 @@ export function FootnoteLink({
     const svg = curve.ownerSVGElement!;
     const root = svg.parentElement!;
     const lines = root.querySelector(".lines");
-    const mark = root.querySelector(`[data-line="${line}"] .mark:last-child`);
+    const mark = root.querySelector(
+      `.passage-mark.linked[data-note="${noteId}"] .mark`,
+    );
     const target = root.querySelector(
       pinned ? ".note.pinned > header" : ".note[aria-current] > header",
     );
@@ -44,7 +48,7 @@ export function FootnoteLink({
       const endY = to.top + to.height / 2 - frame.top;
       curve.setAttribute(
         "d",
-        `M ${Math.min(from.right + 6 - frame.left, gutter)} ${startY} H ${gutter} C ${mid} ${startY} ${mid} ${endY} ${end} ${endY}`,
+        `M ${gutter} ${startY} C ${mid} ${startY} ${mid} ${endY} ${end} ${endY}`,
       );
     }
     const observer = new ResizeObserver(paint);
@@ -52,6 +56,7 @@ export function FootnoteLink({
       root,
       lines,
       target,
+      mark.parentElement,
       rail,
       root.querySelector(".notes"),
       root.querySelector(".verse"),
@@ -66,7 +71,7 @@ export function FootnoteLink({
       rail.removeEventListener("scroll", paint);
       curve.removeAttribute("d");
     };
-  }, [line, pinned]);
+  }, [line, pinned, noteId]);
   return (
     <svg className="footnote-link" data-pinned={pinned} aria-hidden="true">
       <path ref={path} />

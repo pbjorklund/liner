@@ -1,3 +1,11 @@
+.mast .genius-link {
+  color: var(--link);
+  gap: 3px;
+}
+.mast .genius-link svg {
+  width: 13px;
+  height: 13px;
+}
 header.track-header {
   display: grid;
   grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
@@ -19,9 +27,20 @@ header.track-header {
 .song-about > .summary p {
   margin-top: 4px;
   max-height: 6.48em;
-  overflow: auto;
-  scrollbar-width: thin;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
   font-size: 13px;
+}
+.song-about .summary .read-more {
+  margin: 3px 0 0;
+  padding: 2px 0;
+  font-size: 12px;
+  color: var(--link);
+}
+.song-about dialog .body {
+  margin-top: 14px;
 }
 .album-button,
 .options {
@@ -120,16 +139,27 @@ h1 {
   font-weight: 600;
   letter-spacing: -0.025em;
 }
-.song p,
+.song p > span:first-child,
 h1 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .song p {
+  display: flex;
+  align-items: baseline;
   color: var(--quiet);
   font-size: 13px;
   margin: 2px 0 5px;
+}
+.release-date {
+  white-space: nowrap;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.release-date::before {
+  content: "·";
+  margin: 0 0.45em;
 }
 .time {
   font: 10px var(--mono);
@@ -190,6 +220,7 @@ aside {
   }
   .song-about > .summary p {
     max-height: 4.86em;
+    -webkit-line-clamp: 3;
     font-size: 12px;
   }
   .dropdown {
