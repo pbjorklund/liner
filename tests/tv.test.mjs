@@ -69,7 +69,7 @@ test("TV mode follows the player, browses notes independently and restores the w
     await tv.waitFor();
   }
   await enter();
-  await tv.getByText("Waiting for SONE", { exact: true }).waitFor();
+  await tv.getByText("Waiting for any player", { exact: true }).waitFor();
   await page.evaluate(
     () =>
       (window.track = {

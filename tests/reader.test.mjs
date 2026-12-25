@@ -397,7 +397,7 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
   await page.getByText("First marker").click();
   await note("First note");
   assert.deepEqual(await page.evaluate(() => window.seeks), [
-    { trackId: "1", positionMs: 1000 },
+    { player: null, trackId: "1", positionMs: 1000 },
   ]);
   assert.equal(await page.locator(".pinned").count(), 0);
   await options.click();
@@ -443,6 +443,7 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
   await page.getByText("Library A", { exact: true }).click();
   await current.filter({ hasText: "Library A" }).waitFor();
   assert.deepEqual(await page.evaluate(() => window.seeks.at(-1)), {
+    player: null,
     trackId: "2",
     positionMs: 900,
   });

@@ -1,6 +1,6 @@
 # Liner
 
-Follow a verse as it plays, or stop to read a footnote without pausing the song. Liner pairs lyrics with [Genius](https://genius.com/) annotations. It follows [SONE](https://github.com/lullabyX/sone) on Linux x64 and runs as a standalone reader on Linux, macOS, Windows and Android.
+Follow a verse as it plays, or stop to read a footnote without pausing the song. Liner pairs lyrics with [Genius](https://genius.com/) annotations. It follows whatever is playing on your Linux desktop and runs as a standalone reader on Linux, macOS, Windows and Android.
 
 ![The current lyric in gold on the left, aligned with the live note and its vote score on the right.](docs/screenshots/follow.png)
 
@@ -16,9 +16,9 @@ Choose **Skip for now** to read without connecting. To return to the walkthrough
 
 ## Listen on Linux
 
-Start a song in SONE and open Liner in the same desktop session. You can leave Liner on a second monitor. As the track changes, it updates the artwork, title, release date and lyrics. Open **Settings** to connect Genius for annotations and song context.
+Start a song in any player, such as [SONE](https://github.com/lullabyX/sone), Spotify or a browser tab, and open Liner in the same desktop session. You can leave Liner on a second monitor. As the track changes, it updates the artwork, title, release date and lyrics. Open **Settings** to connect Genius for annotations and song context. Liner follows whichever player is playing on your desktop, such as SONE, Spotify or a browser tab playing music. When another player starts, Liner follows that one instead. To stay on one player, choose it under **Settings → Playback source**.
 
-- **Click a lyric** to seek in SONE. Each line has its own timestamp, even when several lines share a footnote.
+- **Click a lyric** to seek in the player. Each line has its own timestamp, even when several lines share a footnote.
 - **Click a blue number or its annotation** to pin a passage without seeking. An italic line, pin and dashed connector mark your place. The live highlight keeps moving.
 - **Read the score** beside a contributor's name. Green means a positive vote total, gray means zero and red means a negative total. A negative note gets a little dimmer until you pin it or playback reaches it. Blue numbers identify passages, not votes.
 - **Verified** and **Accepted** describe the annotation, not its author or score. Liner shows these labels only when Genius reports them.
@@ -54,7 +54,7 @@ Search by artist and title and choose a result. Liner displays saved lyrics firs
 
 ![The standalone desktop reader shows the song summary and an uninterrupted column of lyrics and notes.](docs/screenshots/reader.png)
 
-Choose [Collapse all](docs/screenshots/reader-collapsed.png) for an uninterrupted view of the words. Windows, macOS and Linux ARM64 open this reader by default. On Linux x64, run `liner --reader` to switch from the SONE companion.
+Choose [Collapse all](docs/screenshots/reader-collapsed.png) for an uninterrupted view of the words. Windows, macOS and Linux ARM64 open this reader by default. On Linux x64, run `liner --reader` to switch from live lyrics to the reader.
 
 ### Android
 
@@ -73,7 +73,7 @@ Notes start expanded. Tap a contributor's name to fold one note or use **Collaps
 
 | System | Download | Reader |
 | --- | --- | --- |
-| Linux x64 | amd64 DEB or x86_64 RPM | SONE or standalone |
+| Linux x64 | amd64 DEB or x86_64 RPM | Live lyrics or standalone |
 | Linux ARM64 | arm64 DEB or aarch64 RPM | Standalone |
 | Windows x64 | NSIS installer | Standalone |
 | macOS | Universal app ZIP for Apple silicon and Intel | Standalone |
@@ -121,7 +121,7 @@ The build checks the signature and prints the path to `android/build/outputs/apk
 
 ## Data and credentials
 
-- The Linux x64 companion reads playback details from SONE. On desktop and Android, Liner looks up timed lyrics on [LRCLIB](https://lrclib.net/) when playback changes or you select a song. It sends title and artist, plus album and duration when available. It skips the lookup when you have chosen a local file.
+- The Linux x64 companion reads playback details from the player that is playing. On desktop and Android, Liner looks up timed lyrics on [LRCLIB](https://lrclib.net/) when playback changes or you select a song. It sends title and artist, plus album and duration when available. It skips the lookup when you have chosen a local file.
 - Liner keeps up to 128 downloaded LRC entries on the device, separate from your files. It checks for changes by LRCLIB recording ID when available. If the server supplies an ETag or last-modified date, Liner can check without downloading the same text again. Otherwise it compares the returned text. A failed check leaves your saved copy in place. If Genius is offline, search for a previously saved title or artist in the standalone reader.
 - During Linux playback, Liner reads saved annotations and song details first. When Genius supplies an album tracklist, Liner loads the current track before filling in the rest. The device keeps up to 768 song, match and album entries. Disconnecting Genius clears this cache, not your lyric files or timing adjustments.
 - Artwork URLs come from the player or the selected music service.

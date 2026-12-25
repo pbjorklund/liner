@@ -21,6 +21,10 @@ export type Track = {
   art?: string;
   albumArtist?: string;
   date?: string;
+  /** Name of the player publishing this track, when known. */
+  player?: string;
+  /** What the player calls itself in the desktop media controls. */
+  source?: string;
 };
 export function parseLrc(source: string): Line[] {
   const offset = Number(source.match(/\[offset:([+-]?\d+)\]/i)?.[1] ?? 0);

@@ -4,6 +4,7 @@ import { TitleBarSetting } from "./TitleBarSetting.tsx";
 import { useFolder } from "./useFolder.ts";
 import { useSynced } from "./useSynced.ts";
 import { useTheme } from "./useTheme.ts";
+import { PlayerSetting, loadPlayer, savePlayer } from "./PlayerSetting.tsx";
 import { PlaybackClock } from "./playbackClock.ts";
 import { collection, importFiles, resolve } from "./library.ts";
 import { useEffect, useState, useMemo } from "react";
@@ -48,8 +49,9 @@ function App() {
     void load();
   }, []);
   const [track, setTrack] = useState<Track | null>(null),
-    [status, setStatus] = useState("Connecting to SONE…"),
-    [settings, setSettings] = useState(false);
+    [status, setStatus] = useState("Connecting…"),
+    [settings, setSettings] = useState(false),
+    [player, setPlayer] = useState(loadPlayer);
   const account = useGeniusAccount(undefined, (ok) => {
     if (ok) setSettings(false);
   });
@@ -64,10 +66,16 @@ function App() {
       timer: number;
     async function poll() {
       try {
-        const next = await invoke<Track | null>("playback");
+        const next = await invoke<Track | null>("playback", {
+          player: player.name || null,
+        });
         if (next) timerClock.update(next, performance.now());
         setTrack(next);
-        setStatus("Play a track in SONE.");
+        setStatus(
+          player.name
+            ? `Play a track in ${player.label}.`
+            : "Play a track in any player.",
+        );
       } catch (e) {
         setTrack(null);
         setStatus(String(e));
@@ -79,7 +87,7 @@ function App() {
       stopped = true;
       clearTimeout(timer);
     };
-  }, []);
+  }, [player]);
   return (
     <main>
       <SetupGuide guide={guide} account={account} />
@@ -121,6 +129,14 @@ function App() {
               Setup guide
             </button>
             <TvSetting close={() => setSettings(false)} />
+            <PlayerSetting
+              choice={player}
+              onChange={(next) => {
+                savePlayer(next);
+                setTrack(null);
+                setPlayer(next);
+              }}
+            />
             <TitleBarSetting />
             <section className="card">
               <strong>Live folder · {folder.files.length} timed files</strong>
@@ -198,17 +214,24 @@ function App() {
       )}
       {track ? (
         <Session
-          key={track.id || track.artist + track.title}
+          key={player.name + (track.id || track.artist + track.title)}
           track={track}
           library={available}
           timerClock={timerClock}
           revision={account.revision}
           connect={() => setSettings(true)}
+          player={player}
         />
       ) : (
         <>
-          <TvDisplay waiting={status} />
-          <Mast status="Waiting · SONE" settings={() => setSettings(true)} />
+          <TvDisplay
+            player={player.name ? player.label : ""}
+            waiting={status}
+          />
+          <Mast
+            status={player.name ? `Waiting · ${player.label}` : "Waiting"}
+            settings={() => setSettings(true)}
+          />
           <p className="empty">{status}</p>
         </>
       )}
@@ -221,7 +244,9 @@ function Session({
   timerClock,
   revision,
   connect,
+  player,
 }: {
+  player: { name: string; label: string };
   track: Track;
   library: Library;
   timerClock: PlaybackClock;
@@ -267,6 +292,7 @@ function Session({
     setProblem("");
     try {
       await invoke("seek", {
+        player: track.player || player.name || null,
         trackId: track.id,
         positionMs: Math.max(0, at + offset),
       });
@@ -298,7 +324,7 @@ function Session({
   return (
     <LiveLayout>
       <Mast
-        status={track.playing ? "Playing · SONE" : "Paused · SONE"}
+        status={`${track.playing ? "Playing" : "Paused"} · ${track.source || player.label}`}
         playing={track.playing}
         settings={connect}
         genius={() =>
@@ -384,6 +410,7 @@ function Session({
         </div>
       )}
       <TvDisplay
+        player={track.source || player.label}
         key={"tv:" + source}
         track={track}
         model={model}

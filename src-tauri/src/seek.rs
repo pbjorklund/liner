@@ -7,15 +7,22 @@ use zbus::{
 #[tauri::command]
 pub async fn seek(
     bus: tauri::State<'_, Connection>,
+    player: Option<String>,
     track_id: String,
     position_ms: i64,
 ) -> Result<(), String> {
-    let player = crate::player_proxy(&bus)
-        .await
-        .map_err(|_| "Cannot reach SONE.")?;
-    set_position(&player, &track_id, position_ms)
-        .await
-        .map_err(str::to_owned)
+    let name = crate::players::player_name(player.as_deref());
+    match crate::players::player_proxy(&bus, &name).await {
+        Ok(player) => set_position(&player, &track_id, position_ms)
+            .await
+            .map_err(str::to_owned),
+        Err(_) => {
+            let label = crate::players::identity(&bus, &name).await;
+            Err(format!(
+                "Cannot reach {label}. Check that the player is running."
+            ))
+        }
+    }
 }
 
 async fn set_position(
@@ -23,13 +30,13 @@ async fn set_position(
     track_id: &str,
     position_ms: i64,
 ) -> Result<(), &'static str> {
-    let unavailable = "Cannot reach SONE. Check that the player is running.";
+    let unavailable = "Cannot reach the player. Check that it is still running.";
     if !player
         .get_property::<bool>("CanSeek")
         .await
         .map_err(|_| unavailable)?
     {
-        return Err("SONE cannot seek in this track.");
+        return Err("The player cannot seek in this track.");
     }
     // SONE 0.24 does not check the supplied track path. Recheck the displayed
     // TIDAL URL immediately before sending the absolute MPRIS position.
@@ -46,7 +53,7 @@ async fn set_position(
     let path = meta
         .remove("mpris:trackid")
         .and_then(|v| OwnedObjectPath::try_from(v).ok())
-        .ok_or("SONE did not provide a track identifier.")?;
+        .ok_or("The player did not provide a track identifier.")?;
     let length = meta
         .remove("mpris:length")
         .and_then(|v| i64::try_from(v).ok())
@@ -61,7 +68,7 @@ async fn set_position(
     player
         .call::<_, _, ()>("SetPosition", &(path, micros))
         .await
-        .map_err(|_| "SONE could not seek to this line.")
+        .map_err(|_| "The player could not seek to this line.")
 }
 
 #[cfg(test)]

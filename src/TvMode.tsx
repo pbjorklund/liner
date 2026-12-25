@@ -102,7 +102,10 @@ type Playback = {
   offset: number;
   message: string;
 };
-export function TvDisplay(props: Playback | { waiting: string }) {
+export function TvDisplay(
+  props: (Playback | { waiting: string }) & { player?: string },
+) {
+  const player = props.player || "any player";
   const { active, exit } = useContext(TvContext)!;
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -131,10 +134,10 @@ export function TvDisplay(props: Playback | { waiting: string }) {
           </b>
           <span>
             {"waiting" in props
-              ? "Waiting for SONE"
+              ? `Waiting for ${player}`
               : props.track.playing
-                ? "Playing · SONE"
-                : "Paused · SONE"}
+                ? `Playing · ${player}`
+                : `Paused · ${player}`}
           </span>
           <button type="button" onClick={exit}>
             <Minimize />

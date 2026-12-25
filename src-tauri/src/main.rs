@@ -7,7 +7,7 @@ use std::time::Duration;
 #[cfg(target_os = "linux")]
 use std::{collections::HashMap, process::Command};
 #[cfg(target_os = "linux")]
-use zbus::{proxy::CacheProperties, zvariant::OwnedValue, Connection, Proxy};
+use zbus::{zvariant::OwnedValue, Connection};
 
 mod artwork;
 #[cfg(target_os = "linux")]
@@ -20,27 +20,19 @@ mod folder;
 mod login;
 mod lyrics;
 #[cfg(target_os = "linux")]
+mod players;
+#[cfg(target_os = "linux")]
 mod seek;
 #[cfg(target_os = "linux")]
 mod theme;
 #[cfg(target_os = "linux")]
 mod title_bar;
 #[cfg(target_os = "linux")]
-const SONE: &str = "org.mpris.MediaPlayer2.io.github.lullabyX.sone";
+use players::SONE;
 
 #[cfg(target_os = "linux")]
-async fn player_proxy(bus: &Connection) -> zbus::Result<Proxy<'_>> {
-    zbus::proxy::Builder::new(bus)
-        .destination(SONE)?
-        .path("/org/mpris/MediaPlayer2")?
-        .interface("org.mpris.MediaPlayer2.Player")?
-        .cache_properties(CacheProperties::No)
-        .build()
-        .await
-}
-#[cfg(target_os = "linux")]
-async fn snapshot(bus: &Connection) -> zbus::Result<Value> {
-    let player = player_proxy(bus).await?;
+async fn snapshot(bus: &Connection, name: &str) -> zbus::Result<Value> {
+    let player = players::player_proxy(bus, name).await?;
     let mut meta: HashMap<String, OwnedValue> = player.get_property("Metadata").await?;
     let art = meta
         .remove("mpris:artUrl")
@@ -91,10 +83,24 @@ fn tv_fullscreen(window: tauri::WebviewWindow, enabled: bool) -> Result<bool, St
 
 #[cfg(target_os = "linux")]
 #[tauri::command]
-async fn playback(bus: tauri::State<'_, Connection>) -> Result<Value, String> {
-    snapshot(&bus)
+async fn playback(
+    bus: tauri::State<'_, Connection>,
+    player: Option<String>,
+) -> Result<Value, String> {
+    let (name, label) = players::select(&bus, player.as_deref()).await?;
+    snapshot(&bus, &name)
         .await
-        .map_err(|_| "Waiting for SONE. Start a track to connect.".into())
+        .map(|mut track| {
+            track["player"] = json!(name);
+            track["source"] = json!(label);
+            track
+        })
+        .map_err(|_| format!("Waiting for {label}. Start a track to connect."))
+}
+#[cfg(target_os = "linux")]
+#[tauri::command]
+async fn players(bus: tauri::State<'_, Connection>) -> Result<Vec<Value>, String> {
+    players::list_players(&bus).await
 }
 
 #[tauri::command]
@@ -364,7 +370,8 @@ fn main() {
     let bus = tauri::async_runtime::block_on(Connection::session())
         .expect("Liner needs a desktop D-Bus session");
     if std::env::args().any(|a| a == "--check-sone") {
-        let result = tauri::async_runtime::block_on(snapshot(&bus)).expect("SONE unavailable");
+        let result =
+            tauri::async_runtime::block_on(snapshot(&bus, SONE)).expect("SONE unavailable");
         assert!(
             result["title"].is_string()
                 && result["position"].is_number()
@@ -392,6 +399,7 @@ fn main() {
         .manage(http)
         .invoke_handler(tauri::generate_handler![
             playback,
+            players,
             tv_fullscreen,
             artwork::artwork,
             seek::seek,
