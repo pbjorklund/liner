@@ -321,6 +321,7 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
   const bar = page.getByRole("combobox", { name: "Title bar" });
   assert.equal(await bar.inputValue(), "auto");
   await bar.selectOption("borderless");
+  await page.getByText("Use an existing token").click();
   await page.evaluate(() => (window.locked = true));
   await page.locator('input[name="token"]').fill("fixture-token");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -341,7 +342,7 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
     buffer: Buffer.from("[00:01]First marker\n[00:03]Second marker"),
   });
   const note = (text) =>
-    page.locator("article[aria-current]").filter({ hasText: text }).waitFor();
+    page.locator(".note[aria-current]", { hasText: text }).waitFor();
   await note("First note");
   const rail = page.getByRole("complementary");
   await page.keyboard.press("Escape");
@@ -488,7 +489,6 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
   await page.getByText("Refresh", { exact: true }).click();
   await page.getByText("Live folder · 0 timed files").waitFor();
   assert.equal(await current.count(), 0);
-
   await page.getByText("Disconnect folder", { exact: true }).click();
   await page.getByText("Connect folder", { exact: true }).waitFor();
   await page.getByText(/No synced lyrics are available/).waitFor();

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { LayoutChoice } from "./LiveLayout.tsx";
 export function TrackOptions({ children }: { children: ReactNode }) {
   const options = useRef<HTMLDetailsElement>(null);
   const collapse = () => options.current?.removeAttribute("open");
@@ -77,6 +78,7 @@ export function ReadingControls({
           </button>
         </nav>
       )}
+      {source && mode === "live" && <LayoutChoice />}
       {source && (
         <div className="bar sync">
           <span

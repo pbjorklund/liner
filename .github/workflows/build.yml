@@ -21,6 +21,10 @@ on:
 permissions:
   contents: read
 
+# Public service origin only. OAuth credentials belong exclusively to the Worker.
+env:
+  LINER_GENIUS_ORIGIN: ${{ vars.LINER_GENIUS_ORIGIN }}
+
 concurrency:
   group: liner-build-${{ github.ref }}-${{ inputs.platform }}
   cancel-in-progress: true

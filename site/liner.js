@@ -13,27 +13,28 @@ sleeve.addEventListener("click", () => {
 const screen = document.querySelector(".screen");
 const preview = screen.querySelector("img");
 const caption = document.querySelector("figcaption");
+const phone = document.querySelector(".phone-frame");
 const views = {
-  follow: [preview.alt, caption.textContent],
+  follow: [preview.alt, caption.textContent.trim()],
   pin: [
-    "A dashed line connects footnote 2 to its pinned note while footnote 3 is live.",
-    "Still reading when the next line hits? Click the note to bring its verse back into view. The song keeps playing. Choose Resume live to catch up.",
+    "A dashed line joins footnote 2 to its pinned note. Footnote 3 is live.",
+    "Click a number to pin its note. When you're ready to catch up, choose Resume live.",
   ],
   artwork: [
-    "Liner shows the cover of Night Service and a selector for different pressings.",
-    "Open the cover and turn the pages. A different pressing can have a different back cover, booklet or poster. You can add your own scans, too.",
+    "The Night Service sleeve with a vinyl pressing selected.",
+    "Click the cover to see scans for that pressing. Use the arrow keys to turn the pages, or add your own scans.",
   ],
   tv: [
-    "TV mode pairs the cover and a single note with large, highlighted lyrics.",
-    "Put Liner on the big screen. The current line stays near the top so you can read ahead. Use the arrow keys to browse notes without interrupting the song.",
-  ],
-  reader: [
-    "The standalone desktop reader shows the song summary, lyrics and notes in one column.",
-    "No player running? Look up a song on your computer. Liner checks for timed lyrics or uses your own TXT or LRC file.",
+    "TV mode shows one annotation beside the current line in large type.",
+    "On Linux, open Settings and choose Enter TV mode. The left and right arrow keys change notes without skipping through the song.",
   ],
   android: [
-    "Android shows notes directly beneath the lines they explain.",
-    "On Android, notes start open beneath each passage. Tap a name to fold one away, or collapse them all to read just the lyrics.",
+    phone.querySelector("img").alt,
+    "Scroll inside the phone to read all six notes. In the app, tap a name to collapse one note or choose Collapse all to read just the lyrics.",
+  ],
+  reader: [
+    "A desktop reader with notes below each passage in a single column.",
+    "Open a TXT or LRC file to read at your own pace. When you select a song on Genius, Liner matches the notes to the words in your file.",
   ],
 };
 const buttons = document.querySelectorAll(".modes button");
@@ -43,10 +44,16 @@ for (const button of buttons)
     for (const other of buttons)
       other.setAttribute("aria-pressed", String(button === other));
     const [alt, text] = views[view];
+    caption.textContent = text;
+    const mobile = view === "android";
+    screen.hidden = mobile;
+    phone.hidden = !mobile;
+    if (mobile) {
+      phone.scrollTop = 0;
+      return;
+    }
     preview.alt = alt;
     preview.src = screen.href = "screens/" + view + ".webp";
-    caption.textContent = text;
-    screen.classList.toggle("vertical", view === "android");
   });
 document.querySelector(".modes").addEventListener("keydown", (event) => {
   if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key))

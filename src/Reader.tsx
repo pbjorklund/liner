@@ -1,12 +1,12 @@
 import { AnnotationCredit } from "./AnnotationScore.tsx";
 import { AnnotationBody } from "./AnnotationBody.tsx";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { MobileReader, useCompact } from "./MobileReader.tsx";
 import { FootnoteLink } from "./FootnoteLink.tsx";
 import { LocateFixed, Pin, AudioLines } from "lucide-react";
 import { type Reading, passages, type Passage, type Note } from "./timing.ts";
 
-import { scrollHandlers, useFollow } from "./useFollow.ts";
+import { useLivePanes } from "./LiveLayout.tsx";
 function Annotation({
   passage,
   showPassage,
@@ -28,6 +28,8 @@ function Annotation({
     <article
       className={pinned ? "note pinned" : "note"}
       data-navigable={passage ? true : undefined}
+      data-credit={note.id}
+      data-start={passage?.start}
       onClick={(event) => {
         if (
           !passage ||
@@ -140,7 +142,11 @@ function PassageMarks({
 function usePassages(aligned: Note[][], current: number) {
   const spans = useMemo(() => passages(aligned), [aligned]);
   const [selection, setLocked] = useState<Passage | null>(null);
-  const locked = selection && spans.includes(selection) ? selection : null;
+  const locked = selection
+    ? (spans.find(
+        (p) => p.note.id === selection.note.id && p.start === selection.start,
+      ) ?? null)
+    : null;
   const active = locked?.start ?? current;
   const linkedSpans = locked
     ? [locked]
@@ -188,28 +194,24 @@ function DesktopReader({
   const current = lines.findLastIndex((l) => l.at <= position);
   const { spans, locked, setLocked, active, linkedSpans, selected } =
     usePassages(aligned, current);
-  const [readingLyrics, setReadingLyrics] = useState(false);
-  const [browsing, setBrowsing] = useState(false);
   const liveNotes = notesFor(aligned, current);
   const pinned = locked !== null;
+  const panes = useLivePanes(reading, active, pinned, allNotes);
+  const { split, container, rail } = panes;
   function resume() {
     setLocked(null);
-    setBrowsing(false);
-    setReadingLyrics(false);
+    panes.resume();
   }
   function pin(p: Passage) {
     resume();
     if (p !== locked) setLocked(p);
   }
-  const container = useRef<HTMLElement>(null);
-  const rail = useRef<HTMLDivElement>(null);
-  const split = !allNotes && ordered.length > 0;
   const destinations = useMemo(
     () => nearestPassages(spans, current, split),
     [spans, current, split],
   );
   function showPassage(p: Passage) {
-    setReadingLyrics(false);
+    panes.reveal();
     setLocked(p);
   }
   const starts = useMemo(() => {
@@ -221,21 +223,38 @@ function DesktopReader({
     );
     return map;
   }, [aligned, lines]);
-  useFollow(
-    container,
-    pinned ? ".passage-mark.pinned" : ".active",
-    active,
-    readingLyrics || allNotes,
-    aligned,
+  function jump(at: number) {
+    return seek(at).then((ok) => {
+      if (ok) resume();
+      return ok;
+    });
+  }
+  const status = (
+    <ReadingStatus
+      pinnedAt={locked === null ? null : lines[locked.start].at}
+      browsing={panes.browsing}
+      resume={resume}
+    />
   );
-  useFollow(
-    rail,
-    pinned ? ".note.pinned header" : ".note[aria-current] header",
-    active,
-    browsing || !split,
-    aligned,
-    container,
-  );
+  if (panes.inline)
+    return (
+      <>
+        <div
+          className="live-document"
+          ref={panes.doc}
+          tabIndex={0}
+          {...panes.documentEvents}
+        >
+          <MobileReader
+            reading={reading}
+            position={position}
+            seek={jump}
+            pinned={locked}
+          />
+        </div>
+        {status}
+      </>
+    );
   return (
     <>
       <div className={split ? "spread" : "spread single"}>
@@ -246,7 +265,7 @@ function DesktopReader({
               className="lines"
               aria-label="Lyrics"
               tabIndex={0}
-              {...scrollHandlers(() => setReadingLyrics(true))}
+              {...panes.linesEvents}
             >
               <div className="verse">
                 {lines.map((line, i) => {
@@ -268,11 +287,7 @@ function DesktopReader({
                         className="line"
                         aria-current={live ? "true" : undefined}
                         title={"Seek in SONE to " + stamp(line.at + offset)}
-                        onClick={() =>
-                          void seek(line.at).then((ok) => {
-                            if (ok) resume();
-                          })
-                        }
+                        onClick={() => void jump(line.at)}
                       >
                         {i === locked?.start && (
                           <Pin className="line-pin" aria-hidden="true" />
@@ -307,7 +322,7 @@ function DesktopReader({
             aria-label="Song insights"
             ref={rail}
             tabIndex={0}
-            {...scrollHandlers(() => setBrowsing(split))}
+            {...panes.notesEvents}
           >
             <div className="notes">
               {ordered.map((note, index) => (
@@ -326,11 +341,7 @@ function DesktopReader({
           </div>
         )}
       </div>
-      <ReadingStatus
-        pinnedAt={locked === null ? null : lines[locked.start].at}
-        browsing={readingLyrics || browsing}
-        resume={resume}
-      />
+      {status}
     </>
   );
 }

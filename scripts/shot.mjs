@@ -14,14 +14,7 @@ if (process.argv[3])
     (await readFile(process.argv[3])).toString("base64");
 const out = "docs/screenshots";
 const website = "site/screens";
-const gallery = new Set([
-  "follow",
-  "pin",
-  "artwork",
-  "tv",
-  "android",
-  "reader",
-]);
+const gallery = new Set(["follow", "pin", "artwork", "tv", "reader"]);
 const taken = new Set();
 await mkdir(website, { recursive: true });
 await mkdir(out, { recursive: true });
@@ -59,7 +52,20 @@ async function capture(dir, viewport, run) {
         },
       ];
       song.cover = track.art;
-      const replies = { connected: true, search: hits, song, album, notes };
+      const replies = {
+        connected: true,
+        sign_in_ready: true,
+        search: hits,
+        song,
+        album,
+        notes,
+      };
+      const settings = {
+        theme: {},
+        title_bar: "auto",
+        tv_fullscreen: false,
+        sign_in_ready: true,
+      };
       if (location.pathname.endsWith("/phone.html"))
         window.LinerAndroid = {
           request: (id, name) =>
@@ -67,15 +73,10 @@ async function capture(dir, viewport, run) {
         };
       window.__TAURI_INTERNALS__ = {
         invoke: async (cmd, args) => {
+          if (Object.hasOwn(settings, cmd)) return settings[cmd];
           switch (cmd) {
             case "artwork":
               return data.artwork?.[args.action] ?? null;
-            case "theme":
-              return {};
-            case "tv_fullscreen":
-              return false;
-            case "title_bar":
-              return "auto";
             case "playback":
               return structuredClone(track);
             case "has_token":
@@ -199,11 +200,19 @@ try {
       await page.locator(".options summary").click();
       await page.getByText("Earlier", { exact: true }).waitFor();
       await shot("options");
+      await page.getByRole("button", { name: "Inline", exact: true }).click();
+      await page.locator(".live-document .row.live").waitFor();
+      await shot("inline");
+      await page.locator(".options summary").click();
+      await page
+        .getByRole("button", { name: "Two columns", exact: true })
+        .click();
+      await page.locator(".options summary").click();
       await page.getByRole("button", { name: /All notes/ }).click();
       await page.locator(".single .notes").waitFor();
       await shot("notes");
       await page.getByRole("button", { name: "Settings" }).click();
-      await page.getByText("Genius · Token saved").waitFor();
+      await page.getByText("Genius · Connected").waitFor();
       await shot("settings");
       await page.setViewportSize({ width: 1920, height: 1080 });
       await page.getByRole("button", { name: "Enter TV mode" }).click();
@@ -217,12 +226,8 @@ try {
     { width: 1440, height: 900 },
     async (page, url, shot) => {
       await page.goto(url + "#setup");
-      await page
-        .getByRole("button", { name: "Set up Genius", exact: true })
-        .click();
-      await page
-        .getByText("Create a Genius API client", { exact: true })
-        .waitFor();
+      await page.getByRole("button", { name: "Sign in with Genius" }).waitFor();
+      await page.locator(".tour-preview img").evaluate((img) => img.decode());
       await shot("setup");
     },
   );

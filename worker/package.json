@@ -1,0 +1,15 @@
+{
+  "name": "liner-genius",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "cf": "wrangler",
+    "check": "wrangler deploy --dry-run --outdir dist",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "miniflare": "5.20261217.1",
+    "wrangler": "4.177.0"
+  }
+}

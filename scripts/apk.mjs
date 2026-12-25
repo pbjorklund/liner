@@ -46,13 +46,31 @@ if (serial) {
     "android/build/outputs/apk/androidTest/debug/Liner-debug-androidTest.apk";
   run(env.ANDROID_HOME + "/build-tools/35.0.0/apksigner", ["verify", tests]);
   for (const apk of [file, tests]) run(adb, [...device, "install", "-r", apk]);
-  const report = shell(
-    "am",
-    "instrument",
-    "-w",
-    "com.pbjorklund.liner.test/androidx.test.runner.AndroidJUnitRunner",
-  );
-  console.log(report);
-  if (!/OK \([1-9]\d* tests?\)/.test(report))
-    throw Error("Android checks did not pass.");
+  function instrument(...options) {
+    const report = shell(
+      "am",
+      "instrument",
+      "-w",
+      ...options,
+      "com.pbjorklund.liner.test/androidx.test.runner.AndroidJUnitRunner",
+    );
+    console.log(report);
+    if (!/OK \([1-9]\d* tests?\)/.test(report))
+      throw Error("Android checks did not pass.");
+  }
+  instrument();
+  const webview = shell("pm", "list", "packages", "org.chromium.webview_shell");
+  if (webview.trim() === "package:org.chromium.webview_shell") {
+    instrument(
+      "-e",
+      "linerBrowser",
+      "webview-shell",
+      "-e",
+      "class",
+      "com.pbjorklund.liner.SignInTest",
+    );
+  } else
+    console.log(
+      "WebView Shell not installed. Only the socket handoff was tested.",
+    );
 }

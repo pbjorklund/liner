@@ -1,10 +1,12 @@
 {
   "name": "liner",
+  "version": "0.1.0",
   "private": true,
   "license": "MIT",
   "type": "module",
   "scripts": {
     "screenshots": "node scripts/shot.mjs",
+    "screenshots:android": "node scripts/android-shot.mjs",
     "apk": "node scripts/apk.mjs",
     "build:web": "tsc --noEmit && vite build",
     "build": "npm run build:web && cargo build --manifest-path src-tauri/Cargo.toml --locked",

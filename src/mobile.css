@@ -1,4 +1,4 @@
-main:has(.continuous),
+main:has(> .continuous),
 main.phone {
   height: auto;
   min-height: 100dvh;
@@ -59,6 +59,26 @@ main.phone {
   overflow-wrap: anywhere;
   max-width: 70ch;
   margin-inline: auto;
+}
+.live-document {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scrollbar-width: thin;
+}
+.live-document .continuous {
+  padding-bottom: var(--breathing-room, 75vh);
+}
+.live-document .inline-note.pinned {
+  color: var(--fg);
+}
+.live-document .inline-note.pinned summary {
+  color: var(--pin);
+}
+.live-document .inline-note.pinned .reference {
+  text-decoration: underline;
 }
 .continuous nav {
   border-top: 1px solid var(--rule);

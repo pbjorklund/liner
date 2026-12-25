@@ -110,6 +110,9 @@ pub async fn set_secret(
     client: tauri::State<'_, reqwest::Client>,
 ) -> Result<(), String> {
     super::validate_token(&client, &value).await?;
+    store(value).await
+}
+pub async fn store(value: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         access(|| {
             if value.is_empty() {

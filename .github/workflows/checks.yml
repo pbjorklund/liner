@@ -33,6 +33,14 @@ jobs:
           rustup default stable
           rustup component add clippy rustfmt
           npm ci
+      - name: Test the sign-in Worker without credentials or network calls to Genius
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false'
+        run: |
+          npm ci --prefix worker --ignore-scripts
+          npm --prefix worker test
+          npm --prefix worker run check
       - name: Type-check and build the web clients
         run: npm run build:web
       - name: Run unit, browser and website tests

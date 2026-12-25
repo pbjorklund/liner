@@ -55,45 +55,8 @@ dialog.setup {
   margin: 0 0 12px;
   color: var(--quiet);
 }
-.setup ol {
-  padding-left: 22px;
-  margin: 18px 0 4px;
-  max-width: 65ch;
-}
-.setup li {
-  padding-left: 6px;
-  margin-bottom: 12px;
-}
-.setup li::marker,
-.setup code,
-.setup .setup-link,
 .show-guide {
   color: var(--link);
-}
-.setup .copy-field {
-  margin: 6px 0 10px;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 0 6px;
-}
-.copy-field button {
-  min-height: 32px;
-  justify-content: flex-start;
-  font-weight: 600;
-}
-.copy-field [role="status"] {
-  font-size: 11px;
-  color: var(--quiet);
-}
-.copy-field code {
-  grid-row: 2;
-  grid-column: 1/-1;
-  word-break: break-all;
-}
-.setup code {
-  user-select: all;
-  font-size: clamp(11px, 3.2vw, 14px);
 }
 .setup button {
   font-size: 14px;
@@ -125,23 +88,26 @@ dialog.setup {
   color: var(--quiet);
   margin-top: 12px;
 }
-.setup form {
-  padding: 0;
+.existing-token {
+  margin-top: 12px;
 }
-.setup label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--fg);
+.existing-token summary {
+  color: var(--quiet);
+  font-size: 12px;
+  cursor: pointer;
 }
-.setup input[type="password"] {
-  display: block;
-  color: var(--fg);
-  width: 100%;
-  margin-bottom: 12px;
-  border: 1px solid var(--rule);
-  background: var(--surface);
-  padding: 12px;
-  font-size: 16px;
+.existing-token input {
+  margin-top: 8px;
+}
+.setup footer {
+  flex-wrap: wrap;
+}
+.setup footer span {
+  color: var(--quiet);
+  font-size: 14px;
+}
+.setup footer .next {
+  margin-left: 0;
 }
 .setup p[role="alert"] {
   color: var(--warn);
@@ -214,15 +180,6 @@ dialog.setup {
   dialog.setup {
     font-size: 14px;
     line-height: 1.45;
-  }
-  .setup ol {
-    margin-top: 8px;
-  }
-  .setup .copy-field {
-    margin-block: 4px;
-  }
-  .setup .copy-field button {
-    min-height: 34px;
   }
   .setup button {
     min-height: 44px;

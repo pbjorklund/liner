@@ -15,14 +15,14 @@ final class Genius {
       super(message);
     }
   }
+  static void verify(String token) throws Exception {
+    if (!token.matches("[!-~]{1,2048}")) throw new UserError("Check the token format.");
+    get(token, "search?q=Liner").getJSONArray("hits");
+  }
   static Object call(Context context, String action, String value) throws Exception {
     SharedPreferences prefs = context.getSharedPreferences("genius", Context.MODE_PRIVATE);
     if (action.equals("save")) {
-      if (!value.isEmpty()) {
-        if (!value.matches("[!-~]{1,2048}"))
-          throw new UserError("Check the token format.");
-        get(value, "search?q=Liner").getJSONArray("hits");
-      }
+      if (!value.isEmpty()) verify(value);
       Token.save(prefs, value);
       return !value.isEmpty();
     }

@@ -5,7 +5,6 @@
   .intro {
     padding-block: 58px 76px;
   }
-  .catalog,
   .record-id {
     font-size: 11px;
   }
@@ -33,6 +32,9 @@
 @media (max-width: 740px) {
   .wrap {
     width: 88%;
+  }
+  .reader .wrap {
+    width: calc(100% - 28px);
   }
   .brand {
     font-size: 32px;
@@ -73,16 +75,13 @@
     margin: 52px auto 0;
     translate: -1% 0;
   }
-  .flip {
-    font-size: 5.4cqw;
-    left: 110%;
-    top: 109%;
-  }
   .section-line {
-    padding-bottom: 16px;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
   }
   .record-id {
-    font-size: 10px;
+    font-size: 13px;
   }
   .tour,
   .get {
@@ -91,9 +90,8 @@
   .tour {
     margin-top: 28px;
   }
-  .tracklist h2 {
-    font-size: clamp(44px, 11vw, 65px);
-    margin-bottom: 16px;
+  .reader h2 {
+    font-size: clamp(39px, 10vw, 56px);
   }
   .modes {
     display: grid;
@@ -111,6 +109,10 @@
   .modes button[aria-pressed="true"]:after {
     display: none;
   }
+  .modes button[aria-pressed="true"] {
+    border-bottom-color: currentColor;
+    box-shadow: 0 1px currentColor;
+  }
   .modes small {
     font-size: 11px;
   }
@@ -121,11 +123,13 @@
     width: 32px;
     line-height: 32px;
   }
-  .screen.vertical {
-    aspect-ratio: 1/1.25;
+  .phone-frame {
+    margin-top: 20px;
+    border-width: 5px;
+    border-radius: 21px;
   }
   .get h2 {
-    font-size: 18vw;
+    font-size: 14vw;
     margin-bottom: 0.3em;
   }
   footer {
@@ -141,9 +145,6 @@
     max-height: none;
     width: min(230vw, 1440px);
   }
-  dialog img[src$="android.webp"] {
-    width: 96vw;
-  }
   dialog button {
     position: sticky;
     top: 0;
@@ -157,17 +158,11 @@
     gap: 12px;
     font-size: 13px;
   }
-  .record-id {
-    font-size: 9px;
-  }
-  .section-line .catalog {
-    letter-spacing: 0;
-  }
   .actions {
     gap: 18px;
   }
-  .text-link {
-    font-size: 14px;
+  .modes button {
+    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

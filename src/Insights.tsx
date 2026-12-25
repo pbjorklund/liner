@@ -1,16 +1,8 @@
 import { NowPlaying } from "./NowPlaying.tsx";
-import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useLayoutEffect, useState, useRef } from "react";
-import { normalize, type Track } from "./timing.ts";
+import { useLayoutEffect, useState, useRef } from "react";
+import type { Track } from "./timing.ts";
+import type { Details, SongContext } from "./contextCache.ts";
 
-type Details = {
-  description?: string;
-  albumId?: number;
-  albumName?: string;
-  date?: string;
-  artist?: string;
-  name?: string;
-};
 function SongPreview({ description }: { description: string }) {
   const preview = useRef<HTMLParagraphElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -100,74 +92,28 @@ export function Insights({
   track,
   position,
   revision,
-  id,
+  context,
 }: {
   track: Track;
   position: number;
   revision: number | null;
-  id?: number;
+  context?: SongContext;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [song, setSong] = useState<Details>(),
-    [album, setAlbum] = useState<Details>();
+  const song = context?.summary;
+  const album = context?.album;
   const idle =
     revision === null
       ? "Connect Genius in Settings for summaries."
-      : !id
+      : !context
         ? "A matching Genius entry is needed."
-        : "Loading…";
-  const [songStatus, setSongStatus] = useState(idle),
-    [albumStatus, setAlbumStatus] = useState(idle);
-  useEffect(() => {
-    let live = true;
-    setSong(undefined);
-    setAlbum(undefined);
-    setSongStatus(idle);
-    setAlbumStatus(idle);
-    if (!id || revision === null) return;
-    async function load() {
-      try {
-        const data = await invoke<Details>("genius", { overview: id });
-        if (!live) return;
-        setSong(data);
-        setSongStatus("No song description on Genius.");
-        if (
-          !data.albumId ||
-          (track.album &&
-            data.albumName &&
-            normalize(track.album) !== normalize(data.albumName))
-        ) {
-          setAlbumStatus("No matching album on Genius.");
-          return;
-        }
-        const record = await invoke<Details>("genius", {
-          album: data.albumId,
-        });
-        if (!live) return;
-        if (
-          track.album &&
-          record.name &&
-          normalize(track.album) !== normalize(record.name)
-        ) {
-          setAlbumStatus("No matching album on Genius.");
-          return;
-        }
-        setAlbum(record);
-        setAlbumStatus("No album description on Genius.");
-      } catch {
-        if (live) {
-          setSongStatus((status) =>
-            status === "Loading…" ? "Song details unavailable." : status,
-          );
-          setAlbumStatus("Album details unavailable.");
-        }
-      }
-    }
-    void load();
-    return () => {
-      live = false;
-    };
-  }, [id, revision, track.album, idle]);
+        : "Song details unavailable.";
+  const songStatus = song ? "No song description on Genius." : idle;
+  const albumStatus = album
+    ? "No album description on Genius."
+    : song
+      ? "No matching album on Genius."
+      : idle;
   return (
     <>
       <NowPlaying track={track} position={position} songDate={song?.date} />

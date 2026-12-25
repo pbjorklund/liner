@@ -11,17 +11,13 @@ import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { Mast } from "./Mast.tsx";
 import { FilePlus } from "lucide-react";
-import {
-  reading,
-  parseLrc,
-  type Note,
-  type Song,
-  type Track,
-} from "./timing.ts";
+import { reading, parseLrc, type Track } from "./timing.ts";
 import { TrackOptions, ReadingControls } from "./TrackOptions.tsx";
 import { Insights } from "./Insights.tsx";
-import { searchSong, songQuery } from "./songSearch.ts";
+import { songQuery } from "./songSearch.ts";
+import { useSongContext } from "./useSongContext.ts";
 import { Reader } from "./Reader.tsx";
+import { LiveLayout } from "./LiveLayout.tsx";
 import "./style.css";
 import { TvProvider, TvSetting, TvDisplay } from "./TvMode.tsx";
 type Library = Awaited<ReturnType<typeof collection>>;
@@ -54,7 +50,9 @@ function App() {
   const [track, setTrack] = useState<Track | null>(null),
     [status, setStatus] = useState("Connecting to SONE…"),
     [settings, setSettings] = useState(false);
-  const account = useGeniusAccount();
+  const account = useGeniusAccount(undefined, (ok) => {
+    if (ok) setSettings(false);
+  });
   const guide = useGuide(!account.saving, account.revision !== null);
   const folder = useFolder(track?.id || track?.title || "");
   const available = useMemo(() => {
@@ -84,15 +82,7 @@ function App() {
   }, []);
   return (
     <main>
-      <SetupGuide
-        guide={guide}
-        connected={account.revision !== null}
-        error={account.error}
-        save={account.update}
-        openClients={() =>
-          invoke("open_genius", { url: "https://genius.com/api-clients" })
-        }
-      />
+      <SetupGuide guide={guide} account={account} />
       {!settings && account.error && <p role="alert">{account.error}</p>}
       {folder.error && <p role="alert">{folder.error}</p>}
       {settings && (
@@ -111,10 +101,7 @@ function App() {
               const value = String(
                 new FormData(e.currentTarget).get("token"),
               ).trim();
-              if (value)
-                void account.update(value).then((ok) => {
-                  if (ok) setSettings(false);
-                });
+              if (value) void account.update(value);
             }}
           >
             <header className="sheet-head">
@@ -263,65 +250,19 @@ function Session({
   }
   const [problem, setProblem] = useState("");
   const [mode, setMode] = useState<"live" | "all">("live");
-  const [hits, setHits] = useState<Song[]>([]),
-    [song, setSong] = useState<Song>(),
-    [notes, setNotes] = useState<Note[]>([]),
-    [message, setMessage] = useState(""),
-    [choose, setChoose] = useState(false),
-    [retry, setRetry] = useState(0);
+  const {
+    hits,
+    choose,
+    setChoose,
+    context,
+    song,
+    notes,
+    message,
+    select,
+    retry,
+  } = useSongContext(track, key, revision);
   const model = useMemo(() => reading(source ?? "", notes), [source, notes]);
   const query = songQuery(track);
-  useEffect(() => {
-    let live = true;
-    setHits([]);
-    setNotes([]);
-    setSong(undefined);
-    setChoose(false);
-    setMessage("");
-    if (revision === null) return;
-    setMessage("Finding song…");
-    const timer = setTimeout(async () => {
-      try {
-        const { found, match } = await searchSong(
-          track,
-          localStorage.getItem(key + ":match"),
-          (q) => invoke<Song[]>("genius", { query: q }),
-          () => live,
-        );
-        if (!live) return;
-        setHits(found);
-        setSong(match);
-        setChoose(!match);
-        setMessage(found.length ? "" : "No Genius match.");
-      } catch (e) {
-        if (live) setMessage(String(e));
-      }
-    }, 800);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [key, track.artist, track.title, revision, retry]);
-  useEffect(() => {
-    let live = true;
-    setNotes([]);
-    if (song && revision !== null) {
-      setMessage("Loading annotations…");
-      invoke<Note[]>("genius", { song: song.id })
-        .then((result) => {
-          if (live) {
-            setNotes(result);
-            setMessage(result.length ? "" : "No annotations yet.");
-          }
-        })
-        .catch((e) => {
-          if (live) setMessage(String(e));
-        });
-    }
-    return () => {
-      live = false;
-    };
-  }, [song, revision]);
   async function seek(at: number) {
     setProblem("");
     try {
@@ -355,7 +296,7 @@ function Session({
     }
   }
   return (
-    <>
+    <LiveLayout>
       <Mast
         status={track.playing ? "Playing · SONE" : "Paused · SONE"}
         playing={track.playing}
@@ -372,12 +313,11 @@ function Session({
         <Insights
           position={timerClock.read(performance.now())}
           key={song?.id}
-          id={song?.id}
+          context={context}
           revision={revision}
           track={track}
         />
         <TrackOptions>
-          {" "}
           <nav className="actions utility">
             <label className="ghost">
               <FilePlus />
@@ -417,14 +357,7 @@ function Session({
           {choose && hits.length > 0 && (
             <aside>
               {hits.map((h) => (
-                <button
-                  key={h.id}
-                  onClick={() => {
-                    setSong(h);
-                    setChoose(false);
-                    localStorage.setItem(key + ":match", String(h.id));
-                  }}
-                >
+                <button key={h.id} onClick={() => select(h)}>
                   {h.title} · {h.artist}
                 </button>
               ))}
@@ -447,9 +380,7 @@ function Session({
       {message && (
         <div className="bar">
           {message}
-          {!message.endsWith("…") && (
-            <button onClick={() => setRetry(retry + 1)}>Retry</button>
-          )}
+          {!message.endsWith("…") && <button onClick={retry}>Retry</button>}
         </div>
       )}
       <TvDisplay
@@ -498,7 +429,7 @@ function Session({
           </section>
         )}
       </Reader>
-    </>
+    </LiveLayout>
   );
 }
 createRoot(document.getElementById("root")!).render(

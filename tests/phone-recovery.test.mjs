@@ -73,6 +73,7 @@ test("Android keeps local text offline, retires old songs and recovers after rec
   });
   await visible("Path");
   await click("Settings");
+  await page.getByText("Use an existing token").click();
   const field = page.getByPlaceholder("Genius client access token");
   await field.fill("not-valid");
   await click("Save");
@@ -116,10 +117,12 @@ test("Android keeps local text offline, retires old songs and recovers after rec
   }
   await click("Settings");
   await click("Disconnect");
+  await visible("Genius · Not connected");
   await visible("Path");
   assert.equal(await page.getByText("Pine commentary").count(), 0);
   await page.reload();
   await click("Settings");
+  await page.getByText("Use an existing token").click();
   await field.waitFor();
   assert.equal(await page.getByRole("searchbox").count(), 0);
 });

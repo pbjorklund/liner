@@ -15,6 +15,8 @@ public final class MainActivity extends Activity {
   private static final String ORIGIN = "https://appassets.androidplatform.net";
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
   private final ExecutorService lyrics = Executors.newSingleThreadExecutor();
+  private final GeniusLogin login = new GeniusLogin();
+  private final ExecutorService auth = Executors.newSingleThreadExecutor();
   private WebView web;
   private ValueCallback<Uri[]> pending;
 
@@ -113,6 +115,8 @@ public final class MainActivity extends Activity {
   }
   @Override
   protected void onDestroy() {
+    login.cancel();
+    auth.shutdownNow();
     lyrics.shutdownNow();
     worker.shutdownNow();
     web.removeJavascriptInterface("LinerAndroid");
@@ -134,15 +138,29 @@ public final class MainActivity extends Activity {
       return "Cannot read your token. Reconnect in Settings.";
     return "Could not complete the request. Try again.";
   }
+  private ExecutorService executor(String action) {
+    if (action.equals("lyrics")) return lyrics;
+    if (action.equals("sign_in")) return auth;
+    return worker;
+  }
+  private Object handle(String action, String value) throws Exception {
+    switch (action) {
+      case "sign_in": return login.signIn(this);
+      case "sign_in_ready": return GeniusLogin.ready();
+      case "cancel_sign_in": return true;
+      case "lyrics": return Lyrics.request(value);
+      case "artwork": return Artwork.request(value);
+      default: return Genius.call(this, action, value);
+    }
+  }
   private final class Bridge {
     @JavascriptInterface
     public void request(int id, String action, String value) {
-      (action.equals("lyrics") ? lyrics : worker).execute(() -> {
+      if (action.equals("cancel_sign_in") || action.equals("save")) login.cancel();
+      executor(action).execute(() -> {
         String result;
         try {
-          if (action.equals("lyrics")) result = Lyrics.request(value).toString();
-          else if (action.equals("artwork")) result = Artwork.request(value).toString();
-          else result = Genius.call(MainActivity.this, action, value).toString();
+          result = handle(action,value).toString();
         } catch (Exception e) {
           result = JSONObject.quote(message(e));
         }

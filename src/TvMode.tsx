@@ -187,7 +187,19 @@ function useNavigation(model: Reading, current: number) {
   const { lines, aligned, ordered } = model;
   const cues = useMemo(() => passages(aligned), [aligned]);
   const latest = cues.findLastIndex((c) => c.start <= current);
-  const [held, setHeld] = useState<number | null>(null);
+  const [pin, setPin] = useState<{ id: number; start?: number } | null>(null);
+  const held = useMemo(() => {
+    if (!pin) return null;
+    const found = lines.length
+      ? cues.findIndex((c) => c.note.id === pin.id && c.start === pin.start)
+      : ordered.findIndex((n) => n.id === pin.id);
+    return found < 0 ? null : found;
+  }, [pin, lines, cues, ordered]);
+  function setHeld(at: number | null) {
+    if (at === null) return setPin(null);
+    const item = cues[at]?.note ?? ordered[at];
+    if (item) setPin({ id: item.id, start: cues[at]?.start });
+  }
   const index = held ?? (lines.length ? latest : 0);
   const count = lines.length ? cues.length : ordered.length;
   const cue = cues[index];
@@ -195,10 +207,7 @@ function useNavigation(model: Reading, current: number) {
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (body.current) body.current.scrollTop = 0;
-  }, [index, note]);
-  useEffect(() => {
-    setHeld(null);
-  }, [model]);
+  }, [note?.id, cue?.start]);
   function step(direction: number) {
     const next = index + direction;
     if (next >= 0 && next < count) setHeld(next);

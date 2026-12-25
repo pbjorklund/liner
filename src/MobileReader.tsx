@@ -5,6 +5,7 @@ import {
   passages,
   reading as buildReading,
   type Reading,
+  type Passage,
   type Note,
 } from "./timing.ts";
 import "./mobile.css";
@@ -38,6 +39,8 @@ function InlineNote({
   index,
   active,
   expanded,
+  start,
+  pinned,
   standalone = false,
 }: {
   note: Note;
@@ -45,11 +48,15 @@ function InlineNote({
   active: boolean;
   expanded: boolean;
   standalone?: boolean;
+  start?: number;
+  pinned?: boolean;
 }) {
   return (
     <details
-      className="inline-note"
+      className={pinned ? "inline-note pinned" : "inline-note"}
       data-note={note.id}
+      data-start={start}
+      data-credit={note.id}
       open={expanded}
       aria-current={active ? "true" : undefined}
     >
@@ -128,11 +135,13 @@ export function MobileReader({
   reading,
   position,
   seek,
+  pinned,
   allNotes = false,
 }: {
   reading: Reading;
   position?: number;
   seek?: (at: number) => Promise<boolean>;
+  pinned?: Passage | null;
   allNotes?: boolean;
 }) {
   const { aligned, ordered: notes, numbers } = reading;
@@ -193,6 +202,8 @@ export function MobileReader({
                   key={note.id}
                   index={numbers.get(note.id)!}
                   note={note}
+                  start={start}
+                  pinned={pinned?.start === start && pinned.note.id === note.id}
                   active={current >= start && current <= end}
                   expanded={expanded}
                 />

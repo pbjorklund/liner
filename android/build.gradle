@@ -3,7 +3,9 @@ android {
     namespace 'com.pbjorklund.liner'
     compileSdk 36
     buildToolsVersion '35.0.0'
+    buildFeatures { buildConfig true }
     defaultConfig {
+        buildConfigField 'String', 'GENIUS_ORIGIN', groovy.json.JsonOutput.toJson(System.getenv('LINER_GENIUS_ORIGIN') ?: '')
         applicationId 'com.pbjorklund.liner'
         minSdk 26
         targetSdk 35

@@ -11,6 +11,23 @@ import org.junit.Test;
 
 public final class ReaderTest {
   @Test
+  public void browserReplyIsBoundToThisLogin() {
+    String state = new String(new char[64]).replace('\0', 'a');
+    String receipt = state.replace('a', 'b');
+    String origin="https://login.example.test";
+    String url="https://api.genius.com/oauth/authorize?client_id=fixture&response_type=code&redirect_uri="
+        + origin+"/callback&state="+state+"&scope=";
+    assertTrue(GeniusLogin.trusted(android.net.Uri.parse(url),state,origin));
+    assertFalse(GeniusLogin.trusted(android.net.Uri.parse(url+"vote"),state,origin));
+    assertFalse(GeniusLogin.trusted(android.net.Uri.parse(url.replace("api.genius.com", "api.genius.com.example.test")),state,origin));
+    String request="GET /liner/"+state+"/"+receipt+" HTTP/1.1\r\nHost: 127.0.0.1:41234\r\n\r\n";
+    assertEquals(receipt,GeniusLogin.receipt(request,state,41234));
+    assertNull(GeniusLogin.receipt(request,state,41235));
+    assertNull(GeniusLogin.receipt(request,receipt,41234));
+    assertNull(GeniusLogin.receipt(request.replace("GET ","POST "),state,41234));
+  }
+
+  @Test
   public void editorialStatusBelongsToEachNote() throws Exception {
     JSONArray annotations = new JSONArray()
         .put(note(1).put("votes_total", -2).put("state", "accepted"))

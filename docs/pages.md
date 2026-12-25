@@ -27,13 +27,19 @@ npm run apk
 npm test
 ```
 
-The first builds supply the interfaces for Playwright. The capture writes PNGs to `docs/screenshots/` and six WebP copies to `site/screens/`. The second builds embed the new pictures in the setup guides. To refresh one image, set `LINER_SHOT` to its filename without the extension.
+The first builds supply the interfaces for Playwright. The capture writes PNGs to `docs/screenshots/` and five desktop WebP images to `site/screens/`. The Android gallery image comes from the installed app. The second builds embed the new pictures in the setup guides. To refresh one image, set `LINER_SHOT` to its filename without the extension.
 
 The [example record](../scripts/screenshot-fixture.mjs) supplies original text, a sleeve drawn with the site's Anton font and simulated scores. No account or network is needed for capture.
 
 For a different example, run `npm run screenshots -- /path/to/fixture.json /path/to/cover.jpg`. Use a local JSON fixture with `track` (including position and duration in milliseconds), `song` (including the description and album ID), `album`, timed `lrc` text and `notes`. Include a matching note at the current position and one earlier in the song. For the gallery, supply a JPEG cover and `artwork` listings for groups, editions and images. See [the capture script](../scripts/shot.mjs) for the response shapes. Keep raw fixtures and credentials outside the checkout.
 
-Review the Linux companion, standalone desktop and Android captures. Verify the scores, pinned passage, cover and setup instructions against the app. The screenshots use simulated playback and sample annotations, not a live account.
+Review the Linux companion, standalone desktop and Android captures. Verify the scores, pinned passage, cover and setup instructions against the app. The screenshots use simulated playback, sample annotations and a configured sign-in screen. They do not show a live account or prove the sign-in service is deployed.
+
+### Capture the scrollable phone view
+
+Use a disposable emulator with an up-to-date WebView. Run `npm run apk -- --test-emulator emulator-PORT` with its serial, then open the installed Liner app in portrait mode. For the gallery, use the Android 15 Pixel 5 profile at 125% text size. The current capture measures 1081 by 7332 pixels. If a replacement has different dimensions, update the phone image's width and height in `site/index.html`. With the Android SDK's `adb` on your path, run `npm run screenshots:android -- emulator-PORT` using the same serial.
+
+The [Android capture script](../scripts/android-shot.mjs) verifies the emulator and installed APK, then supplies the fictional Night Service record to the app's WebView. It captures the rendered viewport at successive scroll positions, trims the overlaps and writes `site/screens/android.webp`. Check that the first and last notes appear once and the text has no seams. The screenshot is a single image, not a second implementation of the app.
 
 ## Update the artwork
 
@@ -41,4 +47,4 @@ The cover uses William P. Gottlieb's [portrait of Lester Young](https://www.loc.
 
 Run `uv run scripts/sleeve.py /path/to/scan.jpg` only when changing the portrait or paper grain. App screenshots have a separate workflow.
 
-Fonts are self-hosted Latin WOFF2 subsets from Fontsource 5.3.1: Anton and DM Sans under the SIL Open Font License, and Permanent Marker under the Apache License 2.0. Keep the licenses in `site/fonts/` with the fonts.
+The page uses self-hosted Latin WOFF2 subsets of Anton and DM Sans from Fontsource 5.3.1 under the SIL Open Font License. Keep the licenses in `site/fonts/` with the fonts.

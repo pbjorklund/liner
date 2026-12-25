@@ -17,6 +17,7 @@ mod credentials;
 mod credentials;
 #[cfg(target_os = "linux")]
 mod folder;
+mod login;
 mod lyrics;
 #[cfg(target_os = "linux")]
 mod seek;
@@ -206,15 +207,45 @@ async fn search(request: reqwest::RequestBuilder, query: &str) -> Result<Value, 
     let hits = data["hits"].as_array().ok_or("Invalid search response")?;
     let songs = hits
         .iter()
-        .filter_map(|hit| {
-            let r = &hit["result"];
-            Some(json!({
-            "id":r["id"].as_u64()?,"title":r["title"].as_str()?,
-            "artist":r["primary_artist"]["name"].as_str()?,"url":r["url"].as_str()?
-            }))
-        })
+        .filter_map(|hit| song_card(&hit["result"]))
         .collect();
     Ok(Value::Array(songs))
+}
+
+fn song_card(song: &Value) -> Option<Value> {
+    Some(json!({
+        "id":song["id"].as_u64()?, "title":song["title"].as_str()?,
+        "artist":song["primary_artist"]["name"].as_str()?, "url":song["url"].as_str()?
+    }))
+}
+
+#[cfg(target_os = "linux")]
+#[tauri::command]
+async fn genius_album_tracks(
+    client: tauri::State<'_, reqwest::Client>,
+    album: u64,
+) -> Result<Value, String> {
+    let token = credentials::token().await?;
+    let mut tracks = Vec::new();
+    let mut page = 1;
+    for _ in 0..20 {
+        let reply = send(
+            client
+                .get(format!("https://api.genius.com/albums/{album}/tracks"))
+                .bearer_auth(&token)
+                .query(&[("page", page), ("per_page", 50)]),
+        )
+        .await?;
+        let rows = reply["tracks"]
+            .as_array()
+            .ok_or("Album track list unavailable.")?;
+        tracks.extend(rows.iter().filter_map(|row| song_card(&row["song"])));
+        let Some(next) = reply["next_page"].as_u64().filter(|n| *n > page) else {
+            break;
+        };
+        page = next;
+    }
+    Ok(Value::Array(tracks))
 }
 
 async fn send(request: reqwest::RequestBuilder) -> Result<Value, String> {
@@ -245,12 +276,17 @@ fn open_genius(url: String) -> Result<(), String> {
     {
         return Err("Only Genius links are allowed".into());
     }
+    launch_browser(parsed)
+}
+fn launch_browser(parsed: reqwest::Url) -> Result<(), String> {
     #[cfg(not(target_os = "linux"))]
     return open::that_detached(parsed.as_str()).map_err(|_| "Cannot open your browser".into());
     #[cfg(target_os = "linux")]
     {
         let mut child = Command::new("xdg-open")
             .env_remove("GENIUS_CLIENT_TOKEN")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
             .arg(parsed.as_str())
             .spawn()
             .map_err(|_| "Cannot open your browser")?;
@@ -298,6 +334,9 @@ fn reader() {
             genius,
             credentials::has_token,
             credentials::set_secret,
+            login::sign_in,
+            login::sign_in_ready,
+            login::cancel_sign_in,
             open_genius
         ])
         .run(context)
@@ -357,7 +396,11 @@ fn main() {
             artwork::artwork,
             seek::seek,
             genius,
+            genius_album_tracks,
             credentials::has_token,
+            login::sign_in,
+            login::sign_in_ready,
+            login::cancel_sign_in,
             open_genius,
             folder::library_folder,
             folder::scan_folder,

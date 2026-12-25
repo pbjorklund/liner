@@ -1,5 +1,6 @@
 import { Cover } from "./Cover.tsx";
 import { useGuide, SetupGuide } from "./SetupGuide.tsx";
+import { useGeniusAccount, GeniusSettings } from "./GeniusSettings.tsx";
 import { invoke } from "@tauri-apps/api/core";
 import { ReleaseDate } from "./ReleaseDate.tsx";
 import { useState, useRef, useEffect } from "react";
@@ -28,11 +29,6 @@ window.linerReply = (id, result) => {
 };
 async function desktop<T>(action: string, value: string | number): Promise<T> {
   switch (action) {
-    case "connected":
-      return invoke("has_token");
-    case "save":
-      await invoke("set_secret", { value });
-      return Boolean(value) as T;
     case "artwork":
       return invoke("artwork", JSON.parse(String(value)));
     case "search":
@@ -272,44 +268,23 @@ function LocalFile({
 }
 function Phone() {
   const [source, setSource] = useState("");
-  const [ready, setReady] = useState(false);
-  const [connected, setConnected] = useState(false),
-    [settings, setSettings] = useState(false),
+  const [settings, setSettings] = useState(false),
     [query, setQuery] = useState(""),
     [hits, setHits] = useState<Song[]>([]),
     [song, setSong] = useState<Song>(),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  const guide = useGuide(ready, connected);
-  useEffect(() => {
-    call<boolean>("connected")
-      .then((v) => {
-        setConnected(v);
-        setReady(true);
-      })
-      .catch((e) => {
-        setError(String(e));
-        setSettings(true);
-        setReady(true);
-      });
-  }, []);
-  async function save(value: string) {
-    setBusy(true);
-    setError("");
-    try {
-      const ok = await call<boolean>("save", value);
-      setConnected(ok);
+  const account = useGeniusAccount(
+    window.LinerAndroid ? call : undefined,
+    (ok) => {
+      setError("");
       setSettings(!ok);
       setSong(undefined);
       setHits([]);
-      return ok;
-    } catch (e) {
-      setError(String(e));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
+    },
+  );
+  const connected = account.revision !== null;
+  const guide = useGuide(!account.saving, connected);
   async function search() {
     if (!query.trim()) return;
     setError("");
@@ -332,27 +307,12 @@ function Phone() {
   }
   return (
     <main className="phone">
-      <SetupGuide
-        phone
-        guide={guide}
-        connected={connected}
-        save={save}
-        error={error}
-        openClients={async () => open("https://genius.com/api-clients")}
-      />
+      <SetupGuide phone guide={guide} account={account} />
       <Mast
         status="Reader"
         settings={() => setSettings(!settings)}
-        genius={
-          settings
-            ? () => open("https://genius.com/api-clients")
-            : song
-              ? () => open(song.url)
-              : undefined
-        }
-        linkTitle={
-          settings ? "Get a Genius client token" : "Open song on Genius"
-        }
+        genius={song ? () => open(song.url) : undefined}
+        linkTitle="Open song on Genius"
       />
       {settings && (
         <form
@@ -361,7 +321,7 @@ function Phone() {
             const token = String(
               new FormData(e.currentTarget).get("token"),
             ).trim();
-            if (token) void save(token);
+            if (token) void account.update(token);
           }}
         >
           <button
@@ -374,31 +334,15 @@ function Phone() {
           >
             Setup guide
           </button>
-          <h2>Genius connection</h2>
+          <GeniusSettings account={account} />
           <p>
-            Your token is encrypted on this device. Liner checks LRCLIB for
-            timed lyrics when you select a song. Your own files stay on this
-            device.
+            When you choose a song, Liner asks LRCLIB for timed lyrics. Your
+            files stay on this device.
           </p>
-          <p>Use Genius ↗ above to get a client token.</p>
-          <input
-            name="token"
-            type="password"
-            placeholder="Genius client access token"
-            autoComplete="off"
-            required
-          />
-          <nav>
-            <button disabled={busy}>Save</button>
-            {connected && (
-              <button type="button" disabled={busy} onClick={() => save("")}>
-                Disconnect
-              </button>
-            )}
-          </nav>
         </form>
       )}
       {error && <p role="alert">{error}</p>}
+      {!settings && account.error && <p role="alert">{account.error}</p>}
       {connected && !song && (
         <>
           <form

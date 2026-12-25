@@ -8,19 +8,22 @@ The screenshots use a fictional record, *Night Service* by North Loop. The notes
 
 ## First run
 
-The [setup guide](docs/screenshots/setup.png) opens with screenshots you can enlarge. Choose **Set up Genius** for help creating a client, or **I have a token** to go straight to the token field. Liner checks the token with Genius before saving it. Use the **Client Access Token**, not the client ID or secret.
+In builds with browser sign-in, choose **Sign in with Genius** in the [setup guide](docs/screenshots/setup.png). Sign in on Genius in your usual browser, approve access and return to Liner on the same device. You do not need to register a developer app or paste a key. If you cancel or the three-minute window expires, start again in Liner.
+
+Browser sign-in needs a [configured sign-in service](docs/genius.md). Builds without one say so. If you already connected Genius, Liner keeps using your saved connection. **Settings → Use an existing token** remains available for earlier setups.
 
 Choose **Skip for now** to read without connecting. To return to the walkthrough, open **Settings → Setup guide**.
 
 ## Listen on Linux
 
-Start a song in SONE and open Liner in the same desktop session. You can leave Liner on a second monitor. As the track changes, it updates the artwork, title, release date and lyrics. Open **Settings** and save a [Genius client access token](https://genius.com/api-clients) to add annotations and song context.
+Start a song in SONE and open Liner in the same desktop session. You can leave Liner on a second monitor. As the track changes, it updates the artwork, title, release date and lyrics. Open **Settings** to connect Genius for annotations and song context.
 
 - **Click a lyric** to seek in SONE. Each line has its own timestamp, even when several lines share a footnote.
 - **Click a blue number or its annotation** to pin a passage without seeking. An italic line, pin and dashed connector mark your place. The live highlight keeps moving.
 - **Read the score** beside a contributor's name. Green means a positive vote total, gray means zero and red means a negative total. A negative note gets a little dimmer until you pin it or playback reaches it. Blue numbers identify passages, not votes.
 - **Verified** and **Accepted** describe the annotation, not its author or score. Liner shows these labels only when Genius reports them.
 - **Scroll either column** to browse. Choose **Resume live** to bring the current lyric and note back together.
+- **Switch layouts** in **Track options**. Choose [Inline](docs/screenshots/inline.png) for one column with collapsible notes or **Two columns** to read them side by side. Both follow playback. If you scroll away, switching layouts keeps your reading position until you choose **Resume live**.
 - **Open Track options** to correct a match, switch to **All notes**, or adjust the lyrics by 100 milliseconds at a time. Liner remembers the offset for that track.
 
 ![A dashed connector marks pinned footnote 2 while playback advances to footnote 3.](docs/screenshots/pin.png)
@@ -64,22 +67,23 @@ The Android app uses the same reading order. You choose the song yourself. It do
 
 Notes start expanded. Tap a contributor's name to fold one note or use **Collapse all** and **Expand all**. The song summary scrolls away with the page. A narrow desktop window uses the same layout and still lets you click lyrics to seek.
 
-## Download a test build
+## Download Liner
 
-Sign in to GitHub and open [Build Liner](https://github.com/pbjorklund/liner/actions/workflows/build.yml). Choose a successful run and download a package under **Artifacts**. Files expire after three days. Maintainers can choose **Run workflow** to build a branch for a specific platform.
+[Download Liner v0.1.0](https://github.com/pbjorklund/liner/releases/tag/v0.1.0) and choose the package for your system. Check its SHA-256 digest against the release's `SHA256SUMS` file before installing.
 
-| Choice | Download | Reader |
+| System | Download | Reader |
 | --- | --- | --- |
-| `linux` | Debian and RPM packages for x64 and ARM64 | SONE on x64, standalone on ARM64 |
-| `windows` | x64 NSIS installer | Standalone |
-| `macos` | Universal app ZIP for Apple silicon and Intel | Standalone |
-| `android` | Debug APK | Standalone |
+| Linux x64 | amd64 DEB or x86_64 RPM | SONE or standalone |
+| Linux ARM64 | arm64 DEB or aarch64 RPM | Standalone |
+| Windows x64 | NSIS installer | Standalone |
+| macOS | Universal app ZIP for Apple silicon and Intel | Standalone |
+| Android 8 or later | Debug APK for testing only | Standalone |
 
-Choose `desktop` for all desktop packages or `all` to include Android. The Windows job installs the package and checks that the reader opens. The macOS job checks both architectures, extracts the ZIP and opens the app on an Intel Mac.
+**Genius browser sign-in is unavailable in v0.1.0.** Existing tokens still work. You can read your own files without a Genius account.
 
-These are test builds, not published releases. Windows builds lack a publisher signature. macOS builds use an ad hoc signature without notarization. Each GitHub Android run uses a temporary debug key. Android can reject an update from a different key. Uninstalling an existing copy removes its settings and local app data.
+Windows builds lack a publisher signature. macOS builds use an ad hoc signature without notarization. Each GitHub Android run uses a temporary debug key. Android can reject an update from a different key. Uninstalling an existing copy removes its settings and local app data.
 
-Packaging runs only on request. The [build workflow](.github/workflows/build.yml) uses standard GitHub-hosted runners and read-only repository access.
+Packaging runs only on request. The [build workflow](.github/workflows/build.yml) uses standard GitHub-hosted runners and read-only repository access. The Windows job installs the package and opens the reader. The macOS job checks both architectures and opens the archived app on an Intel Mac.
 
 ## Build from source
 
@@ -119,8 +123,10 @@ The build checks the signature and prints the path to `android/build/outputs/apk
 
 - The Linux x64 companion reads playback details from SONE. On desktop and Android, Liner looks up timed lyrics on [LRCLIB](https://lrclib.net/) when playback changes or you select a song. It sends title and artist, plus album and duration when available. It skips the lookup when you have chosen a local file.
 - Liner keeps up to 128 downloaded LRC entries on the device, separate from your files. It checks for changes by LRCLIB recording ID when available. If the server supplies an ETag or last-modified date, Liner can check without downloading the same text again. Otherwise it compares the returned text. A failed check leaves your saved copy in place. If Genius is offline, search for a previously saved title or artist in the standalone reader.
+- During Linux playback, Liner reads saved annotations and song details first. When Genius supplies an album tracklist, Liner loads the current track before filling in the rest. The device keeps up to 768 song, match and album entries. Disconnecting Genius clears this cache, not your lyric files or timing adjustments.
 - Artwork URLs come from the player or the selected music service.
-- Connecting Genius sends searches and song or album identifiers to Genius. Linux saves the token in the login keyring. The standalone desktop builds use macOS Keychain or Windows Credential Manager. Android encrypts the token with a key from Android Keystore. **Disconnect** removes the saved token.
+- During sign-in, a Cloudflare Worker exchanges a short-lived authorization code with Genius. Liner never asks for your Genius password. Searches and requests for notes, songs and albums go directly from your device to Genius.
+- Linux stores your access token in the login keyring. macOS uses Keychain and Windows uses Credential Manager. Android encrypts the token with a key from Android Keystore. **Disconnect** removes the saved token from this device.
 - Opening the artwork viewer sends artist and album names to MusicBrainz and requests scans by release ID. Local lyrics and scans stay on the device.
 
 ## Development

@@ -25,32 +25,83 @@ for (const [client, path, preview] of [
       });
       page.setDefaultTimeout(4500);
       await page.addInitScript(() => {
-        const connected = () => sessionStorage.getItem("connected") === "true";
-        function save(value) {
-          if (value !== "valid-fixture") throw Error("Genius rejected access");
-          sessionStorage.setItem("connected", "true");
-          return true;
+        window.starts = 0;
+        const track = {
+          id: "one",
+          title: "Stations",
+          artist: "Fixture",
+          album: "Demo",
+          duration: 60000,
+          position: 1000,
+          playing: false,
+        };
+        const song = { ...track, id: 1, url: "https://genius.com/stations" };
+        const data = {
+          search: [song],
+          song: {
+            description: "About the station",
+            albumId: 8,
+            albumName: "Demo",
+          },
+          album: { description: "About the record", name: "Demo" },
+          notes: [
+            {
+              id: 2,
+              fragment: "Gate",
+              body: "Platform history",
+              author: "Reader",
+            },
+          ],
+          lyrics: { syncedLyrics: "[00:00]Gate", id: 50 },
+        };
+        async function command(name) {
+          if (name === "sign_in_ready") return !sessionStorage.unavailable;
+          if (name === "connected") return sessionStorage.connected === "yes";
+          if (name === "cancel_sign_in") {
+            window.stopSignIn?.();
+            return true;
+          }
+          if (name === "sign_in") {
+            window.starts++;
+            if (window.starts === 1)
+              return new Promise((resolve, reject) => {
+                window.stopSignIn = () => reject(Error("Sign-in cancelled."));
+              });
+            if (window.starts === 2)
+              throw Error("Too many sign-in requests. Try again later.");
+            sessionStorage.connected = "yes";
+            return true;
+          }
+          if (name === "save") throw Error("Token entry should not be used");
+          if (name === "playback") return structuredClone(track);
+          return data[name] ?? null;
         }
         window.__TAURI_INTERNALS__ = {
-          invoke: async (cmd, args) => {
-            if (cmd === "has_token") return connected();
-            if (cmd === "open_genius") window.opened = args.url;
-            if (cmd === "set_secret") return save(args.value);
-            return null;
+          invoke: (cmd, args) => {
+            if (cmd === "has_token") return command("connected");
+            if (cmd === "lrclib") return command("lyrics");
+            if (cmd === "genius")
+              return command(
+                args.query
+                  ? "search"
+                  : args.overview
+                    ? "song"
+                    : args.album
+                      ? "album"
+                      : "notes",
+              );
+            return command(cmd);
           },
         };
         if (location.pathname.endsWith("/phone.html"))
           window.LinerAndroid = {
-            request: (id, name, arg) => {
-              let result;
+            request: async (id, name) => {
               try {
-                result = name === "connected" ? connected() : save(arg);
+                window.linerReply(id, await command(name));
               } catch (e) {
-                result = e.message;
+                window.linerReply(id, e.message);
               }
-              queueMicrotask(() => window.linerReply(id, result));
             },
-            open: (url) => (window.opened = url),
           };
       });
       await page.goto(server.resolvedUrls.local[0] + path);
@@ -84,35 +135,22 @@ for (const [client, path, preview] of [
       await page.reload();
       await page.getByRole("button", { name: "Settings" }).click();
       await page.getByText("Setup guide", { exact: true }).click();
-      await click("Set up Genius");
-      await page
-        .context()
-        .grantPermissions(["clipboard-write", "clipboard-read"]);
-      await click("Copy App website");
-      await guide.getByText("Copied").waitFor();
-      assert.equal(
-        await page.evaluate(() => navigator.clipboard.readText()),
-        "https://github.com/pbjorklund/liner",
-      );
-      await click("Open Genius API Clients");
-      assert.equal(
-        await page.evaluate(() => window.opened),
-        "https://genius.com/api-clients",
-      );
-      await click("Paste token");
-      const input = guide.getByLabel("Client access token");
-      assert.equal(await input.getAttribute("type"), "password");
-      await input.fill("bad-fixture");
-      await click("Check and save");
-      await guide.getByRole("alert").waitFor();
-      assert.equal(await input.inputValue(), "bad-fixture");
-      await input.fill("valid-fixture");
-      await click("Check and save");
+      assert.equal(await guide.locator("input").count(), 0);
+      await click("Sign in with Genius");
+      await click("Cancel sign-in");
+      await guide.getByRole("alert").filter({ hasText: "cancelled" }).waitFor();
+      await click("Sign in with Genius");
+      await guide.getByRole("alert").filter({ hasText: "Too many" }).waitFor();
+      await click("Sign in with Genius");
       await guide.getByText("Genius connected").waitFor();
-      assert.ok(
-        !JSON.stringify(await page.evaluate(() => localStorage)).includes(
-          "valid-fixture",
+      assert.equal(await page.evaluate(() => window.starts), 3);
+      assert.equal(
+        await page.evaluate(() =>
+          Object.keys(localStorage).some((k) =>
+            /token|secret|proof|verifier/i.test(k),
+          ),
         ),
+        false,
       );
       await click("Start reading");
       await guide.waitFor({ state: "hidden" });
@@ -122,5 +160,37 @@ for (const [client, path, preview] of [
         () => localStorage.getItem("liner.guide.seen") === "1",
       );
       assert.equal(await guide.count(), 0);
+      if (path) {
+        await page.getByRole("searchbox").fill("Stations");
+        await page.getByRole("button", { name: "Search", exact: true }).click();
+        await page.getByRole("button", { name: "Stations · Fixture" }).click();
+      }
+      await page
+        .getByText("Platform history", { exact: true })
+        .first()
+        .waitFor();
+      await page
+        .getByText("About the station", { exact: true })
+        .first()
+        .waitFor();
+      await page.getByRole("button", { name: "About the album" }).click();
+      await page.getByRole("dialog").getByText("About the record").waitFor();
+      await page.keyboard.press("Escape");
+      await page.evaluate(() => {
+        sessionStorage.removeItem("connected");
+        sessionStorage.unavailable = "yes";
+        localStorage.removeItem("liner.guide.seen");
+      });
+      await page.reload();
+      await guide
+        .getByText("Browser sign-in is unavailable in this build.")
+        .waitFor();
+      assert.equal(
+        await guide
+          .getByRole("button", { name: "Sign in with Genius" })
+          .count(),
+        0,
+      );
+      await click("Skip for now");
     },
   );
