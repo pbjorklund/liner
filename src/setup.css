@@ -1,0 +1,257 @@
+body:has(.setup[open]) {
+  overflow: hidden;
+}
+dialog.setup {
+  box-sizing: border-box;
+  width: min(760px, 94vw);
+  max-height: 94dvh;
+  margin: auto;
+  padding: clamp(16px, 3vw, 32px);
+  border: 1px solid var(--rule);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.setup::backdrop,
+.tour-zoom::backdrop {
+  background: rgb(8 8 13 / 0.86);
+}
+.setup header,
+.setup footer,
+.setup header b,
+.tour-copy nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.setup header {
+  color: var(--quiet);
+  font-size: 12px;
+  min-height: 40px;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 18px;
+  padding-bottom: 8px;
+}
+.setup header b {
+  font-size: 12px;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  gap: 6px;
+  margin-right: auto;
+}
+.setup h2 {
+  font-size: clamp(21px, 3vw, 27px);
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+.setup p {
+  margin: 0 0 12px;
+  color: var(--quiet);
+}
+.setup ol {
+  padding-left: 22px;
+  margin: 18px 0 4px;
+  max-width: 65ch;
+}
+.setup li {
+  padding-left: 6px;
+  margin-bottom: 12px;
+}
+.setup li::marker,
+.setup code,
+.setup .setup-link,
+.show-guide {
+  color: var(--link);
+}
+.setup .copy-field {
+  margin: 6px 0 10px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 6px;
+}
+.copy-field button {
+  min-height: 32px;
+  justify-content: flex-start;
+  font-weight: 600;
+}
+.copy-field [role="status"] {
+  font-size: 11px;
+  color: var(--quiet);
+}
+.copy-field code {
+  grid-row: 2;
+  grid-column: 1/-1;
+  word-break: break-all;
+}
+.setup code {
+  user-select: all;
+  font-size: clamp(11px, 3.2vw, 14px);
+}
+.setup button {
+  font-size: 14px;
+  min-height: 40px;
+  line-height: 1.3;
+}
+.setup svg {
+  width: 18px;
+  height: 18px;
+}
+.setup footer {
+  justify-content: space-between;
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+  margin-top: 16px;
+}
+.setup .next {
+  background: var(--accent);
+  color: var(--bg);
+  padding: 10px 16px;
+  font-weight: 600;
+  margin-left: auto;
+}
+.setup .next:focus-visible {
+  outline-offset: 3px;
+}
+.setup small {
+  display: block;
+  color: var(--quiet);
+  margin-top: 12px;
+}
+.setup form {
+  padding: 0;
+}
+.setup label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+}
+.setup input[type="password"] {
+  display: block;
+  color: var(--fg);
+  width: 100%;
+  margin-bottom: 12px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  padding: 12px;
+  font-size: 16px;
+}
+.setup p[role="alert"] {
+  color: var(--warn);
+  margin-top: 8px;
+}
+.tour-preview {
+  display: block;
+  position: relative;
+  width: 100%;
+  cursor: zoom-in;
+  background: var(--surface);
+  padding: 0;
+}
+.tour-preview img {
+  display: block;
+  width: 100%;
+  height: min(45dvh, 430px);
+  object-fit: contain;
+}
+.tour-preview svg {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: var(--surface);
+  padding: 4px;
+  width: 26px;
+  height: 26px;
+}
+.tour-copy {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 18px;
+  margin-top: 18px;
+}
+.tour-copy p {
+  margin-bottom: 0;
+}
+.tour-copy nav {
+  gap: 4px;
+  color: var(--quiet);
+  font: 12px var(--mono);
+}
+.tour-copy button {
+  width: 36px;
+  justify-content: center;
+}
+.tour-zoom {
+  max-height: 97dvh;
+  max-width: 98vw;
+  width: fit-content;
+  padding: 0;
+  cursor: zoom-out;
+  overflow: auto;
+  background: var(--surface);
+}
+.tour-zoom img {
+  display: block;
+  max-width: none;
+}
+.tour-zoom button {
+  position: sticky;
+  top: 0;
+  left: 0;
+  padding: 8px 16px;
+  background: var(--surface);
+  z-index: 1;
+}
+@media (max-width: 600px) {
+  dialog.setup {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .setup ol {
+    margin-top: 8px;
+  }
+  .setup .copy-field {
+    margin-block: 4px;
+  }
+  .setup .copy-field button {
+    min-height: 34px;
+  }
+  .setup button {
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .setup header {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .tour-copy {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 2px;
+    margin-top: 0;
+  }
+  .tour-copy nav {
+    align-self: center;
+  }
+  .tour-preview img {
+    height: min(34dvh, 290px);
+  }
+  .setup .next {
+    padding: 9px 12px;
+  }
+  .setup footer {
+    padding-top: 10px;
+    margin-top: 12px;
+  }
+  .setup small {
+    font-size: 12px;
+  }
+}

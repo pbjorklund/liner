@@ -9,7 +9,7 @@ test("footnote gutter stays blue and underlines only the selected passage", asyn
   });
   t.after(() => server.close());
   const browser = await chromium.launch({
-    executablePath: "/usr/sbin/chromium",
+    executablePath: process.env.CHROMIUM || "/usr/sbin/chromium",
   });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 950, height: 720 } });
@@ -35,7 +35,7 @@ test("footnote gutter stays blue and underlines only the selected passage", asyn
         if (cmd === "genius" && args.query) return [track];
         if (cmd === "genius" && args.song)
           return [
-            { id: 1, fragment: "First marker", body: "First note" },
+            { id: 1, fragment: "First marker", body: "First note", votes: 12 },
             { id: 2, fragment: "Second marker Continued", body: "Second note" },
           ];
         return null;
@@ -45,6 +45,9 @@ test("footnote gutter stays blue and underlines only the selected passage", asyn
   await page.goto(server.resolvedUrls.local[0]);
   const mark = page.getByRole("button", { name: "Footnote 2", exact: true });
   await mark.hover();
+  const score = page.getByTitle("Genius vote score: 12");
+  assert.equal(await score.innerText(), "+12");
+  assert.equal(await page.locator(".annotation-score").count(), 1);
   const first = await page.locator('[data-line="1"]').boundingBox();
   const last = await page.locator('[data-line="2"]').boundingBox();
   const rect = await mark.boundingBox();

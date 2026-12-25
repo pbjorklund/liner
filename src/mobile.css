@@ -6,6 +6,7 @@ main.phone {
   padding-bottom: 15vh;
 }
 .phone {
+  overflow-wrap: anywhere;
   max-width: 720px;
 }
 .phone h1 {
@@ -74,11 +75,26 @@ main.phone {
   line-height: 1.55;
   opacity: 1;
 }
-.continuous .live .line {
-  color: var(--signal);
+.continuous .row:not(.live) .line {
+  color: var(--fg);
 }
-.continuous .live .line:before {
-  left: -9px;
+.continuous .repeat-note {
+  color: var(--link);
+  margin-left: 14px;
+  font-size: 12px;
+}
+.other-notes {
+  max-width: 70ch;
+  margin: 20px auto;
+  border-top: 1px solid var(--rule);
+  color: var(--quiet);
+}
+.other-notes h2 {
+  color: var(--fg);
+  margin: 1em 0 0.3em;
+}
+.other-notes .body {
+  margin-top: 0.4em;
 }
 .inline-note {
   margin: 0 0 12px 14px;

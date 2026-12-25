@@ -1,3 +1,4 @@
+import { AnnotationCredit } from "./AnnotationScore.tsx";
 import { AnnotationBody } from "./AnnotationBody.tsx";
 import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
 import {
@@ -19,10 +20,15 @@ export function useCompact() {
 
 function groupByEnd(aligned: Note[][]) {
   const groups = passages(aligned);
-  const after = new Map<number, typeof groups>();
+  const after = new Map<
+    number,
+    ((typeof groups)[number] & { repeat: boolean })[]
+  >();
+  const seen = new Set<number>();
   for (const group of groups) {
     const list = after.get(group.end) ?? [];
-    list.push(group);
+    list.push({ ...group, repeat: seen.has(group.note.id) });
+    seen.add(group.note.id);
     after.set(group.end, list);
   }
   return after;
@@ -43,12 +49,14 @@ function InlineNote({
   return (
     <details
       className="inline-note"
+      data-note={note.id}
       open={expanded}
       aria-current={active ? "true" : undefined}
     >
       <summary>
         <span className="reference">{index}</span>{" "}
-        {standalone ? note.fragment : note.author || "Genius community"}
+        {standalone && <span className="quoted-passage">{note.fragment}</span>}
+        <AnnotationCredit note={note} />
       </summary>
       <AnnotationBody text={note.body} />
     </details>
@@ -62,8 +70,60 @@ export function PhoneReader({
   notes: Note[];
 }) {
   const reading = useMemo(() => buildReading(source, notes), [source, notes]);
-  return <MobileReader reading={reading} />;
+  const other = useMemo(() => {
+    const unique = new Map(notes.map((n) => [n.id, n]));
+    return [...unique.values()].filter((n) => !reading.numbers.has(n.id));
+  }, [notes, reading]);
+  return (
+    <>
+      <MobileReader reading={reading} />
+      {other.length > 0 && (
+        <OtherNotes key={other.map((n) => n.id).join(":")} notes={other} />
+      )}
+    </>
+  );
 }
+function OtherNotes({ notes }: { notes: Note[] }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <section className="other-notes">
+      <button aria-expanded={shown} onClick={() => setShown(!shown)}>
+        {shown ? "Hide" : "Show"} {notes.length} unmatched{" "}
+        {notes.length === 1 ? "note" : "notes"}
+      </button>
+      {shown &&
+        notes.map((note) => (
+          <article key={note.id}>
+            <h2>{note.fragment}</h2>
+            <AnnotationCredit note={note} />
+            <AnnotationBody text={note.body} />
+          </article>
+        ))}
+    </section>
+  );
+}
+
+function Repeat({ id, number }: { id: number; number: number }) {
+  return (
+    <button
+      className="repeat-note"
+      onClick={(event) => {
+        const note = event.currentTarget
+          .closest(".continuous")
+          ?.querySelector<HTMLDetailsElement>(
+            'details[data-note="' + id + '"]',
+          );
+        if (!note) return;
+        note.open = true;
+        note.querySelector("summary")?.focus();
+        note.scrollIntoView({ block: "center" });
+      }}
+    >
+      See note {number}
+    </button>
+  );
+}
+
 export function MobileReader({
   reading,
   position,
@@ -119,15 +179,25 @@ export function MobileReader({
               <span className="line">{line.text || "♪"}</span>
             )}
           </div>
-          {after.get(i)?.map(({ note, start, end }) => (
-            <InlineNote
-              key={note.id}
-              index={numbers.get(note.id)!}
-              note={note}
-              active={current >= start && current <= end}
-              expanded={expanded}
-            />
-          ))}
+          {after
+            .get(i)
+            ?.map(({ note, start, end, repeat }) =>
+              repeat && !seek ? (
+                <Repeat
+                  key={note.id}
+                  id={note.id}
+                  number={numbers.get(note.id)!}
+                />
+              ) : (
+                <InlineNote
+                  key={note.id}
+                  index={numbers.get(note.id)!}
+                  note={note}
+                  active={current >= start && current <= end}
+                  expanded={expanded}
+                />
+              ),
+            )}
         </Fragment>
       ))}
       {!lines.length &&

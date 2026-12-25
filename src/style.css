@@ -7,6 +7,9 @@
   --accent: #dcd7ba;
   --link: #7e9cd8;
   --warn: #e68b78;
+  --lyric-live: #efc57b;
+  --lyric-near: #c3c2ca;
+  --lyric-rest: #9696a3;
   --rule: color-mix(in srgb, var(--fg) 16%, transparent);
   --mono: "JetBrains Mono", monospace;
   --serif: "Noto Serif", Georgia, serif;
@@ -147,11 +150,13 @@ p[role="alert"] {
 }
 .lines {
   position: relative;
-  mask-image: linear-gradient(transparent, #000 4%, #000 95%, transparent);
+  mask-image: linear-gradient(#000 95%, transparent);
 }
-.verse,
+.verse {
+  padding-block: 6px var(--breathing-room, 0px);
+}
 .spread:not(.single) .notes {
-  padding-block: var(--breathing-room, 0px);
+  padding-block: 17px var(--breathing-room, 0px);
 }
 .spread.single {
   grid-template-columns: minmax(0, 1fr);
@@ -212,27 +217,20 @@ p[role="alert"] {
   font-size: clamp(15px, 1.76vw, 19px);
   font-weight: 450;
   line-height: 1.44;
-  color: var(--fg);
-  opacity: max(0.52, calc(0.85 - var(--d) * 0.085));
-  transition: opacity 0.2s;
+  color: var(--lyric-rest);
+  transition: color 230ms ease-out;
 }
-.line:hover,
-.active .line,
-.live .line {
-  opacity: 1;
+.row:has(+ .live) .line,
+.live + .row .line {
+  color: var(--lyric-near);
+}
+.line:hover {
+  color: var(--fg);
   text-decoration: none;
 }
-.live .line {
-  font-weight: 600;
-}
-.live .line:before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 11px;
-  bottom: 11px;
-  width: 2px;
-  background: var(--accent);
+.row.live .line {
+  color: var(--lyric-live);
+  -webkit-text-stroke: 0.025em currentColor;
 }
 .mark,
 .reference {
@@ -242,8 +240,8 @@ p[role="alert"] {
 .reference {
   color: var(--fg);
 }
-.linked .line {
-  opacity: 1;
+.linked:not(.live) .line {
+  color: var(--fg);
 }
 .passage-mark .mark,
 .note button.reference {
@@ -315,7 +313,7 @@ main {
   white-space: nowrap;
 }
 .pin-label,
-.pinned .line,
+.row.pinned:not(.live) .line,
 .note.pinned header {
   color: var(--pin);
 }

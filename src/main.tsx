@@ -1,3 +1,4 @@
+import { useGuide, SetupGuide } from "./SetupGuide.tsx";
 import { GeniusSettings, useGeniusAccount } from "./GeniusSettings.tsx";
 import { TitleBarSetting } from "./TitleBarSetting.tsx";
 import { useFolder } from "./useFolder.ts";
@@ -12,7 +13,6 @@ import { Mast } from "./Mast.tsx";
 import { FilePlus } from "lucide-react";
 import {
   reading,
-  autoMatch,
   parseLrc,
   type Note,
   type Song,
@@ -20,8 +20,10 @@ import {
 } from "./timing.ts";
 import { TrackOptions, ReadingControls } from "./TrackOptions.tsx";
 import { Insights } from "./Insights.tsx";
+import { searchSong, songQuery } from "./songSearch.ts";
 import { Reader } from "./Reader.tsx";
 import "./style.css";
+import { TvProvider, TvSetting, TvDisplay } from "./TvMode.tsx";
 type Library = Awaited<ReturnType<typeof collection>>;
 function App() {
   useTheme();
@@ -53,6 +55,7 @@ function App() {
     [status, setStatus] = useState("Connecting to SONE…"),
     [settings, setSettings] = useState(false);
   const account = useGeniusAccount();
+  const guide = useGuide(!account.saving, account.revision !== null);
   const folder = useFolder(track?.id || track?.title || "");
   const available = useMemo(() => {
     const names = new Set(folder.files.map((item) => item.name));
@@ -81,6 +84,15 @@ function App() {
   }, []);
   return (
     <main>
+      <SetupGuide
+        guide={guide}
+        connected={account.revision !== null}
+        error={account.error}
+        save={account.update}
+        openClients={() =>
+          invoke("open_genius", { url: "https://genius.com/api-clients" })
+        }
+      />
       {!settings && account.error && <p role="alert">{account.error}</p>}
       {folder.error && <p role="alert">{folder.error}</p>}
       {settings && (
@@ -111,6 +123,17 @@ function App() {
                 Close
               </button>
             </header>
+            <button
+              type="button"
+              className="show-guide"
+              onClick={() => {
+                setSettings(false);
+                guide.replay();
+              }}
+            >
+              Setup guide
+            </button>
+            <TvSetting close={() => setSettings(false)} />
             <TitleBarSetting />
             <section className="card">
               <strong>Live folder · {folder.files.length} timed files</strong>
@@ -197,6 +220,7 @@ function App() {
         />
       ) : (
         <>
+          <TvDisplay waiting={status} />
           <Mast status="Waiting · SONE" settings={() => setSettings(true)} />
           <p className="empty">{status}</p>
         </>
@@ -246,7 +270,7 @@ function Session({
     [choose, setChoose] = useState(false),
     [retry, setRetry] = useState(0);
   const model = useMemo(() => reading(source ?? "", notes), [source, notes]);
-  const query = track.artist + " " + track.title;
+  const query = songQuery(track);
   useEffect(() => {
     let live = true;
     setHits([]);
@@ -258,13 +282,14 @@ function Session({
     setMessage("Finding song…");
     const timer = setTimeout(async () => {
       try {
-        const found = await invoke<Song[]>("genius", { query });
+        const { found, match } = await searchSong(
+          track,
+          localStorage.getItem(key + ":match"),
+          (q) => invoke<Song[]>("genius", { query: q }),
+          () => live,
+        );
         if (!live) return;
         setHits(found);
-        const match =
-          found.find(
-            (h) => String(h.id) === localStorage.getItem(key + ":match"),
-          ) ?? autoMatch(track, found);
         setSong(match);
         setChoose(!match);
         setMessage(found.length ? "" : "No Genius match.");
@@ -276,7 +301,7 @@ function Session({
       live = false;
       clearTimeout(timer);
     };
-  }, [query, revision, retry]);
+  }, [key, track.artist, track.title, revision, retry]);
   useEffect(() => {
     let live = true;
     setNotes([]);
@@ -427,6 +452,14 @@ function Session({
           )}
         </div>
       )}
+      <TvDisplay
+        key={"tv:" + source}
+        track={track}
+        model={model}
+        position={timerClock.read(performance.now())}
+        offset={offset}
+        message={message}
+      />
       <Reader
         key={source || "empty"}
         reading={model}
@@ -468,4 +501,8 @@ function Session({
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <TvProvider>
+    <App />
+  </TvProvider>,
+);

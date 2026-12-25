@@ -1,44 +1,85 @@
 # Liner
 
-Read the notes behind a song while it plays. On Linux, Liner follows [SONE](https://github.com/lullabyX/sone) and lines up the current lyric with its [Genius](https://genius.com/) annotation. On Android, you can read at your own pace without connecting a player.
+Follow a verse as it plays, or stop to read a footnote without pausing the song. Liner pairs lyrics with [Genius](https://genius.com/) annotations. It follows [SONE](https://github.com/lullabyX/sone) on Linux x64 and runs as a standalone reader on Linux, macOS, Windows and Android.
 
-![Liner following Raid by Madvillain. A blue line connects the numbered lyric on the left to the live annotation on the right.](docs/screenshots/follow.png)
+![The current lyric in gold on the left, aligned with the live note and its vote score on the right.](docs/screenshots/follow.png)
 
-The screenshots use "Raid (feat. MED)" from *Madvillainy*. They show the desktop and Android interfaces with a short excerpt and simulated playback. The example notes are not quotes from Genius contributors.
+The screenshots use a fictional record, *Night Service* by North Loop. The notes, votes and editorial labels are examples, not live Genius data.
+
+## First run
+
+The [setup guide](docs/screenshots/setup.png) opens with screenshots you can enlarge. Choose **Set up Genius** for help creating a client, or **I have a token** to go straight to the token field. Liner checks the token with Genius before saving it. Use the **Client Access Token**, not the client ID or secret.
+
+Choose **Skip for now** to read without connecting. To return to the walkthrough, open **Settings → Setup guide**.
 
 ## Listen on Linux
 
 Start a song in SONE and open Liner in the same desktop session. You can leave Liner on a second monitor. As the track changes, it updates the artwork, title, release date and lyrics. Open **Settings** and save a [Genius client access token](https://genius.com/api-clients) to add annotations and song context.
 
 - **Click a lyric** to seek in SONE. Each line has its own timestamp, even when several lines share a footnote.
-- **Click a blue number or its annotation** to pin the passage without moving playback. A gold pin and dashed line mark your place. The live indicator keeps moving.
+- **Click a blue number or its annotation** to pin a passage without seeking. An italic line, pin and dashed connector mark your place. The live highlight keeps moving.
+- **Read the score** beside a contributor's name. Green means a positive vote total, gray means zero and red means a negative total. A negative note gets a little dimmer until you pin it or playback reaches it. Blue numbers identify passages, not votes.
+- **Verified** and **Accepted** describe the annotation, not its author or score. Liner shows these labels only when Genius reports them.
 - **Scroll either column** to browse. Choose **Resume live** to bring the current lyric and note back together.
 - **Open Track options** to correct a match, switch to **All notes**, or adjust the lyrics by 100 milliseconds at a time. Liner remembers the offset for that track.
 
-![A pinned footnote stays gold while a different passage carries the live marker.](docs/screenshots/pin.png)
+![A dashed connector marks pinned footnote 2 while playback advances to footnote 3.](docs/screenshots/pin.png)
 
 [Track options](docs/screenshots/options.png) · [All notes](docs/screenshots/notes.png) · [Settings](docs/screenshots/settings.png)
+
+## Read from the couch
+
+On Linux, choose **Settings → Enter TV mode**. Liner fills the screen with large type. As on desktop, the highlight starts at the top. Once the highlight reaches a quarter of the way down, the lyrics scroll to keep it there. On desktop, the note heading follows the same line. The cover, track details and current note sit beside it. When a line has no annotation, the last note stays visible.
+
+![Liner in TV mode with the current line highlighted beside the cover and annotation.](docs/screenshots/tv.png)
+
+Use **Left** and **Right** to browse notes, or **Up** and **Down** to scroll a long note. Browsing pins the note without pausing playback. Press **Enter** to resume following the music, or **Esc** to return to the desktop reader.
 
 ## Look inside the sleeve
 
 Click the cover to open the artwork viewer. Use the arrows, the Left and Right keys, or a swipe to turn pages. Click the image to switch between fitting the window and showing it at its original size.
 
-![The Madvillainy cover in Liner, with a vinyl edition selected and ten pages available.](docs/screenshots/artwork.png)
+![The Night Service cover with a vinyl edition selected in the artwork viewer.](docs/screenshots/artwork.png)
 
 Liner starts with the player's cover. It looks up editions on [MusicBrainz](https://musicbrainz.org/) and lists approved scans from the [Cover Art Archive](https://coverartarchive.org/). A vinyl pressing might have a back cover, poster and labels for each side, while another edition might only have the front.
 
 Choose a different edition, paste a specific MusicBrainz **release** URL under **Release link**, or use **Add scans** to browse your own JPEG, PNG or WebP files. Liner sorts local scans by filename. The [album description](docs/screenshots/album.png) opens separately under **About the album**.
 
-## Read on Android
+## Read without a player
 
-Search by song and artist, select a result, then open a plain text or LRC file to put notes directly below the passages they describe. You can also read a local file without a Genius account. Android does not follow or control the TIDAL app.
+Search by artist and title, choose a result and open your own TXT or LRC file. Each note appears directly below the passage it explains. Without a file, you can still browse the song's notes. Without a Genius account, you can read a local file on its own.
+
+![The standalone desktop reader shows the song summary and an uninterrupted column of lyrics and notes.](docs/screenshots/reader.png)
+
+Choose [Collapse all](docs/screenshots/reader-collapsed.png) for an uninterrupted view of the words. Windows, macOS and Linux ARM64 open this reader by default. On Linux x64, run `liner --reader` to switch from the SONE companion.
+
+### Android
+
+The Android app uses the same reading order. You choose the song yourself. It does not listen through the microphone or control TIDAL.
 
 <p>
-  <img src="docs/screenshots/android.png" width="40%" alt="Android reader showing expanded commentary below each annotated passage on Raid.">
+  <img src="docs/screenshots/android.png" width="40%" alt="The Android reader shows each note below its passage.">
   <img src="docs/screenshots/android-collapsed.png" width="40%" alt="The same song with the notes collapsed to show more lines.">
 </p>
 
 Notes start expanded. Tap a contributor's name to fold one note or use **Collapse all** and **Expand all**. The song summary scrolls away with the page. A narrow desktop window uses the same layout and still lets you click lyrics to seek.
+
+## Download a test build
+
+Once the [build workflow](.github/workflows/build.yml) is on the default branch, open **Actions → Build Liner** on GitHub. Choose **Run workflow**, select a branch and pick a platform. Download the files under **Artifacts** on the run page. They expire after three days.
+
+| Choice | Download | Reader |
+| --- | --- | --- |
+| `linux` | Debian and RPM packages for x64 and ARM64 | SONE on x64, standalone on ARM64 |
+| `windows` | x64 NSIS installer | Standalone |
+| `macos` | Universal app ZIP for Apple silicon and Intel | Standalone |
+| `android` | Debug APK | Standalone |
+
+Choose `desktop` for all desktop packages or `all` to include Android.
+
+These are test builds, not published releases. Windows builds lack a publisher signature. macOS builds use an ad hoc signature without notarization. Each GitHub Android run uses a temporary debug key. Android can reject an update from a different key. Uninstalling an existing copy removes its settings and local app data.
+
+The workflow runs only on request, with standard GitHub-hosted runners and read-only repository access. Private repositories use the account's [included Actions allowance](https://docs.github.com/en/actions/concepts/billing-and-usage). Check your remaining allowance and spending limits before starting a build.
 
 ## Build from source
 
@@ -72,17 +113,19 @@ The build checks the signature and prints the path to `android/build/outputs/apk
 
 **Missing or late lyrics?** In Track options, choose a local timed `.lrc` file or use **Earlier**, **Later** and **Reset**. In Settings, **Connect folder** checks for changes on track switches and every 15 seconds. **Import folder** saves a local copy instead. Name files `Artist - Title.lrc` or use the numeric TIDAL track ID. A file selected for one song takes priority over a folder match.
 
-**Missing notes?** With lyrics loaded, Liner only shows annotations it can match to the text. A different transcription or live version can change which notes appear. A repeated passage keeps its number. Without a lyrics file, the standalone reader can show notes on their own.
+**Missing notes?** Liner only numbers notes that match the text. A live version or a different transcription can change which notes match. In the standalone reader, scroll to the end and choose **Show unmatched notes** to read the rest. A repeated passage links back to the first copy of its note. Without a file, you can read all the notes on their own.
 
 ## Data and credentials
 
-- Desktop reads playback details from SONE. It sends title, artist, album and duration to [LRCLIB](https://lrclib.net/) for timed lyrics, even when a local file takes display priority. Artwork URLs come from the player or the selected music service.
-- Connecting Genius sends searches and song or album identifiers to Genius. Linux saves the token in the login keyring. Android encrypts it with a key from Android Keystore. **Disconnect** removes the saved token.
+- The Linux x64 companion reads playback details from SONE. It sends title, artist, album and duration to [LRCLIB](https://lrclib.net/) for timed lyrics, even when a local file takes display priority. Artwork URLs come from the player or the selected music service.
+- Connecting Genius sends searches and song or album identifiers to Genius. Linux saves the token in the login keyring. The standalone desktop builds use macOS Keychain or Windows Credential Manager. Android encrypts the token with a key from Android Keystore. **Disconnect** removes the saved token.
 - Opening the artwork viewer sends artist and album names to MusicBrainz and requests scans by release ID. Local lyrics and scans stay on the device.
 
 ## Development
 
-Run `npm run build` before `npm test`. The browser tests use Chromium at `/usr/sbin/chromium`. For Rust tests, use an isolated session bus:
+Run `npm run build` before `npm test`. Set `CHROMIUM` to your Chrome or Chromium executable if it is not at `/usr/sbin/chromium`. For Android checks, pass the serial of a disposable emulator to `npm run apk -- --test-emulator emulator-5554`. This installs the debug build and its test APK on that emulator. It checks annotation metadata and Android Keystore with synthetic values. Set `LINER_TEST_APK=1` when running `npm test` to test recovery against the packaged web files.
+
+For Rust tests, use an isolated session bus:
 
 ```sh
 npm test
@@ -90,4 +133,6 @@ dbus-run-session -- cargo test --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ```
 
-The [screenshot script](scripts/shot.mjs) runs both built interfaces in Chromium with local data instead of a player, keyring or network. After building both clients, run `npm run screenshots -- /path/to/fixture.json /path/to/cover.jpg`. The fixture supplies `track`, `song`, `album`, `lrc` and `notes`, plus optional `artwork` listings. Use a track with a current annotation and an earlier one to show pinning. Keep private fixtures and credentials out of Git.
+## Refresh the screenshots
+
+The [capture script](scripts/shot.mjs) opens the built Linux companion, standalone desktop reader and Android web interface in Chromium. It uses local fixtures instead of real accounts or playback. See [website maintenance](docs/pages.md) for the capture steps and gallery checks.

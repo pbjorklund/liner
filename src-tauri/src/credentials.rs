@@ -105,7 +105,11 @@ pub async fn has_token() -> Result<bool, String> {
         .map_err(|_| ERROR)?
 }
 #[tauri::command]
-pub async fn set_secret(value: String) -> Result<(), String> {
+pub async fn set_secret(
+    value: String,
+    client: tauri::State<'_, reqwest::Client>,
+) -> Result<(), String> {
+    super::validate_token(&client, &value).await?;
     tauri::async_runtime::spawn_blocking(move || {
         access(|| {
             if value.is_empty() {

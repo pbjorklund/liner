@@ -1,4 +1,6 @@
 import { Cover } from "./Cover.tsx";
+import { useGuide, SetupGuide } from "./SetupGuide.tsx";
+import { invoke } from "@tauri-apps/api/core";
 import { ReleaseDate } from "./ReleaseDate.tsx";
 import { useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -22,7 +24,29 @@ window.linerReply = (id, result) => {
   replies.get(id)?.(result);
   replies.delete(id);
 };
+async function desktop<T>(action: string, value: string | number): Promise<T> {
+  switch (action) {
+    case "connected":
+      return invoke("has_token");
+    case "save":
+      await invoke("set_secret", { value });
+      return Boolean(value) as T;
+    case "artwork":
+      return invoke("artwork", JSON.parse(String(value)));
+    case "search":
+      return invoke("genius", { query: value });
+    case "song":
+      return invoke("genius", { overview: value });
+    case "notes":
+      return invoke("genius", { song: value });
+    case "album":
+      return invoke("genius", { album: value });
+    default:
+      throw Error("Unsupported reader command");
+  }
+}
 function call<T>(action: string, value: string | number = "") {
+  if (!window.LinerAndroid) return desktop<T>(action, value);
   return new Promise<T>((resolve, reject) => {
     const id = ++serial;
     replies.set(id, (r) =>
@@ -32,6 +56,7 @@ function call<T>(action: string, value: string | number = "") {
   });
 }
 function open(url: string) {
+  if (!window.LinerAndroid) return invoke<void>("open_genius", { url });
   window.LinerAndroid.open(url);
 }
 type Details = {
@@ -208,6 +233,7 @@ function LocalFile({
 }
 function Phone() {
   const [source, setSource] = useState("");
+  const [ready, setReady] = useState(false);
   const [connected, setConnected] = useState(false),
     [settings, setSettings] = useState(false),
     [query, setQuery] = useState(""),
@@ -215,15 +241,17 @@ function Phone() {
     [song, setSong] = useState<Song>(),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const guide = useGuide(ready, connected);
   useEffect(() => {
     call<boolean>("connected")
       .then((v) => {
         setConnected(v);
-        setSettings(!v);
+        setReady(true);
       })
       .catch((e) => {
         setError(String(e));
         setSettings(true);
+        setReady(true);
       });
   }, []);
   async function save(value: string) {
@@ -235,8 +263,10 @@ function Phone() {
       setSettings(!ok);
       setSong(undefined);
       setHits([]);
+      return ok;
     } catch (e) {
       setError(String(e));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -259,6 +289,14 @@ function Phone() {
   }
   return (
     <main className="phone">
+      <SetupGuide
+        phone
+        guide={guide}
+        connected={connected}
+        save={save}
+        error={error}
+        openClients={async () => open("https://genius.com/api-clients")}
+      />
       <Mast
         status="Reader"
         settings={() => setSettings(!settings)}
@@ -283,6 +321,16 @@ function Phone() {
             if (token) void save(token);
           }}
         >
+          <button
+            type="button"
+            className="show-guide"
+            onClick={() => {
+              setSettings(false);
+              guide.replay();
+            }}
+          >
+            Setup guide
+          </button>
           <h2>Genius connection</h2>
           <p>
             Search Genius and read annotations without connecting a player. Your

@@ -1,16 +1,34 @@
+#![cfg_attr(
+    all(not(debug_assertions), target_os = "windows"),
+    windows_subsystem = "windows"
+)]
 use serde_json::{json, Value};
-use std::{collections::HashMap, process::Command, time::Duration};
+use std::time::Duration;
+#[cfg(target_os = "linux")]
+use std::{collections::HashMap, process::Command};
+#[cfg(target_os = "linux")]
 use zbus::{proxy::CacheProperties, zvariant::OwnedValue, Connection, Proxy};
 
 mod artwork;
+#[cfg(target_os = "linux")]
 mod credentials;
+#[cfg(not(target_os = "linux"))]
+#[path = "native_credentials.rs"]
+mod credentials;
+#[cfg(target_os = "linux")]
 mod folder;
+#[cfg(target_os = "linux")]
 mod lyrics;
+#[cfg(target_os = "linux")]
 mod seek;
+#[cfg(target_os = "linux")]
 mod theme;
+#[cfg(target_os = "linux")]
 mod title_bar;
+#[cfg(target_os = "linux")]
 const SONE: &str = "org.mpris.MediaPlayer2.io.github.lullabyX.sone";
 
+#[cfg(target_os = "linux")]
 async fn player_proxy(bus: &Connection) -> zbus::Result<Proxy<'_>> {
     zbus::proxy::Builder::new(bus)
         .destination(SONE)?
@@ -20,6 +38,7 @@ async fn player_proxy(bus: &Connection) -> zbus::Result<Proxy<'_>> {
         .build()
         .await
 }
+#[cfg(target_os = "linux")]
 async fn snapshot(bus: &Connection) -> zbus::Result<Value> {
     let player = player_proxy(bus).await?;
     let mut meta: HashMap<String, OwnedValue> = player.get_property("Metadata").await?;
@@ -60,6 +79,17 @@ async fn snapshot(bus: &Connection) -> zbus::Result<Value> {
         json!({"title":title,"artist":artist,"album":album,"albumArtist":album_artist,"date":date,"id":url,"art":art,"duration":length/1000,"position":position/1000,"playing":status=="Playing"}),
     )
 }
+#[cfg(target_os = "linux")]
+#[tauri::command]
+fn tv_fullscreen(window: tauri::WebviewWindow, enabled: bool) -> Result<bool, String> {
+    let previous = window.is_fullscreen().map_err(|e| e.to_string())?;
+    if enabled != previous {
+        window.set_fullscreen(enabled).map_err(|e| e.to_string())?;
+    }
+    Ok(previous)
+}
+
+#[cfg(target_os = "linux")]
 #[tauri::command]
 async fn playback(bus: tauri::State<'_, Connection>) -> Result<Value, String> {
     snapshot(&bus)
@@ -101,13 +131,12 @@ async fn genius(
         return Ok(json!({
           "description":description,"url":item["url"],
           "albumId":item["album"]["id"],"albumName":item["album"]["name"],
+          "cover": item["album"]["cover_art_url"], "albumArtist": item["album"]["artist"]["name"],
           "date":item["release_date_for_display"].as_str().or_else(||item["release_date"].as_str()),"artist":item["artist"]["name"],"name":item["name"]
         }));
     }
     if let Some(q) = query {
-        let data = send(request("search").query(&[("q", q)])).await?;
-        return Ok(Value::Array(data["hits"].as_array().ok_or("Invalid search response")?.iter().filter_map(|hit|{
- let r=&hit["result"];Some(json!({"id":r["id"].as_u64()?,"title":r["title"].as_str()?,"artist":r["primary_artist"]["name"].as_str()?,"url":r["url"].as_str()?}))}).collect()));
+        return search(request("search"), &q).await;
     }
     let id = song.ok_or("Missing song ID")?;
     let mut notes = vec![];
@@ -122,24 +151,72 @@ async fn genius(
         let rows = data["referents"]
             .as_array()
             .ok_or("Invalid annotation response")?;
-        for row in rows {
-            if row["classification"] == "description" {
-                continue;
-            }
-            for a in row["annotations"].as_array().into_iter().flatten() {
-                if let (Some(fragment), Some(body)) =
-                    (row["fragment"].as_str(), a["body"]["plain"].as_str())
-                {
-                    notes.push(json!({"id":a["id"],"fragment":fragment,"body":body,"url":a["url"],"author":a["authors"][0]["user"]["name"]}));
-                }
-            }
-        }
+        append_notes(&mut notes, rows);
         if rows.len() < 50 {
             break;
         }
     }
     Ok(Value::Array(notes))
 }
+fn append_notes(notes: &mut Vec<Value>, rows: &[Value]) {
+    for row in rows {
+        if row["classification"] == "description" {
+            continue;
+        }
+        for a in row["annotations"].as_array().into_iter().flatten() {
+            if let (Some(fragment), Some(body)) =
+                (row["fragment"].as_str(), a["body"]["plain"].as_str())
+            {
+                notes.push(json!({
+                    "id":a["id"],"fragment":fragment,"body":body,"url":a["url"],
+                    "author":a["authors"][0]["user"]["name"],
+                    "votes":a["votes_total"].as_i64(),
+                    "state":a["state"].as_str(),
+                    "verified":a["verified"] == true
+                }));
+            }
+        }
+    }
+}
+
+#[test]
+fn annotation_credits_belong_to_the_note_not_the_passage() {
+    let mut notes = Vec::new();
+    let rows = [
+        json!({"fragment":"Gate", "classification":"verified", "annotations":[
+            {"id":1,"body":{"plain":"First"},"votes_total":-3,"state":"accepted","verified":false},
+            {"id":2,"body":{"plain":"Second"},"votes_total":0,"state":"verified","verified":true},
+            {"id":3,"body":{"plain":"Third"},"votes_total":"1","verified":"true"}
+        ]}),
+    ];
+    append_notes(&mut notes, &rows);
+    assert_eq!(notes.len(), 3);
+    assert_eq!(notes[0]["votes"], -3);
+    assert_eq!(notes[0]["state"], "accepted");
+    assert_eq!(notes[0]["verified"], false);
+    assert_eq!(notes[1]["votes"], 0);
+    assert_eq!(notes[1]["verified"], true);
+    assert!(notes[2]["state"].is_null());
+    assert!(notes[2]["votes"].is_null());
+    assert_eq!(notes[2]["verified"], false);
+}
+
+async fn search(request: reqwest::RequestBuilder, query: &str) -> Result<Value, String> {
+    let data = send(request.query(&[("q", query)])).await?;
+    let hits = data["hits"].as_array().ok_or("Invalid search response")?;
+    let songs = hits
+        .iter()
+        .filter_map(|hit| {
+            let r = &hit["result"];
+            Some(json!({
+            "id":r["id"].as_u64()?,"title":r["title"].as_str()?,
+            "artist":r["primary_artist"]["name"].as_str()?,"url":r["url"].as_str()?
+            }))
+        })
+        .collect();
+    Ok(Value::Array(songs))
+}
+
 async fn send(request: reqwest::RequestBuilder) -> Result<Value, String> {
     let response = request
         .send()
@@ -168,25 +245,72 @@ fn open_genius(url: String) -> Result<(), String> {
     {
         return Err("Only Genius links are allowed".into());
     }
-    let mut child = Command::new("xdg-open")
-        .env_remove("GENIUS_CLIENT_TOKEN")
-        .arg(parsed.as_str())
-        .spawn()
-        .map_err(|_| "Cannot open your browser")?;
-    std::thread::spawn(move || {
-        let _ = child.wait();
-    });
+    #[cfg(not(target_os = "linux"))]
+    return open::that_detached(parsed.as_str()).map_err(|_| "Cannot open your browser".into());
+    #[cfg(target_os = "linux")]
+    {
+        let mut child = Command::new("xdg-open")
+            .env_remove("GENIUS_CLIENT_TOKEN")
+            .arg(parsed.as_str())
+            .spawn()
+            .map_err(|_| "Cannot open your browser")?;
+        std::thread::spawn(move || {
+            let _ = child.wait();
+        });
+        Ok(())
+    }
+}
+async fn validate_token(client: &reqwest::Client, value: &str) -> Result<(), String> {
+    if !value.is_empty() {
+        if value.len() > 2048 || !value.bytes().all(|c| c.is_ascii_graphic()) {
+            return Err("Check the token format.".into());
+        }
+        // Verify a fixed public search before replacing an existing credential.
+        let result = send(
+            client
+                .get("https://api.genius.com/search?q=Liner")
+                .bearer_auth(value),
+        )
+        .await?;
+        if !result["hits"].is_array() {
+            return Err("Could not verify the token. Nothing was saved.".into());
+        }
+    }
+
     Ok(())
 }
 fn http_client() -> reqwest::Client {
     reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(12))
-        .user_agent(lyrics::USER_AGENT)
+        .user_agent("Liner/0.1.0 (https://github.com/pbjorklund/liner)")
         .build()
         .expect("Could not create the HTTP client")
 }
+fn reader() {
+    let mut context = tauri::generate_context!();
+    context.config_mut().app.windows[0].url = tauri::WebviewUrl::App("reader.html".into());
+    tauri::Builder::default()
+        .manage(http_client())
+        .invoke_handler(tauri::generate_handler![
+            artwork::artwork,
+            genius,
+            credentials::has_token,
+            credentials::set_secret,
+            open_genius
+        ])
+        .run(context)
+        .expect("Could not start Liner reader");
+}
+#[cfg(not(target_os = "linux"))]
 fn main() {
+    reader()
+}
+#[cfg(target_os = "linux")]
+fn main() {
+    if std::env::args().any(|a| a == "--reader") || cfg!(target_arch = "aarch64") {
+        return reader();
+    }
     if std::env::args().any(|a| a == "--check-genius-keyring") {
         match credentials::status() {
             Ok(connected) => println!("Genius token saved: {connected}"),
@@ -228,6 +352,7 @@ fn main() {
         .manage(http)
         .invoke_handler(tauri::generate_handler![
             playback,
+            tv_fullscreen,
             artwork::artwork,
             seek::seek,
             genius,

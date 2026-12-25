@@ -1,0 +1,332 @@
+.sheet .tv-setting button {
+  font-size: 15px;
+  font-weight: 600;
+  gap: 10px;
+  padding-block: 9px;
+  color: var(--accent);
+}
+.tv-setting svg {
+  width: 20px;
+  height: 20px;
+}
+dialog.tv {
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  background: #111116;
+  color: #f5f2e7;
+  overflow: hidden;
+  --tv-soft: #b7b7c3;
+  --tv-action: var(--lyric-live);
+  --tv-small: clamp(16px, 1.22vw, 3vh);
+  --tv-note: clamp(20px, min(1.7vw, 3.35vh), 78px);
+}
+.tv::backdrop {
+  background: #111116;
+}
+.tv-stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 2.5vh;
+  padding: 3.5vh 4.5vw;
+  font-size: var(--tv-small);
+  outline: none;
+}
+.tv-stage > header,
+.tv-stage nav,
+.tv-stage b,
+.tv-stage button,
+.tv-time {
+  display: flex;
+  align-items: center;
+  gap: 1.1em;
+  color: var(--tv-soft);
+  font-size: inherit;
+}
+.tv-stage > header b {
+  font-size: 0.87em;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  gap: 0.55em;
+  color: var(--fg);
+}
+.tv-stage > header > span {
+  margin-left: auto;
+}
+.tv-stage button {
+  min-height: 44px;
+  gap: 0.5em;
+  padding: 0.35em 0.55em;
+  color: inherit;
+}
+.tv-stage svg {
+  width: 1.25em;
+  height: 1.25em;
+}
+.tv-stage button:focus-visible {
+  outline: 3px solid var(--tv-action);
+  color: var(--tv-action);
+}
+.tv-stage button:hover {
+  color: var(--tv-action);
+}
+.tv-grid {
+  display: grid;
+  grid-template-columns: 38fr 54fr;
+  gap: 5vw;
+  min-height: 0;
+}
+.tv-info {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4vh;
+}
+.tv-track {
+  display: flex;
+  align-items: center;
+  gap: 1.6vw;
+}
+.tv-track img {
+  width: min(11vw, 22vh);
+  aspect-ratio: 1;
+  object-fit: cover;
+  flex: none;
+}
+.tv-track div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tv-track h1,
+.tv-track p {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.24;
+}
+.tv-track h1 {
+  font-size: clamp(24px, 2.4vw, 5vh);
+  letter-spacing: -0.03em;
+}
+.tv-track p {
+  font-size: clamp(16px, 1.4vw, 2.7vh);
+  color: var(--tv-soft);
+  margin-top: 0.34em;
+}
+.tv-track .release-date {
+  white-space: normal;
+}
+.tv-info:not(:has(.tv-notes)) .tv-track {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.tv-info:not(:has(.tv-notes)) img {
+  width: min(29vw, 43vh);
+}
+.tv-info:has(.tv-notes) {
+  justify-content: flex-start;
+  padding-top: 3vh;
+}
+@media (min-aspect-ratio: 1/1) and (min-height: 600px) {
+  .tv-info:has(.tv-notes) {
+    display: grid;
+    grid-template-rows: calc(25% - 0.69em) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-top: 0;
+  }
+  .tv-info:has(.tv-notes) .tv-track {
+    padding-bottom: 1.6vh;
+    min-height: 0;
+  }
+  .tv-info:has(.tv-notes) .tv-track img {
+    width: min(9vw, 13vh);
+  }
+  .tv-info:has(.tv-notes) .tv-track :is(h1, p) {
+    -webkit-line-clamp: 1;
+  }
+  .tv-info:has(.tv-notes) .tv-track h1 {
+    font-size: min(2.4vw, 4vh);
+  }
+  .tv-info:has(.tv-notes) .tv-track p {
+    font-size: min(1.4vw, 2.4vh);
+    margin-top: 0.2em;
+  }
+}
+.tv-notes {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 1.2vh;
+}
+.tv-notes header {
+  color: var(--tv-action);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-weight: 600;
+  font-size: 0.92em;
+  gap: 1.2em;
+}
+.tv-notes time {
+  color: var(--tv-soft);
+  letter-spacing: 0;
+  font-weight: 400;
+}
+.tv-text {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #555561 transparent;
+  padding-right: 0.8vw;
+  overflow-wrap: anywhere;
+}
+.tv-text .annotation-body,
+.tv-text p {
+  font: var(--tv-note)/1.44 var(--serif);
+}
+.tv-text small {
+  display: block;
+  color: var(--tv-soft);
+  font-size: var(--tv-small);
+  margin-top: 1em;
+}
+.tv-lyrics {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(black 84%, transparent);
+}
+.tv-lyrics > div {
+  padding-bottom: var(--breathing-room, 75vh);
+}
+.tv-lyrics > div p {
+  color: var(--lyric-rest);
+  line-height: 1.27;
+  padding: 0.32em 0;
+  letter-spacing: -0.022em;
+  font-size: clamp(24px, min(2.5vw, 5vh), 112px);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.tv-lyrics > div .near {
+  color: var(--lyric-near);
+}
+.tv-lyrics > div p[aria-current] {
+  color: var(--tv-action);
+  -webkit-text-stroke: 0.03em currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tv-notes {
+    animation: tv-note-in 260ms cubic-bezier(0.22, 0.7, 0.25, 1);
+  }
+  .tv-lyrics > div p {
+    transition: color 230ms ease-out;
+  }
+  .tv-track {
+    animation: tv-note-in 320ms ease-out;
+  }
+}
+@keyframes tv-note-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.tv-empty {
+  font-size: var(--tv-note);
+  align-self: center;
+  justify-self: center;
+  max-width: 38ch;
+  overflow-wrap: anywhere;
+}
+.tv-lyrics:has(.tv-empty) {
+  display: grid;
+}
+.tv-stage footer {
+  display: flex;
+  flex-direction: column;
+  gap: 1.3vh;
+}
+.tv-time {
+  font-variant-numeric: tabular-nums;
+}
+.tv-time progress {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  appearance: none;
+  height: max(3px, 0.36vh);
+  background: #41414d;
+  accent-color: var(--tv-action);
+}
+.tv-time progress::-webkit-progress-bar {
+  background: #41414d;
+}
+.tv-time progress::-webkit-progress-value {
+  background: var(--tv-action);
+}
+.tv-stage nav {
+  justify-content: center;
+  gap: 1.5em;
+}
+.tv-stage nav button:last-child:not(:disabled) {
+  color: var(--tv-action);
+}
+@media (max-aspect-ratio: 1/1) {
+  .tv-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 2vh;
+  }
+  .tv-info {
+    gap: 1vh;
+  }
+  .tv-stage {
+    padding: 2vh 4vw;
+    gap: 1vh;
+  }
+  .tv-stage nav {
+    gap: 0 0.4em;
+  }
+  .tv-stage nav span,
+  .tv-stage > header span {
+    display: none;
+  }
+  .tv-stage > header {
+    justify-content: space-between;
+  }
+  .tv-info:not(:has(.tv-notes)) .tv-track {
+    flex-direction: row;
+  }
+  .tv-info:not(:has(.tv-notes)) img {
+    width: 20vw;
+  }
+  .tv-track img {
+    width: 16vw;
+  }
+  .tv-track h1,
+  .tv-track p {
+    -webkit-line-clamp: 1;
+  }
+  .tv-track p {
+    margin: 0;
+  }
+  .tv-stage nav button {
+    min-height: 36px;
+  }
+}

@@ -2,6 +2,7 @@ package com.pbjorklund.liner;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.*;
@@ -30,9 +31,11 @@ public final class MainActivity extends Activity {
       return insets;
     });
     WebSettings settings = web.getSettings();
+    settings.setTextZoom(Math.round(100 * getResources().getConfiguration().fontScale));
     settings.setAllowFileAccess(false);
     settings.setAllowContentAccess(false);
     settings.setJavaScriptEnabled(true);
+    settings.setDomStorageEnabled(true);
     web.setWebViewClient(new WebViewClient() {
       @Override
       public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) {
@@ -46,10 +49,12 @@ public final class MainActivity extends Activity {
           return null;
         if ("https".equals(uri.getScheme())
             && "appassets.androidplatform.net".equals(uri.getAuthority()) && path != null
-            && (path.equals("/phone.html") || path.matches("/assets/[a-zA-Z0-9_-]+[.](css|js)"))) {
-          String type = path.endsWith(".js") ? "application/javascript"
-              : path.endsWith(".css")        ? "text/css"
-                                             : "text/html";
+            && (path.equals("/phone.html")
+                || path.matches("/assets/[a-zA-Z0-9_-]+[.](css|js|png)"))) {
+          String type = path.endsWith(".png") ? "image/png"
+              : path.endsWith(".js")          ? "application/javascript"
+              : path.endsWith(".css")         ? "text/css"
+                                              : "text/html";
           try {
             return new WebResourceResponse(type, "UTF-8", getAssets().open(path.substring(1)));
           } catch (IOException ignored) {
@@ -82,6 +87,11 @@ public final class MainActivity extends Activity {
     web.addJavascriptInterface(new Bridge(), "LinerAndroid");
     setContentView(root);
     web.loadUrl(ORIGIN + "/phone.html");
+  }
+  @Override
+  public void onConfigurationChanged(Configuration configuration) {
+    super.onConfigurationChanged(configuration);
+    web.getSettings().setTextZoom(Math.round(100 * configuration.fontScale));
   }
   @Override
   protected void onActivityResult(int code, int result, Intent data) {

@@ -4,6 +4,9 @@ export type Note = {
   fragment: string;
   body: string;
   author: string | null;
+  votes?: number | null;
+  state?: string | null;
+  verified?: boolean;
   url: string;
 };
 export type Song = { id: number; title: string; artist: string; url: string };
@@ -52,6 +55,14 @@ export const normalize = (text: string) =>
     .replace(/\p{M}|['’]/gu, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
+// SONE can list the same guest in the artist credits and the title.
+export function withoutGuest(title: string) {
+  return (
+    title
+      .replace(/\s*[(\[](?:feat\.?|ft\.?|featuring)\s+[^)\]]+[)\]]\s*$/i, "")
+      .trim() || title
+  );
+}
 export function autoMatch(track: Track, hits: Song[]) {
   const matching = hits.filter(
     (hit) =>
@@ -59,14 +70,7 @@ export function autoMatch(track: Track, hits: Song[]) {
       normalize(hit.artist) === normalize(track.artist.split(", ")[0]),
   );
   if (matching.length) return matching.length === 1 ? matching[0] : undefined;
-  // SONE may put featured artists in the title while Genius lists them separately.
-  const base = (title: string) =>
-    normalize(
-      title.replace(
-        /\s*[(\[](?:feat\.?|ft\.?|featuring)\s+[^)\]]+[)\]]\s*$/i,
-        "",
-      ),
-    );
+  const base = (title: string) => normalize(withoutGuest(title));
   const alternatives = hits.filter(
     (hit) =>
       base(hit.title) === base(track.title) &&

@@ -1,0 +1,371 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { invoke } from "@tauri-apps/api/core";
+import {
+  ArrowLeft,
+  ArrowRight,
+  AudioLines,
+  LocateFixed,
+  Minimize,
+  MonitorPlay,
+} from "lucide-react";
+import { passages, type Reading, type Track } from "./timing.ts";
+import { AnnotationCredit } from "./AnnotationScore.tsx";
+import { AnnotationBody } from "./AnnotationBody.tsx";
+import { ReleaseDate } from "./ReleaseDate.tsx";
+import { useFollow } from "./useFollow.ts";
+import "./tv.css";
+
+const TvContext = createContext<{
+  active: boolean;
+  enter: () => void;
+  exit: () => void;
+  busy: boolean;
+  error: string;
+} | null>(null);
+export function TvProvider({ children }: { children: ReactNode }) {
+  const [active, setActive] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const prior = useRef(false),
+    pending = useRef(false);
+  const change = useCallback(async (entering: boolean) => {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const original = await invoke<boolean>("tv_fullscreen", {
+        enabled: entering || prior.current,
+      });
+      if (entering) prior.current = original;
+      setActive(entering);
+    } catch {
+      setError(
+        "Could not change fullscreen. Try again or use your window manager.",
+      );
+      if (!entering) setActive(false);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }, []);
+  const value = useMemo(
+    () => ({
+      active,
+      busy,
+      error,
+      enter: () => void change(true),
+      exit: () => void change(false),
+    }),
+    [active, busy, error, change],
+  );
+  return <TvContext.Provider value={value}>{children}</TvContext.Provider>;
+}
+export function TvSetting({ close }: { close: () => void }) {
+  const { active, busy, error, enter } = useContext(TvContext)!;
+  useEffect(() => {
+    if (active) close();
+  }, [active, close]);
+  return (
+    <section className="tv-setting">
+      <button type="button" autoFocus disabled={busy} onClick={enter}>
+        <MonitorPlay />
+        Enter TV mode
+      </button>
+      <p>
+        Fullscreen lyrics and notes for reading at a distance. Press Esc to
+        return.
+      </p>
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}
+function clock(ms: number) {
+  const seconds = Math.floor(Math.max(0, ms) / 1000);
+  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
+
+type Playback = {
+  track: Track;
+  model: Reading;
+  position: number;
+  offset: number;
+  message: string;
+};
+export function TvDisplay(props: Playback | { waiting: string }) {
+  const { active, exit } = useContext(TvContext)!;
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const el = dialog.current;
+    if (!active || !el) return;
+    el.showModal();
+    el.querySelector<HTMLElement>(".tv-stage")?.focus();
+    return () => el.close();
+  }, [active]);
+  if (!active) return null;
+  return (
+    <dialog
+      className="tv"
+      aria-label="TV mode"
+      ref={dialog}
+      onCancel={(e) => {
+        e.preventDefault();
+        exit();
+      }}
+    >
+      <div className="tv-stage" tabIndex={-1}>
+        <header>
+          <b>
+            <AudioLines />
+            Liner
+          </b>
+          <span>
+            {"waiting" in props
+              ? "Waiting for SONE"
+              : props.track.playing
+                ? "Playing · SONE"
+                : "Paused · SONE"}
+          </span>
+          <button type="button" onClick={exit}>
+            <Minimize />
+            Exit TV mode
+          </button>
+        </header>
+        {"waiting" in props ? (
+          <p className="tv-empty">{props.waiting}</p>
+        ) : (
+          <Broadcast {...props} />
+        )}
+      </div>
+    </dialog>
+  );
+}
+function Lyrics({
+  lines,
+  current,
+  message,
+}: {
+  lines: Reading["lines"];
+  current: number;
+  message: string;
+}) {
+  const verse = useRef<HTMLDivElement>(null);
+  useFollow(verse, "[aria-current]", current, false, lines);
+  return (
+    <div className="tv-lyrics" ref={verse} aria-label="TV lyrics">
+      {lines.length ? (
+        <div>
+          {lines.map((l, i) => (
+            <p
+              key={i}
+              aria-current={current === i ? "true" : undefined}
+              className={Math.abs(current - i) === 1 ? "near" : ""}
+            >
+              {l.text || "♪"}
+            </p>
+          ))}
+        </div>
+      ) : (
+        <p className="tv-empty">
+          {message || "No synced lyrics for this track."}
+        </p>
+      )}
+    </div>
+  );
+}
+function useNavigation(model: Reading, current: number) {
+  const { lines, aligned, ordered } = model;
+  const cues = useMemo(() => passages(aligned), [aligned]);
+  const latest = cues.findLastIndex((c) => c.start <= current);
+  const [held, setHeld] = useState<number | null>(null);
+  const index = held ?? (lines.length ? latest : 0);
+  const count = lines.length ? cues.length : ordered.length;
+  const cue = cues[index];
+  const note = cue?.note ?? (!lines.length ? ordered[index] : undefined);
+  const body = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (body.current) body.current.scrollTop = 0;
+  }, [index, note]);
+  useEffect(() => {
+    setHeld(null);
+  }, [model]);
+  function step(direction: number) {
+    const next = index + direction;
+    if (next >= 0 && next < count) setHeld(next);
+  }
+  function resume() {
+    setHeld(null);
+    if (body.current) body.current.scrollTop = 0;
+  }
+  useEffect(() => {
+    function key(event: KeyboardEvent) {
+      if (event.altKey || event.metaKey || event.ctrlKey) return;
+      const el = body.current;
+      switch (event.key) {
+        case "ArrowLeft":
+          step(-1);
+          break;
+        case "ArrowRight":
+          step(1);
+          break;
+        case "ArrowUp":
+        case "ArrowDown":
+          if (!el || !note) return;
+          setHeld(index);
+          el.scrollBy({
+            top: el.clientHeight * 0.65 * (event.key === "ArrowDown" ? 1 : -1),
+            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+              ? "instant"
+              : "smooth",
+          });
+          break;
+        case "Enter":
+          if ((event.target as Element)?.closest("button")) return;
+          resume();
+          break;
+        default:
+          return;
+      }
+      event.preventDefault();
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [index, count, note]);
+  return {
+    index,
+    count,
+    cue,
+    note,
+    body,
+    held,
+    step,
+    resume,
+    hold: () => {
+      if (note) setHeld(index);
+    },
+    first: cues[0],
+  };
+}
+function Notes({
+  nav,
+  model,
+  current,
+  offset,
+}: {
+  nav: ReturnType<typeof useNavigation>;
+  model: Reading;
+  current: number;
+  offset: number;
+}) {
+  const { held, cue, note, body, hold, first } = nav;
+  if (!nav.count) return null;
+  const label =
+    held !== null
+      ? "Pinned"
+      : cue && cue.end >= current
+        ? "Live note"
+        : note
+          ? "Last note"
+          : "Notes";
+  return (
+    <div
+      className="tv-notes"
+      key={note?.id ?? "intro"}
+      data-inactive={
+        held === null && (!cue || cue.end < current) ? true : undefined
+      }
+    >
+      <header>
+        <span>{label}</span>
+        {note && (
+          <span>
+            {model.numbers.get(note.id)} / {model.ordered.length}
+          </span>
+        )}
+        {cue && <time>{clock(model.lines[cue.start].at + offset)}</time>}
+      </header>
+      <div className="tv-text" ref={body} onWheel={hold}>
+        {note ? (
+          <>
+            <AnnotationBody text={note.body} />
+            <small>
+              <AnnotationCredit note={note} />
+            </small>
+          </>
+        ) : (
+          first && (
+            <p>
+              The first note appears at{" "}
+              {clock(model.lines[first.start].at + offset)}.
+            </p>
+          )
+        )}
+      </div>
+    </div>
+  );
+}
+function Broadcast({ track, model, position, offset, message }: Playback) {
+  const current = model.lines.findLastIndex((l) => l.at <= position - offset);
+  const nav = useNavigation(model, current);
+  return (
+    <>
+      <div className="tv-grid">
+        <div className="tv-info">
+          <div className="tv-track">
+            {track.art && <img src={track.art} alt="" />}
+            <div>
+              <h1>{track.title}</h1>
+              <p>{track.artist}</p>
+              <p>
+                {track.album}
+                <ReleaseDate date={track.date} />
+              </p>
+            </div>
+          </div>
+          <Notes nav={nav} model={model} current={current} offset={offset} />
+        </div>
+        <Lyrics lines={model.lines} current={current} message={message} />
+      </div>
+      <footer>
+        <div className="tv-time">
+          {clock(position)}
+          <progress
+            aria-label="Track position"
+            value={position}
+            max={track.duration || 1}
+          />
+          {clock(track.duration)}
+        </div>
+        {nav.count > 0 && (
+          <nav aria-label="TV annotations">
+            <button disabled={nav.index <= 0} onClick={() => nav.step(-1)}>
+              <ArrowLeft /> Previous
+            </button>
+            <button
+              disabled={nav.index >= nav.count - 1}
+              onClick={() => nav.step(1)}
+            >
+              Next <ArrowRight />
+            </button>
+            <span>↑ ↓ Scroll note</span>
+            {nav.held !== null && (
+              <button onClick={nav.resume}>
+                <LocateFixed /> Resume live
+              </button>
+            )}
+          </nav>
+        )}
+      </footer>
+    </>
+  );
+}

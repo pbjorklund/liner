@@ -57,7 +57,7 @@ test("open, zoom, change pressing, page through scans, load a release link and c
   });
   t.after(() => server.close());
   const browser = await chromium.launch({
-    executablePath: "/usr/sbin/chromium",
+    executablePath: process.env.CHROMIUM || "/usr/sbin/chromium",
   });
   t.after(() => browser.close());
   const page = await browser.newPage();
@@ -66,6 +66,7 @@ test("open, zoom, change pressing, page through scans, load a release link and c
     route.fulfill({ contentType: "image/png", body: pixel }),
   );
   await page.addInitScript((id) => {
+    localStorage.setItem("liner.guide.seen", "1");
     window.calls = [];
     const editions = ["CD", "12 inch Vinyl"].map((format, i) => ({
       id: i ? id : "cd",

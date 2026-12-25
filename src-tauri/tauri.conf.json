@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "identifier": "com.pbjorklund.liner",
   "build": {
-    "frontendDist": "../dist"
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "npm run build:web"
   },
   "app": {
     "windows": [
@@ -16,10 +17,17 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; object-src 'none'; img-src https: data: blob:; base-uri 'none'"
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; object-src 'none'; img-src 'self' https: data: blob:; base-uri 'none'"
     }
   },
   "bundle": {
-    "active": false
+    "active": true,
+    "icon": ["icons/icon.png", "icons/icon.ico", "icons/icon.icns"],
+    "shortDescription": "Lyrics and annotations reader",
+    "linux": {
+      "deb": { "depends": ["libsecret-tools", "xdg-utils", "zenity"] },
+      "rpm": { "depends": ["libsecret", "xdg-utils", "zenity"] }
+    },
+    "category": "Music"
   }
 }

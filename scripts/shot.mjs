@@ -1,18 +1,29 @@
 // Capture the built clients with local data instead of a keyring, network or player.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdir, readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
+import { example, exampleCover } from "./screenshot-fixture.mjs";
 
 const input = process.argv[2];
-if (!input)
-  throw Error("Usage: node scripts/shot.mjs /path/to/fixture.json [cover.jpg]");
-const fixture = JSON.parse(await readFile(input, "utf8"));
+const fixture = input ? JSON.parse(await readFile(input, "utf8")) : example;
 if (process.argv[3])
   fixture.track.art =
     "data:image/jpeg;base64," +
     (await readFile(process.argv[3])).toString("base64");
 const out = "docs/screenshots";
+const website = "site/screens";
+const gallery = new Set([
+  "follow",
+  "pin",
+  "artwork",
+  "tv",
+  "android",
+  "reader",
+]);
+const taken = new Set();
+await mkdir(website, { recursive: true });
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || "/usr/sbin/chromium",
@@ -49,10 +60,11 @@ async function capture(dir, viewport, run) {
       ];
       song.cover = track.art;
       const replies = { connected: true, search: hits, song, album, notes };
-      window.LinerAndroid = {
-        request: (id, name) =>
-          queueMicrotask(() => window.linerReply(id, replies[name])),
-      };
+      if (location.pathname.endsWith("/phone.html"))
+        window.LinerAndroid = {
+          request: (id, name) =>
+            queueMicrotask(() => window.linerReply(id, replies[name])),
+        };
       window.__TAURI_INTERNALS__ = {
         invoke: async (cmd, args) => {
           switch (cmd) {
@@ -60,12 +72,14 @@ async function capture(dir, viewport, run) {
               return data.artwork?.[args.action] ?? null;
             case "theme":
               return {};
+            case "tv_fullscreen":
+              return false;
             case "title_bar":
               return "auto";
             case "playback":
               return structuredClone(track);
             case "has_token":
-              return true;
+              return location.hash !== "#setup";
             case "lrclib":
               return { syncedLyrics: lrc };
             case "genius":
@@ -85,6 +99,7 @@ async function capture(dir, viewport, run) {
       };
     }, fixture);
     async function shot(name) {
+      if (process.env.LINER_SHOT && name !== process.env.LINER_SHOT) return;
       await page.mouse.move(0, 0);
       await page.evaluate(async () => {
         await document.fonts.ready;
@@ -95,10 +110,17 @@ async function capture(dir, viewport, run) {
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       );
-      await page.screenshot({
-        path: out + "/" + name + ".png",
-        animations: "disabled",
-      });
+      const file = out + "/" + name + ".png";
+      await page.screenshot({ path: file, animations: "disabled" });
+      if (gallery.has(name))
+        execFileSync("magick", [
+          file,
+          "-strip",
+          "-quality",
+          "92",
+          website + "/" + name + ".webp",
+        ]);
+      taken.add(name);
     }
     await run(page, origin, shot);
     assert.deepEqual(errors, []);
@@ -107,7 +129,23 @@ async function capture(dir, viewport, run) {
     await server.close();
   }
 }
+async function selectSong(page, url) {
+  await page.goto(url);
+  await page.locator("input[type=file]").setInputFiles({
+    name: "excerpt.lrc",
+    mimeType: "text/plain",
+    buffer: Buffer.from(fixture.lrc),
+  });
+  await page.getByRole("searchbox").fill(fixture.track.title);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.locator(".results button").click();
+  await page.locator("details[open]").first().waitFor();
+
+  await page.getByText(fixture.song.description, { exact: true }).waitFor();
+}
 try {
+  if (!input && !fixture.track.art)
+    fixture.track.art = await exampleCover(browser);
   await capture(
     "dist",
     { width: 1440, height: 900 },
@@ -117,6 +155,24 @@ try {
       await page
         .locator(".footnote-link path[d]")
         .waitFor({ state: "attached" });
+      await page.locator(".song-preview").waitFor();
+      await page.locator(".row.live").waitFor();
+      if (fixture.notes.some((n) => n.votes != null))
+        await page.locator(".annotation-score").first().waitFor();
+      if (!input) {
+        for (const selector of [
+          ".low",
+          ".flat",
+          ".high",
+          ".annotation-state",
+        ]) {
+          const box = await page
+            .locator(".note " + selector)
+            .first()
+            .boundingBox();
+          assert.ok(box && box.y > 0 && box.y + box.height < 900, selector);
+        }
+      }
       await shot("follow");
       if (fixture.track.art) {
         await page.getByRole("button", { name: "View album artwork" }).click();
@@ -126,7 +182,9 @@ try {
         await shot("artwork");
         await page.keyboard.press("Escape");
       }
-      const earlier = page.locator(".passage-mark:not(.linked) button").first();
+      const earlier = page
+        .locator(".passage-mark:has(~ .passage-mark.linked) button")
+        .last();
       await earlier.click();
       await page.locator(".note.pinned:not([aria-current])").waitFor();
       await shot("pin");
@@ -147,28 +205,51 @@ try {
       await page.getByRole("button", { name: "Settings" }).click();
       await page.getByText("Genius · Token saved").waitFor();
       await shot("settings");
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await page.getByRole("button", { name: "Enter TV mode" }).click();
+      await page.locator(".tv-lyrics [aria-current]").waitFor();
+      await page.locator(".tv-notes .annotation-body").waitFor();
+      await shot("tv");
+    },
+  );
+  await capture(
+    "dist",
+    { width: 1440, height: 900 },
+    async (page, url, shot) => {
+      await page.goto(url + "#setup");
+      await page
+        .getByRole("button", { name: "Set up Genius", exact: true })
+        .click();
+      await page
+        .getByText("Create a Genius API client", { exact: true })
+        .waitFor();
+      await shot("setup");
+    },
+  );
+  await capture(
+    "dist",
+    { width: 1440, height: 900 },
+    async (page, url, shot) => {
+      await selectSong(page, url + "reader.html");
+      await shot("reader");
+      await page.getByText("Collapse all").click();
+      assert.equal(await page.locator("details[open]").count(), 0);
+      await shot("reader-collapsed");
     },
   );
   await capture(
     "android/build/web",
     { width: 412, height: 860 },
     async (page, url, shot) => {
-      await page.goto(url + "phone.html");
-      await page.locator("input[type=file]").setInputFiles({
-        name: "excerpt.lrc",
-        mimeType: "text/plain",
-        buffer: Buffer.from(fixture.lrc),
-      });
-      await page.getByRole("searchbox").fill(fixture.track.title);
-      await page.getByRole("button", { name: "Search", exact: true }).click();
-      await page.locator(".results button").click();
-      await page.locator("details[open]").first().waitFor();
+      await selectSong(page, url + "phone.html");
       await shot("android");
       await page.getByText("Collapse all").click();
       assert.equal(await page.locator("details[open]").count(), 0);
       await shot("android-collapsed");
     },
   );
+  assert.ok(taken.size, "No screenshot matched LINER_SHOT");
+  console.log("Captured: " + [...taken].join(", "));
 } finally {
   await browser.close();
 }

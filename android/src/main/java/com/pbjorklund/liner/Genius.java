@@ -18,6 +18,11 @@ final class Genius {
   static Object call(Context context, String action, String value) throws Exception {
     SharedPreferences prefs = context.getSharedPreferences("genius", Context.MODE_PRIVATE);
     if (action.equals("save")) {
+      if (!value.isEmpty()) {
+        if (!value.matches("[!-~]{1,2048}"))
+          throw new UserError("Check the token format.");
+        get(value, "search?q=Liner").getJSONArray("hits");
+      }
       Token.save(prefs, value);
       return !value.isEmpty();
     }
@@ -73,31 +78,37 @@ final class Genius {
       JSONArray rows =
           get(token, "referents?song_id=" + id + "&text_format=plain&per_page=50&page=" + page)
               .getJSONArray("referents");
-      for (int i = 0; i < rows.length(); i++) {
-        JSONObject row = rows.getJSONObject(i);
-        if ("description".equals(row.optString("classification")))
-          continue;
-        JSONArray annotations = row.getJSONArray("annotations");
-        for (int j = 0; j < annotations.length(); j++) {
-          JSONObject note = annotations.getJSONObject(j);
-          String body = note.getJSONObject("body").optString("plain", "");
-          if (body.isEmpty())
-            continue;
-          JSONArray authors = note.optJSONArray("authors");
-          JSONObject author = authors == null ? null : authors.optJSONObject(0);
-          JSONObject user = author == null ? null : author.optJSONObject("user");
-          results.put(new JSONObject()
-                  .put("id", note.getLong("id"))
-                  .put("fragment", row.optString("fragment"))
-                  .put("body", body)
-                  .put("url", note.optString("url"))
-                  .put("author", user == null ? "" : user.optString("name")));
-        }
-      }
+      appendNotes(results, rows);
       if (rows.length() < 50)
         break;
     }
     return results;
+  }
+  static void appendNotes(JSONArray results, JSONArray rows) throws JSONException {
+    for (int i = 0; i < rows.length(); i++) {
+      JSONObject row = rows.getJSONObject(i);
+      if ("description".equals(row.optString("classification")))
+        continue;
+      JSONArray annotations = row.getJSONArray("annotations");
+      for (int j = 0; j < annotations.length(); j++) {
+        JSONObject note = annotations.getJSONObject(j);
+        String body = note.getJSONObject("body").optString("plain", "");
+        if (body.isEmpty())
+          continue;
+        JSONArray authors = note.optJSONArray("authors");
+        JSONObject author = authors == null ? null : authors.optJSONObject(0);
+        JSONObject user = author == null ? null : author.optJSONObject("user");
+        results.put(new JSONObject()
+                .put("id", note.getLong("id"))
+                .put("fragment", row.optString("fragment"))
+                .put("body", body)
+                .put("votes", note.opt("votes_total"))
+                .put("state", note.opt("state"))
+                .put("verified", Boolean.TRUE.equals(note.opt("verified")))
+                .put("url", note.optString("url"))
+                .put("author", user == null ? "" : user.optString("name")));
+      }
+    }
   }
   private static JSONObject get(String token, String path) throws Exception {
     HttpURLConnection conn =

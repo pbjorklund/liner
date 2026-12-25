@@ -9,7 +9,7 @@ test("song preview offers full text only when content is hidden", async (t) => {
   });
   t.after(() => server.close());
   const browser = await chromium.launch({
-    executablePath: "/usr/sbin/chromium",
+    executablePath: process.env.CHROMIUM || "/usr/sbin/chromium",
   });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 980, height: 740 } });

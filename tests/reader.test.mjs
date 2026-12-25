@@ -31,7 +31,7 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
   });
   t.after(() => server.close());
   const browser = await chromium.launch({
-    executablePath: "/usr/sbin/chromium",
+    executablePath: process.env.CHROMIUM || "/usr/sbin/chromium",
   });
   t.after(() => browser.close());
   const context = await browser.newContext({
@@ -173,14 +173,25 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
   async function checkCenter() {
     await handsFree.waitForFunction(
       () => {
-        const mid = (sel) => {
-          const r = document.querySelector(sel)?.getBoundingClientRect();
-          return r ? r.y + r.height / 2 : NaN;
-        };
-        const center = mid(".lines");
+        const lines = document.querySelector(".lines"),
+          row = lines.querySelector(".row.live");
+        const note = document.querySelector(".note[aria-current] header");
+        if (!row || !note) return false;
+        const rect = row.getBoundingClientRect(),
+          heading = note.getBoundingClientRect();
+        const y = rect.top + rect.height / 2;
+        const delta = heading.top + heading.height / 2 - y;
+        const atTop = document.querySelector(".insights").scrollTop === 0;
         return (
-          Math.abs(mid(".row.live") - center) < 2 &&
-          Math.abs(mid(".note[aria-current] header") - center) < 2 &&
+          Math.abs(
+            y -
+              (lines.getBoundingClientRect().top +
+                Math.min(
+                  row.offsetTop + rect.height / 2,
+                  lines.clientHeight / 4,
+                )),
+          ) < 2 &&
+          (Math.abs(delta) < 2 || (delta < 0 && atTop)) &&
           document.querySelector(".footnote-link path")?.hasAttribute("d")
         );
       },
@@ -210,15 +221,7 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
   await handsFree.getByText("Pinned at 0:03").waitFor();
   assert.equal(await handsFree.locator(".row.pinned").count(), 2);
   await handsFree.waitForFunction(
-    () => {
-      const mid = (selector) => {
-        const r = document.querySelector(selector).getBoundingClientRect();
-        return r.top + r.height / 2;
-      };
-      return Math.abs(mid(".passage-mark.pinned") - mid(".lines")) < 2;
-    },
-    null,
-    { timeout: 3000 },
+    () => document.querySelector(".lines").scrollTop === 0,
   );
   assert.deepEqual(await handsFree.evaluate(() => window.seeks), []);
   await handsFree.getByText("Resume live").click();

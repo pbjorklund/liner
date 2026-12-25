@@ -1,3 +1,4 @@
+import { AnnotationCredit } from "./AnnotationScore.tsx";
 import { AnnotationBody } from "./AnnotationBody.tsx";
 import { useMemo, useRef, useState } from "react";
 import { MobileReader, useCompact } from "./MobileReader.tsx";
@@ -64,7 +65,7 @@ function Annotation({
             <AudioLines aria-hidden="true" /> Live
           </strong>
         )}
-        <span className="by">{note.author || "Genius community"}</span>
+        <AnnotationCredit note={note} />
       </header>
       <AnnotationBody text={note.body} />
     </article>
@@ -163,9 +164,6 @@ function nearestPassages(spans: Passage[], current: number, split: boolean) {
   }
   return result;
 }
-function targetIndex(active: number, selected: Note[]) {
-  return active < 0 ? -1 : selected[0]?.id;
-}
 export function Reader(props: React.ComponentProps<typeof DesktopReader>) {
   const compact = useCompact();
   if (compact && !props.children) return <MobileReader {...props} />;
@@ -233,9 +231,10 @@ function DesktopReader({
   useFollow(
     rail,
     pinned ? ".note.pinned header" : ".note[aria-current] header",
-    targetIndex(active, selected),
+    active,
     browsing || !split,
     aligned,
+    container,
   );
   return (
     <>
@@ -253,7 +252,6 @@ function DesktopReader({
                 {lines.map((line, i) => {
                   const live = i === current;
                   const linked = linkedSpans.some((p) => contains(p, i));
-                  const distance = Math.min(Math.abs(i - active), 6);
                   return (
                     <div
                       key={i}
@@ -264,12 +262,7 @@ function DesktopReader({
                         i === active,
                         linked && pinned,
                       )}
-                      style={
-                        {
-                          gridRow: i + 1,
-                          "--d": distance,
-                        } as React.CSSProperties
-                      }
+                      style={{ gridRow: i + 1 }}
                     >
                       <button
                         className="line"

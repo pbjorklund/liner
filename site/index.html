@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Liner • Read along with the music</title>
+    <meta
+      name="description"
+      content="Follow the lyrics, catch a reference and read the story behind a record. Liner is a listening companion for Linux and a song reader for desktop and Android."
+    />
+    <meta name="theme-color" content="#f6f0df" />
+    <meta property="og:title" content="Liner • Every line has a story" />
+    <meta
+      property="og:description"
+      content="Read lyrics and the stories behind them, side by side, while the record plays."
+    />
+    <link rel="icon" href="art/disc.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="liner.css" />
+    <link rel="stylesheet" href="sleeve.css" />
+    <link rel="stylesheet" href="small.css" />
+    <script defer src="liner.js"></script>
+  </head>
+  <body id="top">
+    <!-- Sleeve: William P. Gottlieb, Lester Young, 1946 (public domain). See scripts/sleeve.py. Fonts: Anton and DM Sans (OFL), Permanent Marker (Apache 2.0), via Fontsource 5.3.1. Licenses in fonts/. -->
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top wrap">
+      <a class="brand" href="#top" aria-label="Liner home"
+        ><img src="art/disc.svg" width="40" height="40" alt="" />Liner</a
+      >
+      <nav aria-label="Main">
+        <a href="#reader">How it works</a
+        ><a href="#get">Get Liner <span aria-hidden="true">↘</span></a>
+      </nav>
+    </header>
+    <main id="main">
+      <section class="intro wrap" aria-labelledby="headline">
+        <div class="pitch">
+          <p class="catalog">
+            <i aria-hidden="true"></i> Lyrics &amp; annotations
+          </p>
+          <h1 id="headline">
+            Every line<br />has a
+            <span
+              >story<svg viewBox="0 0 300 30" aria-hidden="true">
+                <path
+                  d="M4 23 Q115 -2 292 9 Q179 6 54 25 Q162 12 268 16"
+                /></svg></span
+            ><em>.</em>
+          </h1>
+          <p class="lead">
+            Liner pairs lyrics with Genius notes as the song plays. Catch the
+            references you missed the first hundred times.
+          </p>
+          <div class="actions">
+            <a class="cta" href="#reader"
+              >See it in action <span aria-hidden="true">↓</span></a
+            ><a class="text-link" href="#get">Get Liner</a>
+          </div>
+        </div>
+        <div class="crate">
+          <div class="vinyl" aria-hidden="true"><i></i></div>
+          <button
+            type="button"
+            class="sleeve"
+            aria-label="Flip the record sleeve"
+            aria-pressed="false"
+            aria-describedby="jacket-description"
+          >
+            <span class="jacket front" aria-hidden="true">
+              <span class="imprint">LNR-001 <b>STEREO</b></span>
+              <span class="cover-name">LINER</span>
+              <img
+                class="player"
+                src="art/young.webp"
+                width="1210"
+                height="1151"
+                alt=""
+                fetchpriority="high"
+              />
+              <span class="stamp">33⅓ <small>RPM</small></span>
+            </span>
+            <span class="jacket back" aria-hidden="true">
+              <span class="imprint">LNR-001 <b>SIDE B</b></span>
+              <span class="back-title">Liner notes</span>
+              <span class="back-copy"
+                >Remember unfolding the booklet while the first track played?
+                Liner gives you something to read with the record again.</span
+              >
+              <span class="credit"
+                >On the cover<br /><strong>Lester Young</strong><br />Spotlite
+                Club, New York • 1946<br />Photograph by William P.
+                Gottlieb</span
+              >
+            </span>
+            <span aria-hidden="true" class="flip"
+              >Flip it<svg viewBox="0 0 88 64">
+                <path d="M83 56 Q46 57 13 9 M12 35 L10 6 L40 16" /></svg
+            ></span>
+          </button>
+          <span class="sr" id="jacket-description"
+            >A red Liner sleeve with a black and white portrait of saxophonist
+            Lester Young.</span
+          >
+        </div>
+      </section>
+      <section class="reader" id="reader" aria-labelledby="reader-title">
+        <div class="wrap">
+          <div class="section-line">
+            <span class="catalog"><i aria-hidden="true"></i> Inside Liner</span
+            ><span class="record-id"
+              >North Loop &nbsp; / &nbsp; Night Service</span
+            >
+          </div>
+          <div class="tour">
+            <div class="tracklist">
+              <h2 id="reader-title">Listen closer.</h2>
+              <div class="modes" aria-label="Reader views" role="group">
+                <button data-view="follow" aria-pressed="true">
+                  <small>01</small>Follow a verse
+                </button>
+                <button data-view="pin" aria-pressed="false">
+                  <small>02</small>Hold a thought
+                </button>
+                <button data-view="artwork" aria-pressed="false">
+                  <small>03</small>Open the sleeve
+                </button>
+                <button data-view="tv" aria-pressed="false">
+                  <small>04</small>Watch on TV
+                </button>
+                <button data-view="android" aria-pressed="false">
+                  <small>05</small>Read on the go
+                </button>
+                <button data-view="reader" aria-pressed="false">
+                  <small>06</small>Go solo
+                </button>
+              </div>
+            </div>
+            <figure>
+              <a
+                class="screen"
+                href="screens/follow.webp"
+                aria-label="Enlarge screenshot"
+                ><img
+                  src="screens/follow.webp"
+                  width="1440"
+                  height="900"
+                  alt="The current line of Half Past Two appears in gold beside its numbered note and vote score."
+                /><span aria-hidden="true">↗</span></a
+              >
+              <figcaption aria-live="polite">
+                Play a track in SONE on Linux. Follow the gold line to its
+                Genius note, or click a lyric to hear it again. The small score
+                beside the author shows how readers voted.
+              </figcaption>
+              <small
+                >The record, notes, labels and scores in these screenshots are
+                fictional.</small
+              >
+            </figure>
+          </div>
+        </div>
+      </section>
+      <section id="get" class="get wrap" aria-labelledby="get-title">
+        <div>
+          <p class="catalog"><i aria-hidden="true"></i> Getting started</p>
+          <h2 id="get-title">Get Liner<em>.</em></h2>
+        </div>
+        <div class="access">
+          <p>
+            Listen along with
+            <a href="https://github.com/lullabyX/sone">SONE</a> on Linux x64. Or
+            read at your own pace on Windows, macOS, Linux or Android. The setup
+            guide shows you how to connect Genius.
+          </p>
+          <a
+            class="cta"
+            href="https://github.com/pbjorklund/liner#build-from-source"
+            >Build from source <span aria-hidden="true">↗</span></a
+          >
+          <small>Private preview. You need repository access on GitHub.</small>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a class="brand" href="#top"
+        ><img src="art/disc.svg" width="28" height="28" alt="" />Liner</a
+      ><a href="https://www.loc.gov/item/2023868430/"
+        >Cover photo: William P. Gottlieb, Library of Congress ↗</a
+      >
+    </footer>
+    <dialog aria-label="Reader screenshot">
+      <button type="button" aria-label="Close screenshot">Close ×</button
+      ><img alt="" />
+    </dialog>
+  </body>
+</html>

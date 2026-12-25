@@ -1,0 +1,209 @@
+/* The record and both sides of the jacket share the same scale. */
+.crate {
+  position: relative;
+  aspect-ratio: 1.25;
+  isolation: isolate;
+  translate: 2% 0;
+  container-type: inline-size;
+}
+.vinyl {
+  position: absolute;
+  top: 3%;
+  right: -2%;
+  width: 74%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, #fff1 0 0.25px, transparent 0.75px 2px),
+    conic-gradient(
+      from -32deg,
+      #0b0b0c 0deg,
+      #292727 16deg,
+      #121212 38deg,
+      #111 67deg,
+      #3b3937 88deg,
+      #191818 104deg,
+      #090909 136deg,
+      #141414 176deg,
+      #383633 202deg,
+      #111 248deg,
+      #090909 320deg,
+      #0b0b0c
+    );
+  border: 2px solid #0b0b0b;
+  box-shadow:
+    0 12px 20px -10px #2412058c,
+    inset 0 0 0 4px #111,
+    inset 0 0 0 5px #363636;
+}
+.vinyl:before,
+.vinyl:after,
+.vinyl i {
+  content: "";
+  position: absolute;
+  inset: 13%;
+  border: 2px solid #0c0b0b;
+  border-radius: 50%;
+  box-shadow: 0 1px 0 #ffffff20;
+}
+.vinyl:after {
+  inset: 25%;
+  border-width: 3px;
+}
+.vinyl i {
+  inset: 34%;
+  background: radial-gradient(
+    circle,
+    var(--paper) 0 3%,
+    var(--blue) 3.5% 47%,
+    #162d71 48%,
+    var(--blue) 49%
+  );
+  border: 4px solid #080808;
+  box-shadow: 0 0 0 13px #101010;
+}
+.sleeve {
+  width: 76%;
+  aspect-ratio: 1;
+  position: relative;
+  display: block;
+  transform: rotate(-6deg);
+  perspective: 1600px;
+  transition: transform 0.35s ease;
+  filter: none;
+}
+.sleeve:hover {
+  transform: rotate(-4deg) translateY(-4px);
+}
+.jacket {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  backface-visibility: hidden;
+  transition: transform 0.65s cubic-bezier(0.22, 0.7, 0.25, 1);
+  background: var(--red);
+  color: var(--ink);
+  box-shadow:
+    3px 14px 16px -6px #25120859,
+    0 2px 3px #170e0a40;
+  outline: 1px solid #31120842;
+  outline-offset: -1px;
+}
+.jacket:after {
+  opacity: 0.28;
+  mix-blend-mode: overlay;
+  box-shadow:
+    inset 0 0 12px #fff3,
+    inset 6px 0 3px #1a110e5c,
+    inset 0 0 0 2px #fff5;
+}
+.front {
+  transform: rotateY(0);
+}
+.back {
+  transform: rotateY(180deg);
+  background: var(--blue);
+  color: var(--paper);
+  padding: 0 4.5%;
+}
+.sleeve[aria-pressed="true"] .front {
+  transform: rotateY(-180deg);
+}
+.sleeve[aria-pressed="true"] .back {
+  transform: rotateY(0);
+}
+.imprint {
+  position: absolute;
+  top: 4.5%;
+  left: 5%;
+  right: 5%;
+  font: bold 1.8cqw/1 var(--mono);
+  letter-spacing: 0.1em;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.imprint b {
+  border: 1px solid;
+  padding: 0.24em 0.55em;
+  border-radius: 100%;
+  letter-spacing: 0.15em;
+}
+.cover-name {
+  font:
+    400 29.4cqw/1 Anton,
+    sans-serif;
+  letter-spacing: -0.04em;
+  position: absolute;
+  left: 4%;
+  top: 10%;
+  color: var(--paper);
+  transform: scaleX(1.28);
+  transform-origin: left top;
+}
+.player {
+  width: 99%;
+  height: auto;
+  position: absolute;
+  left: -5%;
+  bottom: -19%;
+}
+.stamp {
+  position: absolute;
+  right: 4%;
+  bottom: 4%;
+  font: 400 4cqw/1 Anton;
+  color: var(--paper);
+  text-align: center;
+  transform: rotate(5deg);
+}
+.stamp small {
+  display: block;
+  font: 700 1.5cqw/1 var(--mono);
+  letter-spacing: 0.1em;
+}
+.back-title {
+  display: block;
+  font: 400 12cqw/1 Anton;
+  text-transform: uppercase;
+  margin-top: 18%;
+  letter-spacing: -0.04em;
+}
+.back-copy {
+  display: block;
+  font-size: 4cqw;
+  line-height: 1.19;
+  letter-spacing: -0.04em;
+  max-width: 16em;
+  font-weight: 650;
+  margin-top: 6%;
+}
+.credit {
+  position: absolute;
+  bottom: 6%;
+  font: 700 1.85cqw/1.38 var(--mono);
+  text-transform: uppercase;
+}
+.flip {
+  color: var(--blue);
+  position: absolute;
+  left: 112%;
+  top: 107%;
+  font:
+    400 4.5cqw/1 Marker,
+    cursive;
+  white-space: nowrap;
+  transform: rotate(-4deg);
+}
+.flip svg {
+  position: absolute;
+  width: 85%;
+  left: -83%;
+  top: -90%;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

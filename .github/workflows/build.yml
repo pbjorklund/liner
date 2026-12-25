@@ -1,0 +1,166 @@
+name: Build Liner
+run-name: Build ${{ inputs.platform }} from ${{ github.ref_name }}
+
+# Private repositories draw from the owner's hosted-runner allowance. No automatic runs.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Packages to build
+        type: choice
+        required: true
+        default: linux
+        options:
+          - linux
+          - windows
+          - macos
+          - android
+          - desktop
+          - all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: liner-build-${{ github.ref }}-${{ inputs.platform }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    if: inputs.platform == 'linux' || inputs.platform == 'desktop' || inputs.platform == 'all'
+    name: Linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install Tauri build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev libdbus-1-dev dbus-daemon rpm
+          rustup default stable
+          npm ci
+      - name: Build Debian and RPM packages
+        run: npm run bundle -- --bundles deb,rpm -- --locked
+      - name: Test the reader and isolated MPRIS player
+        if: matrix.arch == 'x64'
+        run: |
+          CHROMIUM="$(command -v google-chrome)"
+          export CHROMIUM
+          test -x "$CHROMIUM"
+          npm test
+          dbus-run-session -- cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Check both packages
+        run: |
+          dpkg-deb --info src-tauri/target/release/bundle/deb/*.deb
+          rpm -qip src-tauri/target/release/bundle/rpm/*.rpm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Liner-linux-${{ matrix.arch }}
+          path: |
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/rpm/*.rpm
+          if-no-files-found: error
+          retention-days: 3
+
+  windows:
+    if: inputs.platform == 'windows' || inputs.platform == 'desktop' || inputs.platform == 'all'
+    name: Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: rustup default stable
+      - run: npm ci
+      - run: npm run bundle -- --bundles nsis -- --locked
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Liner-windows-x64
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  macos:
+    if: inputs.platform == 'macos' || inputs.platform == 'desktop' || inputs.platform == 'all'
+    name: macOS universal
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build for Apple silicon and Intel
+        run: |
+          rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          npm ci
+          npm run bundle -- --target universal-apple-darwin --bundles app -- --locked
+      - name: Verify and archive the app with its executable permissions
+        run: |
+          app=src-tauri/target/universal-apple-darwin/release/bundle/macos/Liner.app
+          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/liner"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --keepParent "$app" Liner-macos-universal.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: Liner-macos-universal.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 3
+
+  android:
+    if: inputs.platform == 'android' || inputs.platform == 'all'
+    name: Android test APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: '8.11.1'
+          cache-disabled: true
+      - name: Build and verify APK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;35.0.0'
+          npm ci
+          GRADLE_BIN="$(command -v gradle)" npm run apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: android/build/outputs/apk/debug/Liner-debug.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 3

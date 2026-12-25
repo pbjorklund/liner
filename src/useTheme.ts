@@ -9,10 +9,15 @@ export function useTheme() {
     async function tick() {
       try {
         const theme = await invoke<Record<string, string>>("theme");
+        if (stopped) return;
+        document.documentElement.dataset.theme =
+          theme.mode === "light" ? "light" : "dark";
         for (const [name, value] of Object.entries(theme)) {
           document.documentElement.style.setProperty("--" + name, value);
         }
-      } catch {}
+      } catch {
+        // Keep the last palette if the desktop theme is temporarily unavailable.
+      }
       if (!stopped) timer = window.setTimeout(tick, 10000);
     }
     void tick();
