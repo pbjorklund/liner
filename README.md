@@ -75,7 +75,7 @@ Sign in to GitHub and open [Build Liner](https://github.com/pbjorklund/liner/act
 | `macos` | Universal app ZIP for Apple silicon and Intel | Standalone |
 | `android` | Debug APK | Standalone |
 
-Choose `desktop` for all desktop packages or `all` to include Android.
+Choose `desktop` for all desktop packages or `all` to include Android. The Windows job installs the package and checks that the reader opens. The macOS job checks both architectures, extracts the ZIP and opens the app on an Intel Mac.
 
 These are test builds, not published releases. Windows builds lack a publisher signature. macOS builds use an ad hoc signature without notarization. Each GitHub Android run uses a temporary debug key. Android can reject an update from a different key. Uninstalling an existing copy removes its settings and local app data.
 
