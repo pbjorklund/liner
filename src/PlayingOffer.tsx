@@ -12,45 +12,75 @@ type Playing = Track & { app: string };
 export function PlayingOffer({
   call,
   onOpen,
+  connected,
 }: {
   call: Call;
   onOpen: (track: Playing) => void;
+  connected: boolean;
 }) {
   const [access, setAccess] = useState<boolean | null>(null);
   const [track, setTrack] = useState<Playing | null>(null);
+  const [message, setMessage] = useState("");
   const [later, setLater] = useState(
     () => localStorage.getItem("liner.nowplaying") === "later",
   );
   useEffect(() => {
-    call<boolean>("now_playing_enabled")
-      .then(setAccess)
-      .catch(() => setAccess(false));
-  }, [call]);
-  useEffect(() => {
-    if (!access) return;
-    let stopped = false,
+    let generation = 0,
       timer: number;
-    async function poll() {
-      try {
-        setTrack((await call<Playing | null>("now_playing")) ?? null);
-      } catch {
-        setTrack(null);
-      }
-      if (!stopped) timer = window.setTimeout(poll, 1000);
-    }
-    poll();
-    return () => {
-      stopped = true;
+    async function refresh() {
       clearTimeout(timer);
+      const request = ++generation;
+      if (document.hidden) return;
+      try {
+        const allowed = await call<boolean>("now_playing_enabled");
+        if (generation !== request) return;
+        setAccess(allowed);
+        if (!allowed) {
+          setTrack(null);
+          setMessage("");
+          return;
+        }
+        const current = await call<Playing | null>("now_playing");
+        if (generation !== request) return;
+        setTrack(current);
+        setMessage(
+          current ? "" : "No song available. Start playback in your music app.",
+        );
+      } catch {
+        if (generation !== request) return;
+        setTrack(null);
+        setMessage(
+          "Can't read playback yet. Check notification access for Liner now playing.",
+        );
+      }
+      timer = window.setTimeout(refresh, 1000);
+    }
+    function unavailable() {
+      setMessage(
+        "Open Notification access in Android Settings and choose Liner now playing.",
+      );
+    }
+    window.addEventListener("liner-settings-unavailable", unavailable);
+    window.addEventListener("liner-resume", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    void refresh();
+    return () => {
+      generation++;
+      clearTimeout(timer);
+      window.removeEventListener("liner-settings-unavailable", unavailable);
+      window.removeEventListener("liner-resume", refresh);
+      document.removeEventListener("visibilitychange", refresh);
     };
-  }, [access, call]);
+  }, [call]);
   if (access === false && !later)
     return (
       <section className="now-playing" aria-label="Follow playing music">
         <p>
-          Liner can see the song playing on this phone and offer to open it. It
-          reads song details from the player, not your notifications.
+          To see the current song here, grant notification access to Liner now
+          playing. Liner reads song details from the player, not your
+          notifications. It doesn't send alerts.
         </p>
+        {message && <p role="status">{message}</p>}
         <nav>
           <button
             type="button"
@@ -70,11 +100,13 @@ export function PlayingOffer({
         </nav>
       </section>
     );
-  if (!track?.title) return null;
+  if (!track?.title) return message ? <p role="status">{message}</p> : null;
   return (
     <section className="now-playing" aria-live="polite">
       <p>
-        <small>{track.app || "Playing"}</small>
+        <small>
+          {track.app || "Player"} · {track.playing ? "Playing" : "Paused"}
+        </small>
         {track.title}
         {track.artist && " · " + track.artist}
       </p>
@@ -84,7 +116,7 @@ export function PlayingOffer({
           onOpen({ ...track, title: track.title, artist: track.artist || "" })
         }
       >
-        Open this song
+        {connected ? "Open this song" : "Connect Genius to open this song"}
       </button>
     </section>
   );

@@ -98,6 +98,21 @@ test("Android offers to open the song playing in another app", async (t) => {
   await page.getByText("Allow", { exact: true }).waitFor();
   await page.getByText("Allow", { exact: true }).tap();
   await page.waitForFunction(() => window.state.settings === 1);
+  await page.evaluate((track) => {
+    Object.assign(window.state, { access: true, track });
+    window.dispatchEvent(new Event("liner-resume"));
+  }, TRACK);
+  await page.getByText("Open this song").waitFor();
+  assert.equal(await page.locator(".now-playing nav").count(), 0);
+  assert.deepEqual(await page.evaluate(() => window.state.searches), []);
+  await page.evaluate(() => {
+    window.state.track = null;
+  });
+  await page.getByText(/No song available/).waitFor();
+  await page.evaluate(() => {
+    window.state.access = false;
+    window.dispatchEvent(new Event("liner-resume"));
+  });
   await page.getByText("Not now", { exact: true }).tap();
   await page.locator(".now-playing").waitFor({ state: "detached" });
   await page.reload();

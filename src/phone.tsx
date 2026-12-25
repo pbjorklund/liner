@@ -357,6 +357,14 @@ function Phone() {
           >
             Setup guide
           </button>
+          {window.LinerAndroid && (
+            <button
+              type="button"
+              onClick={() => window.LinerAndroid.listenerSettings()}
+            >
+              Manage notification access
+            </button>
+          )}
           <GeniusSettings account={account} />
           <p>
             When you choose a song, Liner asks LRCLIB for timed lyrics. Your
@@ -366,11 +374,15 @@ function Phone() {
       )}
       {error && <p role="alert">{error}</p>}
       {!settings && account.error && <p role="alert">{account.error}</p>}
+      {window.LinerAndroid && !song && !settings && (
+        <PlayingOffer
+          call={call}
+          connected={connected}
+          onOpen={(t) => (connected ? void openTrack(t) : setSettings(true))}
+        />
+      )}
       {connected && !song && (
         <>
-          {window.LinerAndroid && (
-            <PlayingOffer call={call} onOpen={(t) => void openTrack(t)} />
-          )}
           <form
             className="search"
             onSubmit={(e) => {

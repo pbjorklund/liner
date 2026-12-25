@@ -92,6 +92,11 @@ public final class MainActivity extends Activity {
     web.loadUrl(ORIGIN + "/phone.html");
   }
   @Override
+  protected void onResume() {
+    super.onResume();
+    web.evaluateJavascript("window.dispatchEvent(new Event('liner-resume'))", null);
+  }
+  @Override
   public void onConfigurationChanged(Configuration configuration) {
     super.onConfigurationChanged(configuration);
     web.getSettings().setTextZoom(Math.round(100 * configuration.fontScale));
@@ -164,7 +169,8 @@ public final class MainActivity extends Activity {
       executor(action).execute(() -> {
         String result;
         try {
-          result = handle(action,value).toString();
+          Object response = handle(action, value);
+          result = response == null ? "null" : response.toString();
         } catch (Exception e) {
           result = JSONObject.quote(message(e));
         }
@@ -178,8 +184,11 @@ public final class MainActivity extends Activity {
     @JavascriptInterface
     public void listenerSettings() {
       runOnUiThread(() -> {
-        if (!NowPlaying.enabled(MainActivity.this))
-          try { MainActivity.this.startActivity(NowPlaying.settings()); } catch (android.content.ActivityNotFoundException ignored) {}
+        try {
+          startActivity(NowPlaying.settings());
+        } catch (android.content.ActivityNotFoundException ignored) {
+          web.evaluateJavascript("window.dispatchEvent(new Event('liner-settings-unavailable'))", null);
+        }
       });
     }
     @JavascriptInterface
