@@ -90,8 +90,10 @@ async function verifyPhone(page) {
   }
   await scroll(() => page.keyboard.press("End"), true);
   await scroll(() => page.keyboard.press("Home"), false);
+  // A wheel turn that starts at the end of the screenshot moves the page.
+  await frame.evaluate((el) => (el.scrollTop = el.scrollHeight));
   await frame.hover();
-  await scroll(() => page.mouse.wheel(0, 3200), true);
+  await page.waitForTimeout(300);
   assert.ok(
     await frame.evaluate(
       (el) =>

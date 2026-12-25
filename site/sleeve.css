@@ -32,7 +32,7 @@
     );
   border: 2px solid #0b0b0b;
   box-shadow:
-    0 12px 20px -10px #2412058c,
+    0 12px 20px -10px #000000a0,
     inset 0 0 0 4px #111,
     inset 0 0 0 5px #363636;
 }
@@ -56,7 +56,7 @@
     circle,
     var(--paper) 0 3%,
     var(--blue) 3.5% 47%,
-    #162d71 48%,
+    #7a5a22 48%,
     var(--blue) 49%
   );
   border: 4px solid #080808;
@@ -85,9 +85,9 @@
   background: var(--red);
   color: var(--ink);
   box-shadow:
-    3px 14px 16px -6px #25120859,
-    0 2px 3px #170e0a40;
-  outline: 1px solid #31120842;
+    3px 14px 16px -6px #00000080,
+    0 2px 3px #00000066;
+  outline: 1px solid #ffffff26;
   outline-offset: -1px;
 }
 .jacket:after {

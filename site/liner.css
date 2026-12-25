@@ -10,17 +10,17 @@
   font-display: swap;
 }
 :root {
-  --ink: #171713;
-  --paper: #f6f0df;
-  --red: #ed4424;
-  --blue: #254cc0;
+  --ink: #e9e6dd;
+  --paper: #121214;
+  --red: #0d4a40;
+  --blue: #efc57b;
   --mono: "Courier New", monospace;
   font:
     17px/1.48 DM,
     Arial,
     sans-serif;
   color: var(--ink);
-  background: #fff;
+  background: #121214;
 }
 * {
   box-sizing: border-box;
@@ -145,7 +145,7 @@ nav a span {
 }
 .record-id {
   font: 14px/1.3 var(--mono);
-  color: #514e46;
+  color: #9a978d;
   text-align: right;
 }
 h1,
@@ -200,7 +200,7 @@ h1 {
   padding-block: 0 clamp(56px, 6vw, 96px);
 }
 .section-line {
-  border-top: 2px solid var(--ink);
+  border-top: 2px solid #2a2a2d;
   padding-top: clamp(28px, 4vw, 60px);
   gap: 16px;
 }
@@ -223,8 +223,8 @@ h2 {
   font-size: clamp(17px, 1.55vw, 24px);
   font-weight: 600;
   letter-spacing: -0.03em;
-  color: #514e46;
-  border-bottom: 1px solid #d5d4ce;
+  color: #9a978d;
+  border-bottom: 1px solid #2a2a2d;
 }
 .modes small {
   font: 14px var(--mono);
@@ -318,13 +318,13 @@ figcaption,
 figure small,
 .access small {
   font-size: 13px;
-  color: #575752;
+  color: #9a978d;
   display: block;
 }
 .get {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  border-top: 2px solid var(--ink);
+  border-top: 2px solid #2a2a2d;
   padding-block: clamp(48px, 5vw, 80px);
   gap: 5%;
 }
@@ -336,7 +336,7 @@ figure small,
 }
 .access small {
   margin-top: 13px;
-  color: #514e46;
+  color: #9a978d;
 }
 footer {
   border-top: 2px solid;
@@ -361,7 +361,7 @@ dialog {
   overscroll-behavior: contain;
 }
 dialog::backdrop {
-  background: #101010e8;
+  background: #0c0c0ef2;
 }
 dialog img {
   max-width: 96vw;

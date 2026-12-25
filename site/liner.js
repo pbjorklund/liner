@@ -55,6 +55,25 @@ for (const button of buttons)
     preview.alt = alt;
     preview.src = screen.href = "screens/" + view + ".webp";
   });
+// Browsers do not always carry a wheel scroll past the end of a scroll box
+// into the page. A new wheel turn at an edge moves the page instead.
+let lastWheel = 0;
+document.querySelector(".phone-frame").addEventListener(
+  "wheel",
+  (event) => {
+    const now = performance.now(),
+      fresh = now - lastWheel > 150;
+    lastWheel = now;
+    const el = event.currentTarget,
+      atEnd =
+        event.deltaY > 0 &&
+        el.scrollTop + el.clientHeight >= el.scrollHeight - 1,
+      atStart = event.deltaY < 0 && el.scrollTop <= 0;
+    if (fresh && (atEnd || atStart))
+      window.scrollBy({ top: event.deltaY, behavior: "instant" });
+  },
+  { passive: true },
+);
 document.querySelector(".modes").addEventListener("keydown", (event) => {
   if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key))
     return;
