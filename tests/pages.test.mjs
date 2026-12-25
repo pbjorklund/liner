@@ -46,9 +46,25 @@ async function checkTouch(browser, base) {
     const el = document.querySelector(".phone-frame");
     return el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
   });
-  const before = await page.evaluate(() => scrollY);
-  await swipe();
-  await page.waitForFunction((y) => scrollY > y, before);
+  const settle = async () => {
+    let last = -1;
+    for (let i = 0; i < 20; i++) {
+      await page.waitForTimeout(200);
+      const now = await frame.evaluate((el) => el.scrollTop + scrollY * 10000);
+      if (now === last) return;
+      last = now;
+    }
+  };
+  // A swipe that starts at the end of the screenshot moves the page. A swipe
+  // that lands while the previous one is still moving only feeds that scroll.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await settle();
+    const before = await page.evaluate(() => scrollY);
+    await swipe();
+    await settle();
+    if ((await page.evaluate(() => scrollY)) > before) break;
+    assert.ok(attempt < 3, "swipe at the end did not move the page");
+  }
   assert.equal(await page.locator("dialog[open]").count(), 0);
   await page.close();
 }
