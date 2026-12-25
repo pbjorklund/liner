@@ -7,6 +7,8 @@ import { createRoot } from "react-dom/client";
 import { Mast } from "./Mast.tsx";
 import "./style.css";
 import { PhoneReader } from "./MobileReader.tsx";
+import { useTimedLyrics, type Lookup } from "./useSynced.ts";
+import { cachedSongs } from "./lyricsCache.ts";
 import { type Note, type Song } from "./timing.ts";
 
 declare global {
@@ -59,7 +61,11 @@ function open(url: string) {
   if (!window.LinerAndroid) return invoke<void>("open_genius", { url });
   window.LinerAndroid.open(url);
 }
+const androidLyrics: Lookup = (track, revision) =>
+  call("lyrics", JSON.stringify({ track, revision }));
+
 type Details = {
+  duration?: number;
   description?: string;
   albumId?: number;
   albumName?: string;
@@ -116,6 +122,38 @@ function SongCover({ info, song }: { info?: Details; song: Song }) {
     />
   );
 }
+function useSongLyrics(song: Song, info: Details | undefined, source: string) {
+  const result = useTimedLyrics(
+    JSON.stringify(["genius", song.id, song.artist, song.title]),
+    {
+      title: song.title,
+      artist: song.artist,
+      album: info?.albumName ?? "",
+      duration: info?.duration ?? 0,
+    },
+    source ? "off" : info ? "search" : "cache",
+    window.LinerAndroid ? androidLyrics : undefined,
+  );
+  return { ...result, source: source || result.source || "" };
+}
+function LyricsStatus({
+  lyrics,
+}: {
+  lyrics: ReturnType<typeof useSongLyrics>;
+}) {
+  if (lyrics.source) return null;
+  return (
+    <p role="status">
+      {lyrics.state === "loading"
+        ? "Looking for timed lyrics…"
+        : lyrics.message ||
+          "No timed lyrics found. Open your own LRC or TXT file."}
+      {lyrics.state === "error" && (
+        <button onClick={lyrics.retry}>Retry lyrics</button>
+      )}
+    </p>
+  );
+}
 function SongPage({
   song,
   source,
@@ -131,16 +169,19 @@ function SongPage({
     [busy, setBusy] = useState(true),
     [attempt, retry] = useState(0);
   const [fileError, setFileError] = useState("");
+  const lyrics = useSongLyrics(song, info, source);
   useEffect(() => {
     let live = true;
     setError("");
     setBusy(true);
     call<Details>("song", song.id)
       .then((result) => {
-        if (live) setInfo(result);
+        if (live) setInfo(result ?? {});
       })
       .catch((e) => {
-        if (live) setError(String(e));
+        if (!live) return;
+        setInfo({});
+        setError(String(e));
       });
     call<Note[]>("notes", song.id)
       .then((result) => {
@@ -173,9 +214,7 @@ function SongPage({
           <p>{info.description}</p>
         </section>
       )}
-      {!source && (
-        <p>Open your lyrics file to see each note beneath its passage.</p>
-      )}
+      <LyricsStatus lyrics={lyrics} />
       <LocalFile source={source} update={update} error={setFileError} />
       {fileError && <p role="alert">{fileError}</p>}
       {busy && <p role="status">Loading annotations…</p>}
@@ -187,7 +226,7 @@ function SongPage({
       {!busy && !error && !notes.length && (
         <p>No Genius annotations for this song.</p>
       )}
-      <PhoneReader source={source} notes={notes} />
+      <PhoneReader source={lyrics.source} notes={notes} />
     </>
   );
 }
@@ -282,7 +321,11 @@ function Phone() {
       if (!results.length)
         setError("No matches. Try the title and primary artist.");
     } catch (e) {
-      setError(String(e));
+      const saved = await cachedSongs(query).catch(() => []);
+      setHits(saved);
+      setError(
+        saved.length ? "Genius unavailable. Showing saved lyrics." : String(e),
+      );
     } finally {
       setBusy(false);
     }
@@ -333,8 +376,9 @@ function Phone() {
           </button>
           <h2>Genius connection</h2>
           <p>
-            Search Genius and read annotations without connecting a player. Your
-            token is encrypted on this device. Lyrics files stay local.
+            Your token is encrypted on this device. Liner checks LRCLIB for
+            timed lyrics when you select a song. Your own files stay on this
+            device.
           </p>
           <p>Use Genius ↗ above to get a client token.</p>
           <input

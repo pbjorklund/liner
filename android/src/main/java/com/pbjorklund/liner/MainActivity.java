@@ -14,6 +14,7 @@ import org.json.*;
 public final class MainActivity extends Activity {
   private static final String ORIGIN = "https://appassets.androidplatform.net";
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
+  private final ExecutorService lyrics = Executors.newSingleThreadExecutor();
   private WebView web;
   private ValueCallback<Uri[]> pending;
 
@@ -112,6 +113,7 @@ public final class MainActivity extends Activity {
   }
   @Override
   protected void onDestroy() {
+    lyrics.shutdownNow();
     worker.shutdownNow();
     web.removeJavascriptInterface("LinerAndroid");
     web.destroy();
@@ -135,12 +137,12 @@ public final class MainActivity extends Activity {
   private final class Bridge {
     @JavascriptInterface
     public void request(int id, String action, String value) {
-      worker.execute(() -> {
+      (action.equals("lyrics") ? lyrics : worker).execute(() -> {
         String result;
         try {
-          result = (action.equals("artwork") ? Artwork.request(value)
-                                             : Genius.call(MainActivity.this, action, value))
-                       .toString();
+          if (action.equals("lyrics")) result = Lyrics.request(value).toString();
+          else if (action.equals("artwork")) result = Artwork.request(value).toString();
+          else result = Genius.call(MainActivity.this, action, value).toString();
         } catch (Exception e) {
           result = JSONObject.quote(message(e));
         }

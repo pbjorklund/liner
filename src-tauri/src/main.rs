@@ -17,7 +17,6 @@ mod credentials;
 mod credentials;
 #[cfg(target_os = "linux")]
 mod folder;
-#[cfg(target_os = "linux")]
 mod lyrics;
 #[cfg(target_os = "linux")]
 mod seek;
@@ -130,6 +129,7 @@ async fn genius(
             });
         return Ok(json!({
           "description":description,"url":item["url"],
+          "duration":item["duration"].as_f64().filter(|d| *d>0.0).map(|d| (d*1000.0).round() as u64),
           "albumId":item["album"]["id"],"albumName":item["album"]["name"],
           "cover": item["album"]["cover_art_url"], "albumArtist": item["album"]["artist"]["name"],
           "date":item["release_date_for_display"].as_str().or_else(||item["release_date"].as_str()),"artist":item["artist"]["name"],"name":item["name"]
@@ -294,6 +294,7 @@ fn reader() {
         .manage(http_client())
         .invoke_handler(tauri::generate_handler![
             artwork::artwork,
+            lyrics::lrclib,
             genius,
             credentials::has_token,
             credentials::set_secret,

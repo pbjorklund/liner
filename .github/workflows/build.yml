@@ -149,7 +149,7 @@ jobs:
       - name: Verify and archive the app with its executable permissions
         run: |
           app=src-tauri/target/universal-apple-darwin/release/bundle/macos/Liner.app
-          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/liner"
+          lipo "$app/Contents/MacOS/liner" -verify_arch arm64 x86_64
           codesign --force --deep --sign - "$app"
           codesign --verify --deep --strict "$app"
           ditto -c -k --keepParent "$app" Liner-macos-universal.zip
@@ -160,7 +160,7 @@ jobs:
           app="$RUNNER_TEMP/expanded/Liner.app"
           codesign --verify --deep --strict "$app"
           bin="$app/Contents/MacOS/liner"
-          lipo -verify_arch arm64 x86_64 "$bin"
+          lipo "$bin" -verify_arch arm64 x86_64
           "$bin" &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT

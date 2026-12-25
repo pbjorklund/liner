@@ -40,6 +40,24 @@ public final class ReaderTest {
   }
 
   @Test
+  public void lyricsLookupDoesNotSendLocalData() throws Exception {
+    JSONObject track = new JSONObject().put("title", "Wood & Water").put("artist", "Ferry")
+        .put("album", "Demo").put("duration", 134900).put("source", "private file");
+    android.net.Uri search = Lyrics.endpoint(track, 0);
+    assertEquals("lrclib.net", search.getHost());
+    assertEquals(4, search.getQueryParameterNames().size());
+    assertEquals("Wood & Water", search.getQueryParameter("track_name"));
+    assertEquals("Ferry", search.getQueryParameter("artist_name"));
+    assertEquals("Demo", search.getQueryParameter("album_name"));
+    assertEquals("135", search.getQueryParameter("duration"));
+    assertEquals("https://lrclib.net/api/get/12", Lyrics.endpoint(track, 12).toString());
+    JSONObject row = new JSONObject().put("id", 12).put("syncedLyrics", "[00:02]Bridge");
+    assertEquals("[00:02]Bridge", ((JSONObject) Lyrics.result(row, 12)).getString("syncedLyrics"));
+    assertSame(JSONObject.NULL, Lyrics.result(row, 21));
+    assertSame(JSONObject.NULL, Lyrics.result(row.put("instrumental", true), 12));
+  }
+
+  @Test
   public void keystoreRoundTripAndDisconnect() throws Exception {
     Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
     SharedPreferences prefs = context.getSharedPreferences("reader-test", Context.MODE_PRIVATE);

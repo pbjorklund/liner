@@ -1,20 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
-import { createServer, preview } from "vite";
+import { readerServer } from "./reader-server.mjs";
 
 // Exercise the packaged assets after an APK build, or the same entry point on desktop CI.
 test("Android keeps local text offline, retires old songs and recovers after reconnecting", async (t) => {
-  const local = { host: "127.0.0.1", port: 0, open: false };
-  const server = process.env.LINER_TEST_APK
-    ? await preview({
-        configFile: false,
-        build: { outDir: "android/build/web" },
-        preview: local,
-      })
-    : await createServer({ server: local, logLevel: "error" });
-  if ("listen" in server) await server.listen();
-  t.after(() => server.close());
+  const server = await readerServer(t, true);
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM || "/usr/sbin/chromium",
   });

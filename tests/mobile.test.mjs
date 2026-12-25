@@ -1,19 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
-import { createServer } from "vite";
+import { readerServer } from "./reader-server.mjs";
 
 for (const client of ["Android", "Desktop"])
   test(
     client +
       " reader: local file, manual song search, inline passages and album",
     async (t) => {
-      const server = await createServer({
-        server: { host: "127.0.0.1", port: 0, open: false },
-        logLevel: "error",
-      });
-      await server.listen();
-      t.after(() => server.close());
+      const server = await readerServer(t, client === "Android");
       const browser = await chromium.launch({
         executablePath: process.env.CHROMIUM || "/usr/sbin/chromium",
       });

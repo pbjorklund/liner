@@ -29,7 +29,7 @@ const views = {
   ],
   reader: [
     "The standalone desktop reader shows the song summary, lyrics and notes in one column.",
-    "No player running? Look up a song on your computer, open a TXT or LRC file and read the whole verse with its notes underneath.",
+    "No player running? Look up a song on your computer. Liner checks for timed lyrics or uses your own TXT or LRC file.",
   ],
   android: [
     "Android shows notes directly beneath the lines they explain.",

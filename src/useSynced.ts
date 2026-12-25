@@ -1,79 +1,109 @@
 import { invoke } from "@tauri-apps/api/core";
-import { entry } from "./library.ts";
 import { useEffect, useState } from "react";
 import type { Track } from "./timing.ts";
+import {
+  readCached,
+  revised,
+  writeCached,
+  type CachedLyrics,
+  type LookupResult,
+  type Revision,
+} from "./lyricsCache.ts";
 
-type Fetched = NonNullable<ReturnType<typeof entry>>;
-const cache = new Map<string, Fetched | "miss">();
-export function useSynced(track: Track, local: Fetched | undefined) {
-  const [remote, setRemote] = useState<Fetched>(),
-    [state, setState] = useState<"off" | "loading" | "ok" | "miss" | "error">(
-      "off",
-    ),
-    [message, setMessage] = useState(""),
-    [attempt, retry] = useState(0);
-  const id = track.id || track.artist + track.title;
+export type Recording = Pick<Track, "title" | "artist" | "album" | "duration">;
+export type Lookup = (
+  track: Recording,
+  revision?: Revision,
+) => Promise<LookupResult | null>;
+const desktop: Lookup = (track, revision) =>
+  invoke("lrclib", { track, revision });
+
+type View = {
+  key: string;
+  state: "off" | "loading" | "ok" | "miss" | "error";
+  source?: string;
+  message?: string;
+};
+
+// The caller chooses whether a cache miss may start an online lookup. A saved
+// recording can be shown before metadata or the network is available.
+export function useTimedLyrics(
+  key: string,
+  { title, artist, album, duration }: Recording,
+  mode: "off" | "cache" | "search",
+  lookup: Lookup = desktop,
+) {
+  const [view, set] = useState<View>({ key, state: "loading" });
+  const [attempt, retry] = useState(0);
   useEffect(() => {
-    let live = true;
-    setRemote(undefined);
-    setState("loading");
-    setMessage("");
-    const cached = cache.get(id);
-    const run = async () => {
-      try {
-        let result: { syncedLyrics: string } | null = null;
-        if (cached && cached !== "miss") {
-          result = { syncedLyrics: cached.source };
-        } else if (cached !== "miss") {
-          result = await invoke<{ syncedLyrics: string } | null>("lrclib", {
-            track: {
-              title: track.title,
-              artist: track.artist,
-              album: track.album,
-              duration: track.duration,
-            },
-          });
-        }
-        if (!live) return;
-        if (!result) {
-          cache.set(id, "miss");
-          setRemote(undefined);
-          setState("miss");
-        } else {
-          const item = entry("lrclib", result.syncedLyrics);
-          cache.set(id, item ?? "miss");
-          setRemote(item);
-          setState(item ? "ok" : "error");
-          if (!item)
-            setMessage(
-              "The lyrics service returned data Liner could not read.",
-            );
-        }
-      } catch (e) {
-        if (live) {
-          setState("error");
-          setMessage(String(e));
-        }
-      }
-    };
-    if (cached && cached !== "miss") run();
-    else {
-      const timer = setTimeout(run, 600);
-      return () => {
-        live = false;
-        clearTimeout(timer);
-      };
+    if (mode === "off") return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer: number;
+    function show(row: CachedLyrics) {
+      if (!signal.aborted) set({ key, state: "ok", source: row.source });
     }
+    async function refresh(saved?: CachedLyrics) {
+      const started = Date.now();
+      try {
+        const result = await lookup(
+          { title, artist, album, duration },
+          saved?.revision,
+        );
+        if (signal.aborted) return;
+        const row = revised(key, saved, result, started);
+        if (!row) return set({ key, state: "miss" });
+        if (row === saved) return;
+        if (row.source !== saved?.source) show(row);
+        await writeCached(row).catch(() => {
+          // Storage may be full or disabled. The current copy is still readable.
+        });
+      } catch (error) {
+        if (!signal.aborted && !saved)
+          set({ key, state: "error", message: String(error) });
+      }
+    }
+    async function load() {
+      const saved = await readCached(key).catch(() => undefined);
+      if (signal.aborted) return;
+      if (saved) show(saved);
+      else set({ key, state: "loading" });
+      if (mode === "cache") return;
+      // Avoid lookups for transient tracks while the listener is skipping.
+      timer = window.setTimeout(() => void refresh(saved), saved ? 0 : 600);
+    }
+    void load();
     return () => {
-      live = false;
+      controller.abort();
+      window.clearTimeout(timer);
     };
-  }, [id, track.title, track.artist, track.album, track.duration, attempt]);
+  }, [key, title, artist, album, duration, mode, lookup, attempt]);
+  const current = view.key === key && mode !== "off" ? view : undefined;
   return {
-    source: local?.source || remote?.source,
-    origin: local ? "local" : remote ? "LRCLIB" : undefined,
-    state,
-    message,
-    loaded: state !== "loading",
+    source: current?.source,
+    message: current?.message,
+    state: current?.state ?? (mode === "off" ? "off" : "loading"),
     retry: () => retry((n) => n + 1),
+  };
+}
+
+export function useSynced(
+  track: Track,
+  local?: { source: string },
+  manual = false,
+) {
+  const key = JSON.stringify([
+    "player",
+    track.id,
+    track.artist,
+    track.title,
+    track.album,
+    track.duration,
+  ]);
+  const remote = useTimedLyrics(key, track, local || manual ? "off" : "search");
+  return {
+    ...remote,
+    source: local?.source || remote.source,
+    origin: local ? "local" : remote.source ? "LRCLIB" : undefined,
   };
 }

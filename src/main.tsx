@@ -248,7 +248,7 @@ function Session({
     () => resolve(track, library),
     [library, track.id, track.title, track.album, track.artist, track.duration],
   );
-  const synced = useSynced(track, matchFile);
+  const synced = useSynced(track, matchFile, Boolean(manual));
   const source = manual || synced.source;
   const [offset, setOffset] = useState(
     () => Number(localStorage.getItem(key + ":offset")) || 0,

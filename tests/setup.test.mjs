@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
-import { createServer } from "vite";
+import { readFile } from "node:fs/promises";
+import { readerServer } from "./reader-server.mjs";
 
 for (const [client, path, preview] of [
   ["Linux", "", "follow"],
@@ -12,12 +13,7 @@ for (const [client, path, preview] of [
     "First run on " + client + ": tour, skip, reopen, connect and restart",
     async (t) => {
       const phone = client === "Android";
-      const server = await createServer({
-        server: { host: "127.0.0.1", port: 0, open: false },
-        logLevel: "error",
-      });
-      await server.listen();
-      t.after(() => server.close());
+      const server = await readerServer(t, phone);
       const browser = await chromium.launch({
         executablePath: process.env.CHROMIUM || "/usr/sbin/chromium",
       });
@@ -63,9 +59,14 @@ for (const [client, path, preview] of [
         guide.getByRole("button", { name, exact: true }).click();
       await guide.waitFor();
       await guide.locator(".tour-preview img").evaluate((img) => img.decode());
+      const url = await guide
+        .locator(".tour-preview img")
+        .evaluate((img) => img.src);
+      const image = await page.request.get(url);
+      assert.ok(image.ok());
       assert.ok(
-        (await guide.locator(".tour-preview img").getAttribute("src")).endsWith(
-          "/" + preview + ".png",
+        (await image.body()).equals(
+          await readFile("docs/screenshots/" + preview + ".png"),
         ),
       );
       assert.ok(

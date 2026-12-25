@@ -35,7 +35,7 @@ const mobile = [
   {
     image: new URL("../docs/screenshots/android.png", import.meta.url).href,
     title: "Read a song",
-    text: "Search Genius by song or artist. Open a local LRC or TXT file to see notes beneath the passages they explain. No player connection needed.",
+    text: "Select a song on Genius. Liner shows saved lyrics first and checks LRCLIB for updates. You can also open your own LRC or TXT file.",
   },
   {
     image: new URL("../docs/screenshots/android-collapsed.png", import.meta.url)
@@ -245,7 +245,7 @@ function TokenStep({
       />
       <p>
         {phone
-          ? "Your searches go to Genius. Your lyrics files stay on this device."
+          ? "Searches go to Genius. Liner sends song details to LRCLIB for timed lyrics, never your files."
           : "Liner sends song titles and artists to Genius for annotations. It does not need your TIDAL credentials."}{" "}
         You can disconnect in Settings.
       </p>
@@ -398,7 +398,7 @@ function Guide({
           </h2>
           <p>
             {phone
-              ? "Search for a song, select a result and open your lyrics file."
+              ? "Search for a song and select a result. Liner looks for timed lyrics automatically."
               : "Start a track in SONE. Liner will look for matching annotations. If it picks the wrong song, use Track options to change the match."}
           </p>
         </>

@@ -47,7 +47,7 @@ Choose a different edition, paste a specific MusicBrainz **release** URL under *
 
 ## Read without a player
 
-Search by artist and title, choose a result and open your own TXT or LRC file. Each note appears directly below the passage it explains. Without a file, you can still browse the song's notes. Without a Genius account, you can read a local file on its own.
+Search by artist and title and choose a result. Liner displays saved lyrics first and checks LRCLIB for updates in the background. Each note appears below the passage it explains. If there are no timed lyrics, you can still browse the notes or open your own TXT or LRC file. Local files work without a Genius account.
 
 ![The standalone desktop reader shows the song summary and an uninterrupted column of lyrics and notes.](docs/screenshots/reader.png)
 
@@ -113,11 +113,13 @@ The build checks the signature and prints the path to `android/build/outputs/apk
 
 **Missing or late lyrics?** In Track options, choose a local timed `.lrc` file or use **Earlier**, **Later** and **Reset**. In Settings, **Connect folder** checks for changes on track switches and every 15 seconds. **Import folder** saves a local copy instead. Name files `Artist - Title.lrc` or use the numeric TIDAL track ID. A file selected for one song takes priority over a folder match.
 
-**Missing notes?** Liner only numbers notes that match the text. A live version or a different transcription can change which notes match. In the standalone reader, scroll to the end and choose **Show unmatched notes** to read the rest. A repeated passage links back to the first copy of its note. Without a file, you can read all the notes on their own.
+**Missing notes?** Liner only numbers notes that match the text. A live version or a different transcription can change which notes match. In the standalone reader, scroll to the end and choose **Show unmatched notes** to read the rest. A repeated passage links back to the first copy of its note. Without lyrics, you can read all the notes on their own.
 
 ## Data and credentials
 
-- The Linux x64 companion reads playback details from SONE. It sends title, artist, album and duration to [LRCLIB](https://lrclib.net/) for timed lyrics, even when a local file takes display priority. Artwork URLs come from the player or the selected music service.
+- The Linux x64 companion reads playback details from SONE. On desktop and Android, Liner looks up timed lyrics on [LRCLIB](https://lrclib.net/) when playback changes or you select a song. It sends title and artist, plus album and duration when available. It skips the lookup when you have chosen a local file.
+- Liner keeps up to 128 downloaded LRC entries on the device, separate from your files. It checks for changes by LRCLIB recording ID when available. If the server supplies an ETag or last-modified date, Liner can check without downloading the same text again. Otherwise it compares the returned text. A failed check leaves your saved copy in place. If Genius is offline, search for a previously saved title or artist in the standalone reader.
+- Artwork URLs come from the player or the selected music service.
 - Connecting Genius sends searches and song or album identifiers to Genius. Linux saves the token in the login keyring. The standalone desktop builds use macOS Keychain or Windows Credential Manager. Android encrypts the token with a key from Android Keystore. **Disconnect** removes the saved token.
 - Opening the artwork viewer sends artist and album names to MusicBrainz and requests scans by release ID. Local lyrics and scans stay on the device.
 

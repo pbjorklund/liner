@@ -40,6 +40,8 @@ final class Genius {
       throw new UserError("Unknown request.");
     JSONObject item = get(token, action + "s/" + id + "?text_format=plain").getJSONObject(action);
     JSONObject details = new JSONObject();
+    double seconds = item.optDouble("duration", 0);
+    if (seconds > 0) details.put("duration", Math.round(seconds * 1000));
     JSONObject description = item.optJSONObject("description");
     if (description != null)
       details.put("description", description.optString("plain", ""));

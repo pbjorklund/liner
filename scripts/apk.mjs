@@ -1,4 +1,4 @@
-import { build } from "vite";
+import { buildAndroidWeb } from "./android-web.mjs";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, globSync } from "node:fs";
 import { homedir } from "node:os";
@@ -19,16 +19,7 @@ const gradle =
   "gradle";
 const run = (bin, args) => execFileSync(bin, args, { env, stdio: "inherit" });
 run("tsc", ["--noEmit"]);
-await build({
-  configFile: false,
-  publicDir: false,
-  build: {
-    target: "chrome96",
-    outDir: "android/build/web",
-    emptyOutDir: true,
-    rollupOptions: { input: "phone.html" },
-  },
-});
+await buildAndroidWeb("android/build/web");
 copyFileSync("LICENSE", "android/build/web/LICENSE");
 run(gradle, [
   "-p",
