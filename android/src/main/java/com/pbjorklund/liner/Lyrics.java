@@ -75,7 +75,7 @@ final class Lyrics {
       conn.setUseCaches(false);
       conn.setConnectTimeout(10000);
       conn.setReadTimeout(10000);
-      conn.setRequestProperty("User-Agent", "Liner/0.1.0 (https://github.com/pbjorklund/liner)");
+      conn.setRequestProperty("User-Agent", "Liner/0.2.0 (https://github.com/pbjorklund/liner)");
       if (id > 0) {
         validator(conn, previous, "etag", "If-None-Match");
         validator(conn, previous, "modified", "If-Modified-Since");

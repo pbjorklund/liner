@@ -46,7 +46,7 @@ final class Artwork {
       c.setConnectTimeout(10000);
       c.setReadTimeout(12000);
       c.setRequestProperty("Accept", "application/json");
-      c.setRequestProperty("User-Agent", "Liner/0.1.0 (https://github.com/pbjorklund/liner)");
+      c.setRequestProperty("User-Agent", "Liner/0.2.0 (https://github.com/pbjorklund/liner)");
       try {
         int status = c.getResponseCode();
         if (status == 404)

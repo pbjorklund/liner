@@ -10,12 +10,14 @@ import "./style.css";
 import { PhoneReader } from "./MobileReader.tsx";
 import { useTimedLyrics, type Lookup } from "./useSynced.ts";
 import { cachedSongs } from "./lyricsCache.ts";
-import { type Note, type Song } from "./timing.ts";
+import { type Note, type Song, type Track } from "./timing.ts";
+import { PlayingOffer, matchPlaying } from "./PlayingOffer.tsx";
 
 declare global {
   interface Window {
     LinerAndroid: {
       request: (id: number, action: string, value: string) => void;
+      listenerSettings: () => void;
       open: (url: string) => void;
     };
     linerReply: (id: number, result: unknown) => void;
@@ -284,6 +286,27 @@ function Phone() {
     },
   );
   const connected = account.revision !== null;
+  async function openTrack(track: Track & { app: string }) {
+    setBusy(true);
+    setError("");
+    try {
+      const found = await matchPlaying(track, (q) => call<Song[]>("search", q));
+      setHits(found.hits);
+      if (found.song) {
+        setSong(found.song);
+        window.scrollTo(0, 0);
+      } else
+        setError(
+          found.hits.length
+            ? "Several songs match. Choose the right one."
+            : "No Genius match for this song.",
+        );
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
   const guide = useGuide(!account.saving, connected);
   async function search() {
     if (!query.trim()) return;
@@ -345,6 +368,9 @@ function Phone() {
       {!settings && account.error && <p role="alert">{account.error}</p>}
       {connected && !song && (
         <>
+          {window.LinerAndroid && (
+            <PlayingOffer call={call} onOpen={(t) => void openTrack(t)} />
+          )}
           <form
             className="search"
             onSubmit={(e) => {

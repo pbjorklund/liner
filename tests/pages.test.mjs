@@ -236,7 +236,7 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
     );
     assert.equal(
       await page.locator(".access .cta").getAttribute("href"),
-      "https://github.com/pbjorklund/liner/releases/tag/v0.1.0",
+      "https://github.com/pbjorklund/liner/releases/tag/v0.2.0",
     );
   }
   assert.deepEqual(errors, []);

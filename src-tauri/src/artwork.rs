@@ -85,7 +85,7 @@ pub async fn artwork(action: String, value: String) -> Result<Value, String> {
             .map_err(|_| "Search unavailable")?;
     }
     let client = Client::builder()
-        .user_agent("Liner/0.1.0 (https://github.com/pbjorklund/liner)")
+        .user_agent("Liner/0.2.0 (https://github.com/pbjorklund/liner)")
         .timeout(Duration::from_secs(12))
         .redirect(redirect::Policy::custom(|attempt| {
             if attempt.previous().len() < 5 && permitted(attempt.url()) {

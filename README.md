@@ -58,7 +58,7 @@ Choose [Collapse all](docs/screenshots/reader-collapsed.png) for an uninterrupte
 
 ### Android
 
-The Android app uses the same reading order. You choose the song yourself. It does not listen through the microphone or control TIDAL.
+The Android app uses the same reading order. You choose the song yourself. It does not listen through the microphone or control TIDAL. It can offer to open the song playing in another app. For that it asks once for notification access and reads only the song details from the player, never your notifications. Say **Not now** to keep choosing songs by hand.
 
 <p>
   <img src="docs/screenshots/android.png" width="40%" alt="The Android reader shows each note below its passage.">
@@ -69,7 +69,7 @@ Notes start expanded. Tap a contributor's name to fold one note or use **Collaps
 
 ## Download Liner
 
-[Download Liner v0.1.0](https://github.com/pbjorklund/liner/releases/tag/v0.1.0) and choose the package for your system. Check its SHA-256 digest against the release's `SHA256SUMS` file before installing.
+[Download Liner v0.2.0](https://github.com/pbjorklund/liner/releases/tag/v0.2.0) and choose the package for your system. Check its SHA-256 digest against the release's `SHA256SUMS` file before installing.
 
 | System | Download | Reader |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ Notes start expanded. Tap a contributor's name to fold one note or use **Collaps
 | macOS | Universal app ZIP for Apple silicon and Intel | Standalone |
 | Android 8 or later | Debug APK for testing only | Standalone |
 
-**Genius browser sign-in is unavailable in v0.1.0.** Existing tokens still work. You can read your own files without a Genius account.
+**Genius browser sign-in is unavailable in v0.2.0.** Existing tokens still work. You can read your own files without a Genius account.
 
 Windows builds lack a publisher signature. macOS builds use an ad hoc signature without notarization. Each GitHub Android run uses a temporary debug key. Android can reject an update from a different key. Uninstalling an existing copy removes its settings and local app data.
 

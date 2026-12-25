@@ -2,7 +2,7 @@ use reqwest::{header, Client, StatusCode};
 use serde_json::{json, Value};
 use std::time::Duration;
 
-pub const USER_AGENT: &str = "Liner/0.1.0 (https://github.com/pbjorklund/liner)";
+pub const USER_AGENT: &str = "Liner/0.2.0 (https://github.com/pbjorklund/liner)";
 
 fn text(track: &Value, key: &str) -> String {
     track[key].as_str().unwrap_or("").trim().to_owned()

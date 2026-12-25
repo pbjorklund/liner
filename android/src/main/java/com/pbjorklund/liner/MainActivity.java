@@ -124,6 +124,8 @@ public final class MainActivity extends Activity {
     super.onDestroy();
   }
   private String message(Exception e) {
+    if (e instanceof NowPlaying.Off)
+      return "Liner needs notification access to see what is playing.";
     if (e instanceof Genius.UserError)
       return e.getMessage();
     if (e instanceof javax.net.ssl.SSLException)
@@ -150,6 +152,8 @@ public final class MainActivity extends Activity {
       case "cancel_sign_in": return true;
       case "lyrics": return Lyrics.request(value);
       case "artwork": return Artwork.request(value);
+      case "now_playing": return NowPlaying.current(MainActivity.this);
+      case "now_playing_enabled": return NowPlaying.enabled(MainActivity.this);
       default: return Genius.call(this, action, value);
     }
   }
@@ -169,6 +173,13 @@ public final class MainActivity extends Activity {
           if (!isDestroyed())
             web.evaluateJavascript(reply, null);
         });
+      });
+    }
+    @JavascriptInterface
+    public void listenerSettings() {
+      runOnUiThread(() -> {
+        if (!NowPlaying.enabled(MainActivity.this))
+          try { MainActivity.this.startActivity(NowPlaying.settings()); } catch (android.content.ActivityNotFoundException ignored) {}
       });
     }
     @JavascriptInterface

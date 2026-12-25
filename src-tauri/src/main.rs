@@ -325,7 +325,7 @@ fn http_client() -> reqwest::Client {
     reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(12))
-        .user_agent("Liner/0.1.0 (https://github.com/pbjorklund/liner)")
+        .user_agent("Liner/0.2.0 (https://github.com/pbjorklund/liner)")
         .build()
         .expect("Could not create the HTTP client")
 }
