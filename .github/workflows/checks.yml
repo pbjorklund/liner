@@ -1,0 +1,49 @@
+name: Check Liner
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: liner-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # Only public repositories get free standard hosted runners.
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libdbus-1-dev dbus-daemon
+          rustup default stable
+          rustup component add clippy rustfmt
+          npm ci
+      - name: Type-check and build the web clients
+        run: npm run build:web
+      - name: Run unit, browser and website tests
+        run: |
+          CHROMIUM="$(command -v google-chrome)"
+          export CHROMIUM
+          test -x "$CHROMIUM"
+          npm test
+      - name: Check Rust formatting and Clippy
+        run: |
+          cargo fmt --manifest-path src-tauri/Cargo.toml --check
+          cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - name: Test Rust with an isolated session bus
+        run: dbus-run-session -- cargo test --locked --manifest-path src-tauri/Cargo.toml

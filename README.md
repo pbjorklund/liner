@@ -123,6 +123,8 @@ The build checks the signature and prints the path to `android/build/outputs/apk
 
 ## Development
 
+[Check Liner](.github/workflows/checks.yml) runs TypeScript, browser tests, Rust formatting, Clippy and Rust tests on pull requests and pushes to `main`. It uses a standard Linux runner and skips private repositories. It does not package or publish the app.
+
 Run `npm run build` before `npm test`. Set `CHROMIUM` to your Chrome or Chromium executable if it is not at `/usr/sbin/chromium`. For Android checks, pass the serial of a disposable emulator to `npm run apk -- --test-emulator emulator-5554`. This installs the debug build and its test APK on that emulator. It checks annotation metadata and Android Keystore with synthetic values. Set `LINER_TEST_APK=1` when running `npm test` to test recovery against the packaged web files.
 
 For Rust tests, use an isolated session bus:
