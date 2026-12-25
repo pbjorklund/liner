@@ -95,6 +95,12 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
     await page.locator('nav a[href="#get"]').click();
     assert.equal(new URL(page.url()).hash, "#get");
     assert.equal(
+      await page
+        .getByRole("link", { name: "MIT License" })
+        .getAttribute("href"),
+      "https://github.com/pbjorklund/liner/blob/main/LICENSE",
+    );
+    assert.equal(
       await page.locator(".access .cta").getAttribute("href"),
       "https://github.com/pbjorklund/liner#build-from-source",
     );

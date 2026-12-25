@@ -1,6 +1,6 @@
 import { build } from "vite";
 import { execFileSync } from "node:child_process";
-import { globSync } from "node:fs";
+import { copyFileSync, globSync } from "node:fs";
 import { homedir } from "node:os";
 const [, , option, serial] = process.argv;
 if (option && (option !== "--test-emulator" || !/^emulator-\d+$/.test(serial)))
@@ -29,6 +29,7 @@ await build({
     rollupOptions: { input: "phone.html" },
   },
 });
+copyFileSync("LICENSE", "android/build/web/LICENSE");
 run(gradle, [
   "-p",
   "android",

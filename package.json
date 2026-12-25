@@ -1,6 +1,7 @@
 {
   "name": "liner",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "screenshots": "node scripts/shot.mjs",

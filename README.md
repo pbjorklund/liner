@@ -66,7 +66,7 @@ Notes start expanded. Tap a contributor's name to fold one note or use **Collaps
 
 ## Download a test build
 
-Once the [build workflow](.github/workflows/build.yml) is on the default branch, open **Actions → Build Liner** on GitHub. Choose **Run workflow**, select a branch and pick a platform. Download the files under **Artifacts** on the run page. They expire after three days.
+Sign in to GitHub and open [Build Liner](https://github.com/pbjorklund/liner/actions/workflows/build.yml). Choose a successful run and download a package under **Artifacts**. Files expire after three days. Maintainers can choose **Run workflow** to build a branch for a specific platform.
 
 | Choice | Download | Reader |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ Choose `desktop` for all desktop packages or `all` to include Android.
 
 These are test builds, not published releases. Windows builds lack a publisher signature. macOS builds use an ad hoc signature without notarization. Each GitHub Android run uses a temporary debug key. Android can reject an update from a different key. Uninstalling an existing copy removes its settings and local app data.
 
-The workflow runs only on request, with standard GitHub-hosted runners and read-only repository access. Private repositories use the account's [included Actions allowance](https://docs.github.com/en/actions/concepts/billing-and-usage). Check your remaining allowance and spending limits before starting a build.
+Packaging runs only on request. The [build workflow](.github/workflows/build.yml) uses standard GitHub-hosted runners and read-only repository access.
 
 ## Build from source
 
@@ -136,3 +136,7 @@ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ## Refresh the screenshots
 
 The [capture script](scripts/shot.mjs) opens the built Linux companion, standalone desktop reader and Android web interface in Chromium. It uses local fixtures instead of real accounts or playback. See [website maintenance](docs/pages.md) for the capture steps and gallery checks.
+
+## License
+
+Liner is available under the [MIT License](LICENSE). The [website fonts](site/fonts/) have their own licenses. The [cover photograph](docs/pages.md#update-the-artwork) is in the public domain. The MIT license does not grant rights to third-party lyrics, annotations or album artwork.

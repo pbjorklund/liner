@@ -22,6 +22,8 @@
   },
   "bundle": {
     "active": true,
+    "licenseFile": "../LICENSE",
+    "resources": { "../LICENSE": "LICENSE" },
     "icon": ["icons/icon.png", "icons/icon.ico", "icons/icon.icns"],
     "shortDescription": "Lyrics and annotations reader",
     "linux": {

@@ -8,9 +8,9 @@ With the repository's npm dependencies installed, run `node --test tests/pages.t
 
 ## Publish with GitHub Pages
 
-Only the contents of `site/` belong on the website. Check the access notice and the repository link in `site/index.html` before publishing. The current link is for people with access to the private repository. Do not promise public downloads until those files are available.
+Only the contents of `site/` belong on the website. Check the source and license links in `site/index.html` before publishing. Link to release downloads only after verifying the published files.
 
-1. Confirm the repository plan supports Pages and the intended audience can see the site. [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) can publish a public website from a private repository.
+1. Confirm that the public [Liner repository](https://github.com/pbjorklund/liner) is the intended [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) source.
 2. With publication approval, put `site/` and `.github/workflows/pages.yml` on `main`. In **Settings → Pages**, select **GitHub Actions** as the source.
 3. Run **Actions → Publish Liner site** on `main`. The workflow runs only on request. Open the URL in the deployment result and check the sleeve, gallery and access link on a phone and a desktop.
 
