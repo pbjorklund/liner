@@ -1,1 +1,23 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48"><path android:fillColor="#1f1f28" android:pathData="M0,0h48v48h-48z"/><path android:fillColor="#dcd7ba" android:pathData="M13,12h5v19h17v5h-22zM24,12h11v5h-11z"/></vector>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background>
+        <shape android:shape="rectangle">
+            <solid android:color="#121214" />
+        </shape>
+    </background>
+    <foreground>
+        <vector android:width="108dp" android:height="108dp"
+            android:viewportWidth="108" android:viewportHeight="108">
+            <!-- Center site/art/disc.svg's 64-unit viewBox in the launcher safe zone. -->
+            <group android:translateX="22" android:translateY="22">
+                <path android:fillColor="#e9e6dd"
+                    android:pathData="M1 32A31 31 0 1 1 63 32A31 31 0 1 1 1 32Z" />
+                <path android:strokeColor="#121214" android:strokeWidth="2.3"
+                    android:pathData="M8 32A24 24 0 0 1 32 8M15 32A17 17 0 0 1 32 15M56 32A24 24 0 0 1 32 56M49 32A17 17 0 0 1 32 49" />
+                <path android:fillColor="#efc57b"
+                    android:pathData="M21 32A11 11 0 1 1 43 32A11 11 0 1 1 21 32Z" />
+                <path android:fillColor="#121214"
+                    android:pathData="M29 32A3 3 0 1 1 35 32A3 3 0 1 1 29 32Z" />
+            </group>
+        </vector>
+    </foreground>
+</adaptive-icon>

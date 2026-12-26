@@ -6,13 +6,13 @@
     <title>Liner · Lyrics with footnotes</title>
     <meta
       name="description"
-      content="Read lyrics alongside Genius annotations. Follow playback on Linux, Windows and Android, or read at your own pace on macOS."
+      content="Discover the meaning behind the lyrics with Genius notes that follow the song as you listen."
     />
     <meta name="theme-color" content="#ffffff" />
     <meta property="og:title" content="Liner · Lyrics with footnotes" />
     <meta
       property="og:description"
-      content="Read a note about the current line or pin an earlier passage while the song plays."
+      content="Discover the meaning behind the lyrics with Genius notes that follow the song as you listen."
     />
     <link rel="icon" href="art/disc.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="liner.css" />
@@ -21,7 +21,7 @@
     <script defer src="liner.js"></script>
   </head>
   <body id="top">
-    <!-- Sleeve: William P. Gottlieb, Lester Young, 1946 (public domain). See scripts/sleeve.py. Fonts: Anton and DM Sans (OFL), via Fontsource 5.3.1. Licenses in fonts/. -->
+    <!-- Sleeve: William P. Gottlieb, Lester Young, 1946 (public domain). See scripts/sleeve.py. Fonts: Anton, DM Sans and Fraunces (OFL), via Fontsource. Licenses in fonts/. -->
     <a class="skip" href="#main">Skip to content</a>
     <header class="top wrap">
       <a class="brand" href="#top" aria-label="Liner home"
@@ -34,15 +34,91 @@
     <main id="main">
       <section class="intro wrap" aria-labelledby="headline">
         <div class="pitch">
-          <h1 id="headline">Lyrics with<br />footnotes</h1>
+          <h1 id="headline">
+            Lyrics <span>with</span><br /><strong>footnotes</strong>
+          </h1>
           <p class="lead">
-            Follow the song playing on Linux, Windows or Android. A blue number
-            beside a line points to its Genius note. On desktop, pin the note to
-            keep reading while the song plays.
+            What did that line mean? Liner follows the song and shows you the
+            Genius note for the line you just heard. On desktop, pin a note to
+            keep reading as the lyrics scroll by.
           </p>
           <div class="actions">
             <a class="cta" href="#reader">Browse screenshots</a>
           </div>
+        </div>
+        <div class="try-reader">
+          <iframe
+            class="phone-frame"
+            src="android.html"
+            title="Interactive Android reader"
+            aria-describedby="preview-hint"
+          ></iframe>
+          <p id="preview-hint">
+            Try the silent Android preview. Tap a line to jump to it, or scroll
+            to pause.
+          </p>
+        </div>
+      </section>
+      <section class="reader" id="reader" aria-labelledby="reader-title">
+        <div class="wrap">
+          <h2 id="reader-title">What Liner does</h2>
+          <div class="tour">
+            <div class="tracklist">
+              <div class="modes" aria-label="Reader views" role="group">
+                <button data-view="follow" aria-pressed="true">
+                  <small>01</small>Follow playback
+                </button>
+                <button data-view="pin" aria-pressed="false">
+                  <small>02</small>Pin a note
+                </button>
+                <button data-view="tv" aria-pressed="false">
+                  <small>03</small>TV mode
+                </button>
+                <button data-view="reader" aria-pressed="false">
+                  <small>04</small>Standalone reader
+                </button>
+              </div>
+            </div>
+            <figure>
+              <a
+                class="screen"
+                href="screens/follow.webp"
+                aria-label="Enlarge screenshot"
+                ><img
+                  src="screens/follow.webp"
+                  width="1440"
+                  height="900"
+                  alt="The current line of Half Past Two appears in gold beside its numbered note and vote score."
+                /><span aria-hidden="true">↗</span></a
+              >
+              <figcaption id="reader-caption" aria-live="polite">
+                Gold marks the current line. Click a line to jump to it in the
+                player. The score beside a contributor's name shows how readers
+                voted.
+              </figcaption>
+              <small
+                >The screenshots show a source build with a fictional album,
+                Night Service. The comments and votes are examples.</small
+              >
+            </figure>
+          </div>
+        </div>
+      </section>
+      <section class="album wrap" aria-labelledby="album-title">
+        <div>
+          <h2 id="album-title">Inside the sleeve</h2>
+          <p class="lead">
+            Pick a pressing to see what came with the record. One edition might
+            have scans of both labels, the back cover and a foldout poster.
+            Another might have just the front.
+          </p>
+          <p class="lead">
+            Liner finds editions on MusicBrainz and scans in the Cover Art
+            Archive. You can also add your own scans.
+          </p>
+          <a class="artwork-link" href="screens/artwork.webp"
+            >See the artwork viewer</a
+          >
         </div>
         <div class="crate">
           <div class="vinyl" aria-hidden="true"><i></i></div>
@@ -62,7 +138,7 @@
                 width="1210"
                 height="1151"
                 alt=""
-                fetchpriority="high"
+                loading="lazy"
               />
               <span class="stamp">33⅓ <small>RPM</small></span>
             </span>
@@ -80,79 +156,9 @@
             <span aria-hidden="true" class="flip">Flip sleeve</span>
           </button>
           <span class="sr" id="jacket-description"
-            >A red Liner sleeve with a black and white portrait of saxophonist
+            >A green Liner sleeve with a black and white portrait of saxophonist
             Lester Young.</span
           >
-        </div>
-      </section>
-      <section class="reader" id="reader" aria-labelledby="reader-title">
-        <div class="wrap">
-          <div class="section-line">
-            <h2 id="reader-title">Inside Liner</h2>
-            <span class="record-id">North Loop / Night Service</span>
-          </div>
-          <div class="tour">
-            <div class="tracklist">
-              <div class="modes" aria-label="Reader views" role="group">
-                <button data-view="follow" aria-pressed="true">
-                  <small>01</small>Follow playback
-                </button>
-                <button data-view="pin" aria-pressed="false">
-                  <small>02</small>Pin a note
-                </button>
-                <button data-view="artwork" aria-pressed="false">
-                  <small>03</small>Album artwork
-                </button>
-                <button data-view="tv" aria-pressed="false">
-                  <small>04</small>TV mode
-                </button>
-                <button data-view="android" aria-pressed="false">
-                  <small>05</small>Android
-                </button>
-                <button data-view="reader" aria-pressed="false">
-                  <small>06</small>Standalone reader
-                </button>
-              </div>
-            </div>
-            <figure>
-              <a
-                class="screen"
-                href="screens/follow.webp"
-                aria-label="Enlarge screenshot"
-                ><img
-                  src="screens/follow.webp"
-                  width="1440"
-                  height="900"
-                  alt="The current line of Half Past Two appears in gold beside its numbered note and vote score."
-                /><span aria-hidden="true">↗</span></a
-              >
-              <div
-                class="phone-frame"
-                role="region"
-                tabindex="0"
-                aria-label="Scrollable Android screenshot"
-                aria-describedby="reader-caption"
-                hidden
-              >
-                <img
-                  src="screens/android.webp"
-                  loading="lazy"
-                  width="1081"
-                  height="7332"
-                  alt="The Android reader shows Half Past Two with all six notes open below their passages."
-                />
-              </div>
-              <figcaption id="reader-caption" aria-live="polite">
-                Gold marks the current line. Click a line to jump to it in the
-                player. The score beside a contributor's name shows how readers
-                voted.
-              </figcaption>
-              <small
-                >The screenshots show a source build with a fictional album,
-                Night Service. The comments and votes are examples.</small
-              >
-            </figure>
-          </div>
         </div>
       </section>
       <section id="get" class="get wrap" aria-labelledby="get-title">
@@ -169,12 +175,9 @@
           <p>
             On Android, grant notification access so Liner can read the song and
             position from your player. With Genius connected, Liner opens clear
-            matches automatically. The APK is for testing only.
+            matches automatically.
           </p>
-          <p>
-            You can read a local file without an account on any platform. These
-            downloads require an existing Genius token for notes.
-          </p>
+          <p>You can read a local file without an account on any platform.</p>
           <div class="downloads">
             <a
               class="cta"
@@ -190,7 +193,7 @@
           <small
             >Source code under the
             <a href="https://github.com/pbjorklund/liner/blob/main/LICENSE"
-              >MITNC-1.1 License</a
+              >MIT + No Capture License (MITNC-1.1)</a
             ></small
           >
         </div>
@@ -199,7 +202,12 @@
     <footer class="wrap">
       <a class="brand" href="#top"
         ><img src="art/disc.svg" width="28" height="28" alt="" />Liner</a
-      ><a href="https://www.loc.gov/item/2023868430/"
+      >
+      <p class="byline">
+        By <a href="https://www.pbjorklund.com/">Patrik Björklund</a> /
+        <a href="https://record.club/pbjorklund/">Record Club</a>
+      </p>
+      <a href="https://www.loc.gov/item/2023868430/"
         >Lester Young photograph · Library of Congress</a
       >
     </footer>

@@ -4,6 +4,12 @@
   font-display: swap;
 }
 @font-face {
+  font-family: Fraunces;
+  src: url(fonts/fraunces.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
   font-family: DM;
   src: url(fonts/dm-sans.woff2) format("woff2");
   font-weight: 100 1000;
@@ -76,7 +82,6 @@ button:focus-visible {
 }
 .top,
 footer,
-.section-line,
 .actions,
 .brand,
 nav,
@@ -85,8 +90,7 @@ nav,
   align-items: center;
 }
 .top,
-footer,
-.section-line {
+footer {
   justify-content: space-between;
 }
 .top {
@@ -129,37 +133,62 @@ nav a span {
   font-size: 1.35em;
   line-height: 1;
 }
-.intro {
+.intro,
+.album {
   display: grid;
   grid-template-columns: 49% 51%;
   align-items: center;
   padding-block: clamp(74px, 7vw, 110px) clamp(92px, 9vw, 140px);
 }
-.pitch {
-  position: relative;
-  z-index: 1;
-  pointer-events: none;
+.intro {
+  padding-block: clamp(32px, 4vw, 64px);
 }
-.pitch a {
-  pointer-events: auto;
+.album {
+  border-top: 2px solid #2a2a2d;
 }
-.record-id {
-  font: 14px/1.3 var(--mono);
-  color: #9a978d;
-  text-align: right;
+.album .lead {
+  margin-top: 1em;
+  max-width: min(23em, 90%);
+}
+.artwork-link {
+  display: inline-block;
+  margin-top: 1.5em;
+  color: var(--blue);
+}
+.try-reader {
+  width: min(100%, 397px);
+  margin-inline: auto;
+}
+#preview-hint {
+  margin-top: 12px;
+  font-size: 15px;
+  color: #c3c2ca;
+  text-wrap: pretty;
 }
 h1,
 h2 {
-  font-family: Anton, Impact, sans-serif;
-  text-transform: uppercase;
-  letter-spacing: -0.032em;
-  font-weight: 400;
+  font-family: Fraunces, Georgia, serif;
+  font-variation-settings:
+    "opsz" 144,
+    "SOFT" 85,
+    "WONK" 1;
+  letter-spacing: -0.025em;
+  font-weight: 850;
 }
 h1 {
-  font-size: clamp(52px, 7.85vw, 108px);
-  line-height: 1.035;
+  font-size: min(9vw, 124px);
+  line-height: 0.88;
   margin: 0 0 0.28em -0.012em;
   white-space: nowrap;
+}
+h1 span {
+  font-size: 0.46em;
+  font-weight: 450;
+  letter-spacing: -0.04em;
+}
+h1 strong {
+  font-weight: inherit;
+  color: var(--blue);
 }
 .lead {
   max-width: 23em;
@@ -199,10 +228,9 @@ h1 {
 .reader {
   padding-block: 0 clamp(56px, 6vw, 96px);
 }
-.section-line {
+.reader h2 {
   border-top: 2px solid #2a2a2d;
   padding-top: clamp(28px, 4vw, 60px);
-  gap: 16px;
 }
 .tour {
   display: grid;
@@ -247,40 +275,22 @@ figure {
   min-width: 0;
 }
 .phone-frame {
-  overflow-y: auto;
+  display: block;
+  height: auto;
   width: min(100%, 397px);
   aspect-ratio: 9/17;
-  max-height: 72svh;
+  max-height: clamp(350px, 64svh, 660px);
+  box-shadow:
+    0 0 0 1px #49494e,
+    0 18px 38px #0005;
   border: 7px solid #101014;
   border-radius: 27px;
   background: #1f1f28;
-  scrollbar-color: #888892 #1f1f28;
-  scrollbar-width: thin;
   margin-inline: auto;
 }
 .phone-frame:focus-visible {
   outline: 3px solid var(--blue);
   outline-offset: 5px;
-}
-.phone-frame img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-@media (min-width: 1060px) {
-  figure:has(.phone-frame:not([hidden])) {
-    display: grid;
-    grid-template-columns: minmax(320px, 397px) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    gap: 14px 6%;
-    align-items: start;
-  }
-  .phone-frame {
-    grid-row: 1/3;
-  }
-  .phone-frame:not([hidden]) + figcaption {
-    margin: 0;
-  }
 }
 .screen {
   position: relative;
@@ -347,6 +357,10 @@ footer {
   border-top: 2px solid;
   padding: 28px 0 36px;
   gap: 28px;
+}
+footer .byline {
+  margin-right: auto;
+  font-size: 15px;
 }
 footer .brand {
   font-size: 28px;

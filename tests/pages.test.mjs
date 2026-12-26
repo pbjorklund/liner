@@ -13,9 +13,13 @@ async function checkTouch(browser, base) {
   });
   page.setDefaultTimeout(4500);
   await page.goto(base);
-  await page.locator("[data-view=android]").tap();
-  const frame = page.locator(".phone-frame");
-  await frame.locator("img").evaluate((el) => el.decode());
+  const phone = page.frameLocator(".phone-frame");
+  const frame = phone.locator(".excerpt");
+  const note = phone.locator("details").first();
+  await note.locator("summary").tap();
+  assert.equal(await note.evaluate((el) => el.open), false);
+  await note.locator("summary").tap();
+  await phone.getByRole("button", { name: "Play", exact: true }).tap();
   await frame.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const box = await frame.boundingBox();
   const session = await page.context().newCDPSession(page);
@@ -44,14 +48,18 @@ async function checkTouch(browser, base) {
       });
     });
     await swipe();
-    await page.waitForFunction(() => window.scrollSettled);
+    await page
+      .frames()
+      .find((f) => f.url().endsWith("android.html"))
+      .waitForFunction(() => window.scrollSettled);
+    await phone.getByRole("button", { name: "Play", exact: true }).waitFor();
     atEnd = await frame.evaluate(
       (el) =>
         el.scrollTop > 0 &&
         el.scrollTop + el.clientHeight >= el.scrollHeight - 1,
     );
   }
-  assert.ok(atEnd, "swipes did not reach the end of the screenshot");
+  assert.ok(atEnd, "swipes did not reach the end of the song");
   assert.equal(await page.evaluate(() => scrollY), before);
   await swipe();
   await page.waitForFunction((y) => scrollY > y, before);
@@ -60,61 +68,37 @@ async function checkTouch(browser, base) {
 }
 
 async function verifyPhone(page) {
-  const frame = page.getByRole("region", {
-    name: "Scrollable Android screenshot",
-  });
-  const image = frame.getByRole("img");
-  assert.equal(await image.getAttribute("src"), "screens/android.webp");
-  await image.evaluate((el) => el.decode());
-  assert.ok(
-    await frame.evaluate(
-      (el) => el.scrollHeight > el.clientHeight * 2 && el.scrollTop === 0,
-    ),
+  const phone = page.frameLocator(".phone-frame");
+  const pane = phone.getByRole("region", { name: "Song excerpt" });
+  const play = phone.getByRole("button", { name: "Play", exact: true });
+  const pause = phone.getByRole("button", { name: "Pause" });
+  await play.waitFor(); // Reduced motion starts paused.
+  assert.ok(await page.locator(".intro .phone-frame").isVisible());
+  assert.equal(await phone.locator("details[open]").count(), 6);
+  await phone.getByText("Collapse all").click();
+  assert.equal(await phone.locator("details[open]").count(), 0);
+  await phone.getByText("Expand all").click();
+  await phone.locator(".line").nth(1).click();
+  assert.equal(await phone.locator(".row.live").getAttribute("data-line"), "1");
+  const slider = phone.getByRole("slider");
+  await slider.press("End");
+  await phone.locator('.row.live[data-line="17"]').waitFor();
+  assert.ok(await pane.evaluate((el) => el.scrollTop > 0));
+  await play.click();
+  await phone.locator('.row.live[data-line="0"]').waitFor();
+  await pause.click();
+  await pane.press("End");
+  await pane.evaluate(
+    (el) =>
+      new Promise((resolve) => {
+        if (el.scrollTop + el.clientHeight >= el.scrollHeight - 1) resolve();
+        else el.addEventListener("scrollend", resolve, { once: true });
+      }),
   );
-  assert.equal(await page.locator(".screen").isVisible(), false);
-  await frame.evaluate((el) => el.scrollIntoView({ block: "center" }));
-  await frame.focus();
-  async function scroll(action, end) {
-    await frame.evaluate((el) => {
-      window.scrollSettled = false;
-      el.addEventListener(
-        "scrollend",
-        () => {
-          window.scrollSettled = true;
-        },
-        { once: true },
-      );
-    });
-    await action();
-    await page.waitForFunction(() => window.scrollSettled);
-    const offset = await frame.evaluate(
-      (el, end) =>
-        end ? el.scrollHeight - el.clientHeight - el.scrollTop : el.scrollTop,
-      end,
-    );
-    assert.ok(Math.abs(offset) <= 1, "position after scroll: " + offset);
-  }
-  await scroll(() => page.keyboard.press("End"), true);
-  await scroll(() => page.keyboard.press("Home"), false);
-  // A wheel turn that starts at the end of the screenshot moves the page.
-  await frame.evaluate((el) => (el.scrollTop = el.scrollHeight));
-  await frame.hover();
-  await page.waitForTimeout(300);
-  assert.ok(
-    await frame.evaluate(
-      (el) =>
-        el.querySelector("img").getBoundingClientRect().bottom <=
-        el.getBoundingClientRect().bottom,
-    ),
-  );
+  await pane.hover();
   const before = await page.evaluate(() => scrollY);
   await page.mouse.wheel(0, 500);
   await page.waitForFunction((y) => scrollY > y, before);
-  await page.keyboard.press("Tab");
-  assert.equal(
-    await frame.evaluate((el) => el.contains(document.activeElement)),
-    false,
-  );
   assert.equal(await page.getByRole("dialog").count(), 0);
 }
 
@@ -135,7 +119,8 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("response", (response) => {
-    if (!response.ok()) errors.push(response.url());
+    if (!response.ok() && response.status() !== 304)
+      errors.push(response.url());
   });
   const base = server.resolvedUrls.local[0];
   await page.route("**/*", (route) => {
@@ -145,12 +130,14 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
   });
   await page.goto(base);
   await page.evaluate(() => document.fonts.ready);
-  assert.equal(
-    await page.evaluate(
-      () =>
-        Array.from(document.fonts).filter((f) => f.status === "loaded").length,
+  assert.deepEqual(
+    await page.evaluate(() =>
+      Array.from(document.fonts)
+        .filter((f) => f.status === "loaded")
+        .map((f) => f.family)
+        .sort(),
     ),
-    2,
+    ["Anton", "DM", "Fraunces"],
   );
   for (const width of [320, 390, 740, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 840 });
@@ -165,14 +152,24 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
       range.selectNodeContents(el);
       return range.getBoundingClientRect().toJSON();
     });
-    const sleeve = await page.locator(".sleeve").boundingBox();
+    const phone = await page.locator(".intro .phone-frame").boundingBox();
     assert.ok(
-      headline.x + headline.width < sleeve.x ||
-        headline.y + headline.height < sleeve.y,
+      headline.x + headline.width < phone.x ||
+        headline.y + headline.height < phone.y,
     );
+    const album = await page.locator(".album .sleeve").boundingBox();
+    const gallery = await page.locator("#reader").boundingBox();
+    assert.ok(album.y > gallery.y + gallery.height);
   }
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 860 });
+    await verifyPhone(page);
+    await page.getByRole("link", { name: "See the artwork viewer" }).click();
+    assert.equal(
+      await page.locator("dialog[open] img").getAttribute("src"),
+      base + "screens/artwork.webp",
+    );
+    await page.keyboard.press("Escape");
     const flip = page.getByRole("button", { name: "Flip the record sleeve" });
     await flip.click();
     assert.equal(await flip.getAttribute("aria-pressed"), "true");
@@ -184,22 +181,10 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
     assert.equal(await flip.getAttribute("aria-pressed"), "false");
     await page.getByText("Browse screenshots").click();
     assert.equal(new URL(page.url()).hash, "#reader");
-    for (const name of [
-      "follow",
-      "pin",
-      "artwork",
-      "tv",
-      "android",
-      "reader",
-    ]) {
+    for (const name of ["follow", "pin", "tv", "reader"]) {
       const tab = page.locator(`[data-view="${name}"]`);
       await tab.click();
       assert.equal(await tab.getAttribute("aria-pressed"), "true");
-      if (name === "android") {
-        await verifyPhone(page);
-        continue;
-      }
-      assert.equal(await page.locator(".phone-frame").isVisible(), false);
       assert.equal(
         await page.locator(".screen img").getAttribute("src"),
         `screens/${name}.webp`,
@@ -220,10 +205,19 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
     assert.equal(new URL(page.url()).hash, "#get");
     assert.equal(
       await page
-        .getByRole("link", { name: "MITNC-1.1 License" })
+        .getByRole("link", { name: "MIT + No Capture License (MITNC-1.1)" })
         .getAttribute("href"),
       "https://github.com/pbjorklund/liner/blob/main/LICENSE",
     );
+    const footer = page.getByRole("contentinfo");
+    for (const [name, url] of [
+      ["Patrik Björklund", "https://www.pbjorklund.com/"],
+      ["Record Club", "https://record.club/pbjorklund/"],
+    ]) {
+      const link = footer.getByRole("link", { name });
+      assert.equal(await link.getAttribute("href"), url);
+      assert.ok(await link.isVisible());
+    }
     for (const [platform, path] of [
       ["Desktop", "tag/v" + version],
       [
@@ -246,11 +240,14 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
   local.on("requestfailed", (request) => errors.push(request.url()));
   await local.goto(new URL("../site/index.html", import.meta.url).href);
   await local.evaluate(() => document.fonts.ready);
+  const live = local.frameLocator(".phone-frame");
+  await live.getByRole("button", { name: "Pause" }).waitFor();
+  await live.locator('.row.live[data-line="1"]').waitFor({ timeout: 8000 });
   assert.deepEqual(
     await local.evaluate(() =>
       Array.from(document.fonts, (font) => font.status),
     ),
-    ["loaded", "loaded"],
+    ["loaded", "loaded", "loaded"],
   );
   assert.deepEqual(errors, []);
 });

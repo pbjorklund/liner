@@ -3,6 +3,7 @@ android/.gradle/
 android/build/
 android/local.properties
 dist/
+/site/preview/
 src-tauri/target/
 src-tauri/gen/
 *.log

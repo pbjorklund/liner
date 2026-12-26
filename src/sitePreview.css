@@ -1,0 +1,61 @@
+main.phone.preview {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  padding: 0;
+}
+main.phone.preview:has(.row.live) {
+  padding-bottom: 0;
+}
+.preview header {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0 12px;
+  padding: 14px 16px 0;
+  background: var(--surface);
+  font-size: 12px;
+}
+.preview header button {
+  width: 42px;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--lyric-live);
+  color: var(--surface);
+}
+.preview header svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.preview h1 {
+  font-size: 18px;
+}
+.preview header span {
+  font-variant-numeric: tabular-nums;
+}
+.preview input[type="range"] {
+  grid-column: 1 / -1;
+  accent-color: var(--lyric-live);
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+  height: 32px;
+}
+.excerpt {
+  padding-inline: 16px;
+  overflow: auto;
+  scrollbar-width: thin;
+  overflow-anchor: none;
+}
+.excerpt .continuous {
+  padding-bottom: var(--breathing-room);
+}
+.excerpt .line {
+  min-height: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .excerpt .line {
+    transition: none;
+  }
+}
