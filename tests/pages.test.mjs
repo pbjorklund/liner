@@ -185,6 +185,16 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
       await page.evaluate(() => document.documentElement.scrollWidth),
       width,
     );
+    assert.ok(
+      await page
+        .locator("footer .byline")
+        .evaluate(
+          (el) =>
+            el.clientHeight <=
+            Math.ceil(parseFloat(getComputedStyle(el).lineHeight)),
+        ),
+      "Footer byline wraps at " + width,
+    );
     const flip = await page.locator(".flip").boundingBox();
     assert.ok(flip.x + flip.width <= width);
     const headline = await page.locator("h1").evaluate((el) => {
@@ -250,9 +260,17 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
       "https://github.com/pbjorklund/liner/blob/main/LICENSE",
     );
     const footer = page.getByRole("contentinfo");
+    assert.ok(
+      await footer
+        .getByText(
+          "Liner is an unofficial project. It is not affiliated with Genius, record.club or any other service mentioned here.",
+          { exact: true },
+        )
+        .isVisible(),
+    );
     for (const [name, url] of [
       ["Patrik Björklund", "https://www.pbjorklund.com/"],
-      ["Record Club", "https://record.club/pbjorklund/"],
+      ["My record.club profile", "https://record.club/pbjorklund/"],
     ]) {
       const link = footer.getByRole("link", { name });
       assert.equal(await link.getAttribute("href"), url);

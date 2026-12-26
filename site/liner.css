@@ -346,7 +346,8 @@ figure small,
 footer {
   border-top: 2px solid;
   padding: 28px 0 36px;
-  gap: 28px;
+  flex-wrap: wrap;
+  gap: 18px 28px;
 }
 footer .byline {
   margin-right: auto;
@@ -355,7 +356,12 @@ footer .byline {
 footer .brand {
   font-size: 28px;
 }
-footer > a:last-child {
+footer small {
+  width: 100%;
+  color: #bcb9af;
+  font-size: 13px;
+}
+footer > a:last-of-type {
   font-size: 13px;
   text-align: right;
 }

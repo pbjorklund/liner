@@ -125,7 +125,10 @@
     align-items: flex-start;
     gap: 14px;
   }
-  footer > a:last-child {
+  footer .byline {
+    font-size: clamp(13px, 4vw, 15px);
+  }
+  footer > a:last-of-type {
     font-size: 12px;
     text-align: left;
   }
