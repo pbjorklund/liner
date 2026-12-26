@@ -9,9 +9,15 @@ import { Mast } from "./Mast.tsx";
 import "./style.css";
 import { PhoneReader } from "./MobileReader.tsx";
 import { useTimedLyrics, type Lookup } from "./useSynced.ts";
-import { cachedSongs } from "./lyricsCache.ts";
-import { type Note, type Song, type Track } from "./timing.ts";
-import { PlayingOffer, matchPlaying } from "./PlayingOffer.tsx";
+import type { Note, Song } from "./timing.ts";
+import { PlaybackTime, PlayingOffer, SearchForm } from "./PlayingOffer.tsx";
+import {
+  useAndroidPlayback,
+  usePosition,
+  type Playing,
+  type Playback,
+} from "./useAndroidPlayback.ts";
+import { usePhoneSearch } from "./usePhoneSearch.ts";
 
 declare global {
   interface Window {
@@ -52,7 +58,12 @@ function call<T>(action: string, value: string | number = "") {
     replies.set(id, (r) =>
       typeof r === "string" ? reject(r) : resolve(r as T),
     );
-    window.LinerAndroid.request(id, action, String(value));
+    try {
+      window.LinerAndroid.request(id, action, String(value));
+    } catch (error) {
+      replies.delete(id);
+      reject(error);
+    }
   });
 }
 function open(url: string) {
@@ -109,27 +120,63 @@ function Album({ song }: { song: Details }) {
 }
 const loadArt: import("./artwork.ts").RequestArt = (action, value) =>
   call("artwork", JSON.stringify({ action, value }));
-function SongCover({ info, song }: { info?: Details; song: Song }) {
-  if (!info?.cover) return null;
+function SongHeader({
+  song,
+  track,
+  info,
+  position,
+}: {
+  song: Song;
+  track?: Playing;
+  info?: Details;
+  position?: number;
+}) {
+  const cover = track?.art || info?.cover;
+  const artist = info?.albumArtist ?? song.artist;
   return (
-    <Cover
-      src={info.cover}
-      artist={info.albumArtist || song.artist}
-      album={info.albumName || song.title}
-      request={loadArt}
-    />
+    <div className="song-heading" data-following={Boolean(track)}>
+      {cover && (
+        <Cover
+          src={cover}
+          artist={artist}
+          album={track?.album || info?.albumName || song.title}
+          request={loadArt}
+        />
+      )}
+      <h1 aria-live="polite">{song.title}</h1>
+      <p>
+        {song.artist}
+        {track?.album && " · " + track.album}
+        <ReleaseDate date={info?.date} />
+      </p>
+      {track && <PlaybackTime track={track} position={position} />}
+    </div>
   );
 }
-function useSongLyrics(song: Song, info: Details | undefined, source: string) {
+function lyricsMode(
+  source: string,
+  info: Details | undefined,
+  online: boolean,
+) {
+  if (source) return "off";
+  return info && online ? "search" : "cache";
+}
+function useSongLyrics(
+  song: Song,
+  info: Details | undefined,
+  source: string,
+  track: Playing | undefined,
+  active: boolean,
+) {
   const result = useTimedLyrics(
     JSON.stringify(["genius", song.id, song.artist, song.title]),
     {
       title: song.title,
       artist: song.artist,
-      album: info?.albumName ?? "",
-      duration: info?.duration ?? 0,
+      album: track?.album || info?.albumName || "",
+      duration: track?.duration || info?.duration || 0,
     },
-    source ? "off" : info ? "search" : "cache",
+    lyricsMode(source, info, !track || active),
     window.LinerAndroid ? androidLyrics : undefined,
   );
   return { ...result, source: source || result.source || "" };
@@ -154,10 +201,14 @@ function LyricsStatus({
 }
 function SongPage({
   song,
+  track,
+  active,
   source,
   update,
 }: {
   song: Song;
+  track?: Playing;
+  active: boolean;
   source: string;
   update: (text: string) => void;
 }) {
@@ -167,7 +218,8 @@ function SongPage({
     [busy, setBusy] = useState(true),
     [attempt, retry] = useState(0);
   const [fileError, setFileError] = useState("");
-  const lyrics = useSongLyrics(song, info, source);
+  const lyrics = useSongLyrics(song, info, source, track, active);
+  const position = usePosition(active ? track : undefined);
   useEffect(() => {
     let live = true;
     setError("");
@@ -197,12 +249,7 @@ function SongPage({
   }, [song.id, attempt]);
   return (
     <>
-      <SongCover info={info} song={song} />
-      <h1>{song.title}</h1>
-      <p>
-        {song.artist}
-        <ReleaseDate date={info?.date} />
-      </p>
+      <SongHeader info={info} song={song} track={track} position={position} />
       <nav>{info?.albumId ? <Album song={info} /> : null}</nav>
       {info?.description && info.description !== "?" && (
         <section className="summary">
@@ -224,7 +271,7 @@ function SongPage({
       {!busy && !error && !notes.length && (
         <p>No Genius annotations for this song.</p>
       )}
-      <PhoneReader source={lyrics.source} notes={notes} />
+      <PhoneReader source={lyrics.source} notes={notes} position={position} />
     </>
   );
 }
@@ -268,71 +315,47 @@ function LocalFile({
     </nav>
   );
 }
-function Phone() {
-  const [source, setSource] = useState("");
-  const [settings, setSettings] = useState(false),
-    [query, setQuery] = useState(""),
-    [hits, setHits] = useState<Song[]>([]),
-    [song, setSong] = useState<Song>(),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  const account = useGeniusAccount(
-    window.LinerAndroid ? call : undefined,
-    (ok) => {
-      setError("");
-      setSettings(!ok);
-      setSong(undefined);
-      setHits([]);
-    },
+type Search = ReturnType<typeof usePhoneSearch>;
+
+function useLocalFile(search: Search, track?: Playing) {
+  const [manual, setManual] = useState("");
+  const [local, setLocal] = useState<{ key: string; text: string }>();
+  const key = search.song ? search.key : track?.key;
+  if (!key) return { source: manual, update: setManual };
+  return {
+    source: local?.key === key ? local.text : "",
+    update: (text: string) => setLocal({ key, text }),
+  };
+}
+
+function playbackStatus(track?: Playing) {
+  if (!track) return "Reader";
+  return (
+    (track.playing ? "Playing" : "Paused") + " · " + (track.app || "Player")
   );
+}
+
+function Phone() {
+  const [settings, setSettings] = useState(false);
+  const android = window.LinerAndroid ? call : undefined;
+  const playback = useAndroidPlayback(android);
+  const account = useGeniusAccount(android, (ok) => {
+    search.reset();
+    setSettings(!ok);
+  });
   const connected = account.revision !== null;
-  async function openTrack(track: Track & { app: string }) {
-    setBusy(true);
-    setError("");
-    try {
-      const found = await matchPlaying(track, (q) => call<Song[]>("search", q));
-      setHits(found.hits);
-      if (found.song) {
-        setSong(found.song);
-        window.scrollTo(0, 0);
-      } else
-        setError(
-          found.hits.length
-            ? "Several songs match. Choose the right one."
-            : "No Genius match for this song.",
-        );
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
   const guide = useGuide(!account.saving, connected);
-  async function search() {
-    if (!query.trim()) return;
-    setError("");
-    setBusy(true);
-    setHits([]);
-    try {
-      const results = await call<Song[]>("search", query.trim());
-      setHits(results);
-      if (!results.length)
-        setError("No matches. Try the title and primary artist.");
-    } catch (e) {
-      const saved = await cachedSongs(query).catch(() => []);
-      setHits(saved);
-      setError(
-        saved.length ? "Genius unavailable. Showing saved lyrics." : String(e),
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
+  const suspended = settings || guide.visible || account.saving;
+  const search = usePhoneSearch(call, playback, account.revision, suspended);
+  const { song, error } = search;
+  const live = song && search.live;
+  const file = useLocalFile(search, playback.track);
   return (
     <main className="phone">
       <SetupGuide phone guide={guide} account={account} />
       <Mast
-        status="Reader"
+        status={playbackStatus(live)}
+        playing={live?.playing}
         settings={() => setSettings(!settings)}
         genius={song ? () => open(song.url) : undefined}
         linkTitle="Open song on Genius"
@@ -360,103 +383,98 @@ function Phone() {
           {window.LinerAndroid && (
             <button
               type="button"
-              onClick={() => window.LinerAndroid.listenerSettings()}
+              onClick={() => {
+                setSettings(false);
+                window.LinerAndroid.listenerSettings();
+              }}
             >
               Manage notification access
             </button>
           )}
           <GeniusSettings account={account} />
           <p>
-            When you choose a song, Liner asks LRCLIB for timed lyrics. Your
-            files stay on this device.
+            {android &&
+              "With notification access and Genius connected, Liner automatically searches Genius for each playing song by title and artist. "}
+            Liner sends the title, artist, album and duration to LRCLIB for
+            timed lyrics. Your files stay on this device.
           </p>
         </form>
       )}
       {error && <p role="alert">{error}</p>}
       {!settings && account.error && <p role="alert">{account.error}</p>}
-      {window.LinerAndroid && !song && !settings && (
-        <PlayingOffer
-          call={call}
-          connected={connected}
-          onOpen={(t) => (connected ? void openTrack(t) : setSettings(true))}
-        />
-      )}
-      {connected && !song && (
-        <>
-          <form
-            className="search"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void search();
-            }}
-          >
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Song or artist"
-              required
-            />
-            <button disabled={busy}>{busy ? "Searching…" : "Search"}</button>
-          </form>
-          <div className="results">
-            {hits.map((hit) => (
-              <button
-                key={hit.id}
-                onClick={() => {
-                  setSong(hit);
-                  setError("");
-                  window.scrollTo(0, 0);
-                }}
-              >
-                {hit.title} · {hit.artist}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
       {song ? (
         <>
-          <button
-            onClick={() => {
-              setSong(undefined);
-              setError("");
-            }}
-          >
-            ← Search results
-          </button>
+          <button onClick={search.browse}>← Search results</button>
           <SongPage
-            key={song.id}
+            key={JSON.stringify([song.id, search.key])}
             song={song}
-            source={source}
-            update={setSource}
+            track={live}
+            active={playback.ready && !suspended}
+            {...file}
           />
         </>
       ) : (
-        <LocalReader
-          text={source}
-          setText={(text) => {
-            setSource(text);
-            if (text) setSettings(false);
-          }}
+        <SearchPage
+          search={search}
+          playback={playback}
+          settings={settings}
+          setSettings={setSettings}
+          connected={connected}
+          {...file}
         />
       )}
     </main>
   );
 }
-function LocalReader({
-  text,
-  setText,
+function SearchPage({
+  search,
+  playback,
+  settings,
+  setSettings,
+  connected,
+  source,
+  update,
 }: {
-  text: string;
-  setText: (v: string) => void;
+  search: Search;
+  playback: Playback;
+  settings: boolean;
+  setSettings: (open: boolean) => void;
+  connected: boolean;
+  source: string;
+  update: (text: string) => void;
 }) {
   const [error, setError] = useState("");
+  const position = usePosition(
+    playback.ready && !settings ? playback.track : undefined,
+  );
   return (
     <>
-      <LocalFile source={text} update={setText} error={setError} />
+      {window.LinerAndroid && !settings && (
+        <PlayingOffer
+          playback={playback}
+          connected={connected}
+          matching={!!search.live && !!search.busy}
+          retry={!!search.live && !!search.error}
+          follow={search.follow}
+          connect={() => setSettings(true)}
+          position={position}
+        />
+      )}
+      {connected && <SearchForm search={search} />}
+      <LocalFile
+        source={source}
+        update={(text) => {
+          update(text);
+          if (text) setSettings(false);
+        }}
+        error={setError}
+      />
       {error && <p role="alert">{error}</p>}
-      <PhoneReader source={text} notes={[]} />
+      <PhoneReader
+        key={playback.track?.key}
+        source={source}
+        position={position}
+      />
     </>
   );
 }

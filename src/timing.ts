@@ -119,7 +119,7 @@ export function reading(source: string, notes: Note[]) {
   const aligned = align(lines, unique);
   const ordered = source ? [...new Set(aligned.flat())] : unique;
   const numbers = new Map(ordered.map((n, i) => [n.id, i + 1]));
-  return { lines, aligned, ordered, numbers };
+  return { lines, aligned, ordered, numbers, timed: timed.length > 0 };
 }
 export type Reading = ReturnType<typeof reading>;
 

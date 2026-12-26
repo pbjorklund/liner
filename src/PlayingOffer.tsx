@@ -1,84 +1,101 @@
-import { useEffect, useState } from "react";
-import { type Song, type Track } from "./timing.ts";
-import { songQuery } from "./songSearch.ts";
+import { useState } from "react";
+import type { Playback, Playing } from "./useAndroidPlayback.ts";
+import type { usePhoneSearch } from "./usePhoneSearch.ts";
 
-type Call = <T>(action: string, value?: string | number) => Promise<T>;
-type Playing = Track & { app: string };
+type Search = ReturnType<typeof usePhoneSearch>;
 
-/**
- * Offers to open the song another app is playing. Only the song details from media
- * sessions are read, after the person allows notification access.
- */
-export function PlayingOffer({
-  call,
-  onOpen,
-  connected,
+export function SearchForm({ search }: { search: Search }) {
+  const busy = search.busy && !search.live;
+  return (
+    <>
+      <form
+        className="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void search.submit();
+        }}
+      >
+        <input
+          type="search"
+          value={search.query}
+          onChange={(e) => search.edit(e.target.value)}
+          placeholder="Song or artist"
+          aria-label="Song or artist"
+          required
+        />
+        <button disabled={busy}>{busy ? "Searching…" : "Search"}</button>
+      </form>
+      <div className="results">
+        {search.hits.map((hit) => (
+          <button key={hit.id} onClick={() => search.select(hit)}>
+            {hit.title} · {hit.artist}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function clock(ms: number) {
+  const seconds = Math.floor(ms / 1000);
+  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
+
+export function PlaybackTime({
+  track,
+  position,
 }: {
-  call: Call;
-  onOpen: (track: Playing) => void;
-  connected: boolean;
+  track: Playing;
+  position?: number;
 }) {
-  const [access, setAccess] = useState<boolean | null>(null);
-  const [track, setTrack] = useState<Playing | null>(null);
-  const [message, setMessage] = useState("");
+  if (position === undefined) return null;
+  return (
+    <div className="time">
+      <span>{clock(position)}</span>
+      {track.duration > 0 && (
+        <>
+          <div>
+            <i style={{ width: (100 * position) / track.duration + "%" }} />
+          </div>
+          <span>{clock(track.duration)}</span>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function PlayingOffer({
+  playback: { track, access, message },
+  connected,
+  matching,
+  retry,
+  follow,
+  connect,
+  position,
+}: {
+  playback: Playback;
+  connected: boolean;
+  matching: boolean;
+  retry: boolean;
+  follow: () => void;
+  connect: () => void;
+  position?: number;
+}) {
   const [later, setLater] = useState(
     () => localStorage.getItem("liner.nowplaying") === "later",
   );
-  useEffect(() => {
-    let generation = 0,
-      timer: number;
-    async function refresh() {
-      clearTimeout(timer);
-      const request = ++generation;
-      if (document.hidden) return;
-      try {
-        const allowed = await call<boolean>("now_playing_enabled");
-        if (generation !== request) return;
-        setAccess(allowed);
-        if (!allowed) {
-          setTrack(null);
-          setMessage("");
-          return;
-        }
-        const current = await call<Playing | null>("now_playing");
-        if (generation !== request) return;
-        setTrack(current);
-        setMessage(
-          current ? "" : "No song available. Start playback in your music app.",
-        );
-      } catch {
-        if (generation !== request) return;
-        setTrack(null);
-        setMessage(
-          "Can't read playback yet. Check notification access for Liner now playing.",
-        );
-      }
-      timer = window.setTimeout(refresh, 1000);
-    }
-    function unavailable() {
-      setMessage(
-        "Open Notification access in Android Settings and choose Liner now playing.",
-      );
-    }
-    window.addEventListener("liner-settings-unavailable", unavailable);
-    window.addEventListener("liner-resume", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    void refresh();
-    return () => {
-      generation++;
-      clearTimeout(timer);
-      window.removeEventListener("liner-settings-unavailable", unavailable);
-      window.removeEventListener("liner-resume", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [call]);
   if (access === false && !later)
     return (
       <section className="now-playing" aria-label="Follow playing music">
         <p>
-          To see the current song here, grant notification access to Liner now
-          playing. Liner reads song details from the player, not your
+          To follow songs automatically, grant notification access to Liner now
+          playing. Liner reads song details from your player, not your
           notifications. It doesn't send alerts.
+        </p>
+        <p>
+          With Genius connected, Liner sends the title and artist to Genius for
+          notes and to LRCLIB for timed lyrics. LRCLIB also gets the album and
+          duration when available.
         </p>
         {message && <p role="status">{message}</p>}
         <nav>
@@ -100,43 +117,29 @@ export function PlayingOffer({
         </nav>
       </section>
     );
-  if (!track?.title) return message ? <p role="status">{message}</p> : null;
+  if (!track) return message ? <p role="status">{message}</p> : null;
   return (
-    <section className="now-playing" aria-live="polite">
-      <p>
+    <section className="now-playing">
+      {track.art && <img className="cover" alt="" src={track.art} />}
+      <div aria-live="polite">
         <small>
           {track.app || "Player"} · {track.playing ? "Playing" : "Paused"}
         </small>
-        {track.title}
-        {track.artist && " · " + track.artist}
-      </p>
-      <button
-        type="button"
-        onClick={() =>
-          onOpen({ ...track, title: track.title, artist: track.artist || "" })
-        }
-      >
-        {connected ? "Open this song" : "Connect Genius to open this song"}
-      </button>
+        <h1>{track.title}</h1>
+        <p>{[track.artist, track.album].filter(Boolean).join(" · ")}</p>
+      </div>
+      <PlaybackTime track={track} position={position} />
+      {!connected ? (
+        <button type="button" onClick={connect}>
+          Connect Genius
+        </button>
+      ) : matching ? (
+        <p role="status">Finding this song on Genius…</p>
+      ) : (
+        <button type="button" onClick={follow}>
+          {retry ? "Retry match" : "Follow this song"}
+        </button>
+      )}
     </section>
   );
-}
-
-/** Search Genius for the playing song and open it when the match is clear. */
-export async function matchPlaying(
-  track: Playing,
-  search: (query: string) => Promise<Song[]>,
-): Promise<{ song?: Song; hits: Song[] }> {
-  const hits = await search(songQuery({ ...track, id: "" }));
-  const first = hits[0];
-  const artist = track.artist
-    .split(/[,、&]/)[0]
-    .trim()
-    .toLowerCase();
-  if (
-    first &&
-    (hits.length === 1 || first.artist.toLowerCase().includes(artist))
-  )
-    return { song: first, hits };
-  return { hits };
 }

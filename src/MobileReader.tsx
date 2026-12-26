@@ -1,6 +1,14 @@
 import { AnnotationCredit } from "./AnnotationScore.tsx";
 import { AnnotationBody } from "./AnnotationBody.tsx";
-import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { useFollow } from "./useFollow.ts";
 import {
   passages,
   reading as buildReading,
@@ -69,12 +77,58 @@ function InlineNote({
     </details>
   );
 }
+function FollowDocument({
+  current,
+  reading,
+}: {
+  current?: number;
+  reading: Reading;
+}) {
+  const pane = useRef(document.documentElement);
+  const [browsing, hold] = useState(false);
+  const inactive = current === undefined;
+  useFollow(pane, ".phone .row.live", current, inactive || browsing, reading);
+  useEffect(() => {
+    if (inactive) return;
+    function browse(event: Event) {
+      if (event.target instanceof Element && event.target.closest("dialog"))
+        return;
+      hold(true);
+    }
+    function key(event: KeyboardEvent) {
+      if (
+        ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(
+          event.key,
+        )
+      )
+        browse(event);
+    }
+    window.addEventListener("wheel", browse, { passive: true });
+    window.addEventListener("touchmove", browse, { passive: true });
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("wheel", browse);
+      window.removeEventListener("touchmove", browse);
+      window.removeEventListener("keydown", key);
+    };
+  }, [inactive]);
+  if (!browsing || inactive) return null;
+  return (
+    <button className="resume-line" onClick={() => hold(false)}>
+      Resume live
+    </button>
+  );
+}
+
+const noNotes: Note[] = [];
 export function PhoneReader({
   source,
-  notes,
+  notes = noNotes,
+  position,
 }: {
   source: string;
-  notes: Note[];
+  notes?: Note[];
+  position?: number;
 }) {
   const reading = useMemo(() => buildReading(source, notes), [source, notes]);
   const other = useMemo(() => {
@@ -83,7 +137,10 @@ export function PhoneReader({
   }, [notes, reading]);
   return (
     <>
-      <MobileReader reading={reading} />
+      <MobileReader
+        reading={reading}
+        position={reading.timed ? position : undefined}
+      />
       {other.length > 0 && (
         <OtherNotes key={other.map((n) => n.id).join(":")} notes={other} />
       )}
@@ -154,6 +211,12 @@ export function MobileReader({
   const [expanded, setExpanded] = useState(true);
   return (
     <section className="continuous" aria-label="Lyrics and annotations">
+      {!seek && reading.timed && (
+        <FollowDocument
+          current={position === undefined ? undefined : current}
+          reading={reading}
+        />
+      )}
       {notes.length > 0 && (
         <nav aria-label="Annotations">
           <span>
@@ -185,7 +248,12 @@ export function MobileReader({
                 {line.text || "♪"}
               </button>
             ) : (
-              <span className="line">{line.text || "♪"}</span>
+              <span
+                className="line"
+                aria-current={i === current ? "true" : undefined}
+              >
+                {line.text || "♪"}
+              </span>
             )}
           </div>
           {after

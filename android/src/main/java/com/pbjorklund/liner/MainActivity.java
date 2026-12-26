@@ -15,6 +15,8 @@ public final class MainActivity extends Activity {
   private static final String ORIGIN = "https://appassets.androidplatform.net";
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
   private final ExecutorService lyrics = Executors.newSingleThreadExecutor();
+  // A slow network request must not delay a skip or a permission change.
+  private final ExecutorService sessions = Executors.newSingleThreadExecutor();
   private final GeniusLogin login = new GeniusLogin();
   private final ExecutorService auth = Executors.newSingleThreadExecutor();
   private WebView web;
@@ -92,6 +94,11 @@ public final class MainActivity extends Activity {
     web.loadUrl(ORIGIN + "/phone.html");
   }
   @Override
+  protected void onPause() {
+    web.evaluateJavascript("window.dispatchEvent(new Event('liner-pause'))", null);
+    super.onPause();
+  }
+  @Override
   protected void onResume() {
     super.onResume();
     web.evaluateJavascript("window.dispatchEvent(new Event('liner-resume'))", null);
@@ -122,6 +129,7 @@ public final class MainActivity extends Activity {
   protected void onDestroy() {
     login.cancel();
     auth.shutdownNow();
+    sessions.shutdownNow();
     lyrics.shutdownNow();
     worker.shutdownNow();
     web.removeJavascriptInterface("LinerAndroid");
@@ -146,6 +154,7 @@ public final class MainActivity extends Activity {
     return "Could not complete the request. Try again.";
   }
   private ExecutorService executor(String action) {
+    if (action.equals("now_playing") || action.equals("now_playing_enabled")) return sessions;
     if (action.equals("lyrics")) return lyrics;
     if (action.equals("sign_in")) return auth;
     return worker;
@@ -157,7 +166,7 @@ public final class MainActivity extends Activity {
       case "cancel_sign_in": return true;
       case "lyrics": return Lyrics.request(value);
       case "artwork": return Artwork.request(value);
-      case "now_playing": return NowPlaying.current(MainActivity.this);
+      case "now_playing": return NowPlaying.current(this, value.equals("with_art"));
       case "now_playing_enabled": return NowPlaying.enabled(MainActivity.this);
       default: return Genius.call(this, action, value);
     }

@@ -37,6 +37,14 @@ const mobile = [
     text: "Tap a contributor to fold one note. Use Collapse all or Expand all for the whole song. Tap the cover to browse album artwork.",
   },
 ];
+const android = [
+  {
+    ...mobile[0],
+    title: "Follow your music",
+    text: "Grant notification access to Liner now playing. Liner reads song details, not notifications. With Genius connected, it opens each matching song and follows timed lyrics from LRCLIB.",
+  },
+  mobile[1],
+];
 const standalone = [
   {
     ...mobile[0],
@@ -72,7 +80,7 @@ export function useGuide(ready: boolean, connected: boolean) {
   };
 }
 function Tour({ phone }: { phone: boolean }) {
-  const slides = !phone ? desktop : window.LinerAndroid ? mobile : standalone;
+  const slides = !phone ? desktop : window.LinerAndroid ? android : standalone;
   const [index, setIndex] = useState(0);
   const zoom = useRef<HTMLDialogElement>(null);
   const slide = slides[index];

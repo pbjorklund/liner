@@ -35,6 +35,12 @@ main.phone {
 .phone form {
   padding: 10px 0;
 }
+.phone .show-guide {
+  margin-right: 16px;
+}
+.phone .search button {
+  flex-shrink: 0;
+}
 .phone .search {
   display: flex;
   align-items: center;
@@ -50,8 +56,33 @@ main.phone {
 .phone .summary p {
   font-size: 15px;
 }
+.phone .song-heading[data-following="true"] {
+  display: flow-root;
+  padding-top: 6px;
+}
+.phone .song-heading[data-following="true"] p,
+.phone .now-playing > div[aria-live] {
+  overflow: hidden;
+}
+.phone .now-playing > .cover {
+  float: left;
+  margin: 0 12px 8px 0;
+}
+.phone .time {
+  clear: both;
+  margin: 10px 0;
+}
 .phone .mast {
   padding-block: 12px;
+}
+.phone .mast > :is(b, button) {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.phone .mast > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .continuous {
   --signal: color-mix(in srgb, var(--link) 68%, var(--fg));
@@ -97,6 +128,27 @@ main.phone {
 }
 .continuous .row:not(.live) .line {
   color: var(--fg);
+}
+.phone:has(.row.live) {
+  padding-bottom: var(--breathing-room, 75vh);
+  overflow-anchor: none;
+}
+.phone .continuous:has(.live) .row:not(.live) .line {
+  color: var(--lyric-rest);
+}
+.phone .continuous:has(.live) .row:not(.live):has(+ .live) .line,
+.phone .continuous:has(.live) .live + .row:not(.live) .line {
+  color: var(--lyric-near);
+}
+.phone .resume-line {
+  position: fixed;
+  z-index: 1;
+  right: 16px;
+  bottom: 12px;
+  padding: 8px 14px;
+  background: var(--surface);
+  color: var(--link);
+  border: 1px solid var(--rule);
 }
 .continuous .repeat-note {
   color: var(--link);

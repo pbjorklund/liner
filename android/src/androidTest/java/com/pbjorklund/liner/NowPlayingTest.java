@@ -6,6 +6,7 @@ import android.app.Instrumentation;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -39,6 +40,8 @@ public final class NowPlayingTest {
         .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, title)
         .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, "North Loop")
         .putString(MediaMetadata.METADATA_KEY_ALBUM, "Night Service")
+        .putString(MediaMetadata.METADATA_KEY_MEDIA_ID, "fixture:" + title)
+        .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, Bitmap.createBitmap(480, 480, Bitmap.Config.ARGB_8888))
         .putLong(MediaMetadata.METADATA_KEY_DURATION, 120000).build());
     session.setPlaybackState(new PlaybackState.Builder().setState(state, position, 1f).build());
     session.setActive(true);
@@ -46,7 +49,7 @@ public final class NowPlayingTest {
 
   private JSONObject awaitTrack(String title, boolean playing) throws Exception {
     for (int i = 0; i < 50; i++) {
-      JSONObject value = NowPlaying.current(context);
+      JSONObject value = NowPlaying.current(context, false);
       if (value != null && title.equals(value.getString("title")) && value.getBoolean("playing") == playing)
         return value;
       SystemClock.sleep(100);
@@ -83,17 +86,22 @@ public final class NowPlayingTest {
       test.runOnMainSync(() -> test.callActivityOnPause(reader));
       access(true);
       // A refused read must fail the test, not count as an empty session list.
-      assertNull(NowPlaying.current(context));
+      assertNull(NowPlaying.current(context, true));
       publish(session, "Half Past Two", PlaybackState.STATE_PLAYING, 20000);
       test.runOnMainSync(() -> test.callActivityOnResume(reader));
       waitFor(activity, "document.querySelector('.now-playing')?.textContent.includes('Half Past Two') === true && !document.querySelector('.now-playing nav')");
       JSONObject song = awaitTrack("Half Past Two", true);
       assertEquals("North Loop", song.getString("artist"));
       assertEquals("Night Service", song.getString("album"));
+      assertEquals("fixture:Half Past Two", song.getString("id"));
+      assertTrue(song.getBoolean("positionKnown"));
+      assertFalse(song.has("art"));
+      waitFor(activity, "document.querySelector('.now-playing img')?.naturalWidth > 0");
       SystemClock.sleep(150);
       assertTrue(awaitTrack("Half Past Two", true).getLong("position") > song.getLong("position"));
       publish(session, "Half Past Two", PlaybackState.STATE_PAUSED, 42000);
       assertEquals(42000, awaitTrack("Half Past Two", false).getLong("position"));
+      waitFor(activity, "document.querySelector('.time span')?.textContent === '0:42'");
       publish(session, "Gate", PlaybackState.STATE_PLAYING, 0);
       assertTrue(awaitTrack("Gate", true).getLong("position") < 5000);
       waitFor(activity, "document.querySelector('.now-playing')?.textContent.includes('Gate') === true");
@@ -109,9 +117,79 @@ public final class NowPlayingTest {
     }
   }
 
+  // Replace only the online responses. Reads of the approved media session
+  // still cross the installed app's JavascriptInterface and Android service.
+  private void connectFixture(MainActivity activity) throws Exception {
+    waitFor(activity, "!!document.querySelector('.now-playing nav')");
+    waitFor(activity, "(() => {"
+        + "const native = window.LinerAndroid; window.lookups = [];"
+        + "Object.defineProperty(window, 'LinerAndroid', {configurable:true, value:{"
+        + "request(id, action, value) {"
+        + "if (action === 'now_playing' || action === 'now_playing_enabled') "
+        + "return native.request(id, action, value);"
+        + "const reply = result => queueMicrotask(() => window.linerReply(id, result));"
+        + "if (action === 'save') return reply(true);"
+        + "if (action === 'search') {window.lookups.push(value);"
+        + "const title = value.replace(/^North Loop /, '');"
+        + "return reply([{id:window.lookups.length, title, artist:'North Loop',url:'https://genius.com/'}]);}"
+        + "if (action === 'song') return reply({description:'Summary ' + value});"
+        + "if (action === 'notes') return reply([{id:Number(value),fragment:'Gate',body:'Note ' + value}]);"
+        + "if (action === 'lyrics') return reply({id:42,syncedLyrics:'[00:00]Start\\n[00:15]Gate\\n[00:40]End'});"
+        + "return reply(null);}}});"
+        + "document.querySelector('.setup header button')?.click();"
+        + "document.querySelector('button[aria-label=Settings]').click();return true;})()");
+    waitFor(activity, "!!document.querySelector('input[name=token]')");
+    waitFor(activity, "(() => {const input = document.querySelector('input[name=token]');"
+        + "input.value='fixture';input.form.requestSubmit();return true;})()");
+    waitFor(activity, "!!document.querySelector('input[type=search]')");
+  }
+
+  @Test(timeout = 45000)
+  public void readerFollowsSessionsWithoutTapping() throws Exception {
+    boolean original = NowPlaying.enabled(context);
+    MediaSession session = new MediaSession(context, "Liner reader fixture");
+    MainActivity activity = null;
+    try {
+      access(false);
+      activity = (MainActivity) test.startActivitySync(new Intent(context, MainActivity.class)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+      connectFixture(activity);
+      MainActivity reader = activity;
+      test.runOnMainSync(() -> test.callActivityOnPause(reader));
+      access(true);
+      publish(session, "Half Past Two", PlaybackState.STATE_PLAYING, 20000);
+      test.runOnMainSync(() -> test.callActivityOnResume(reader));
+      waitFor(reader, "document.querySelector('.summary p')?.textContent === 'Summary 1'");
+      waitFor(reader, "document.querySelector('.line[aria-current]')?.textContent === 'Gate'");
+      waitFor(reader, "document.querySelector('.inline-note[aria-current] .body')?.textContent === 'Note 1'");
+      waitFor(reader, "document.querySelector('.show-art img')?.naturalWidth > 0");
+      publish(session, "Half Past Two", PlaybackState.STATE_PAUSED, 42000);
+      waitFor(reader, "document.querySelector('.line[aria-current]')?.textContent === 'End'");
+      publish(session, "Half Past Two", PlaybackState.STATE_PLAYING, 1000);
+      waitFor(reader, "document.querySelector('.line[aria-current]')?.textContent === 'Start'");
+      publish(session, "Gate", PlaybackState.STATE_PLAYING, 0);
+      waitFor(reader, "document.querySelector('.summary p')?.textContent === 'Summary 2'");
+      waitFor(reader, "document.querySelector('h1')?.textContent === 'Gate' && !document.body.textContent.includes('Note 1')");
+      test.runOnMainSync(() -> test.callActivityOnPause(reader));
+      waitFor(reader, "!document.querySelector('.time')");
+      publish(session, "Skipped", PlaybackState.STATE_PLAYING, 0);
+      SystemClock.sleep(1300);
+      publish(session, "Westbound", PlaybackState.STATE_PLAYING, 20000);
+      test.runOnMainSync(() -> test.callActivityOnResume(reader));
+      waitFor(reader, "document.querySelector('.summary p')?.textContent === 'Summary 3'");
+      waitFor(reader, "window.lookups.join('|') === 'North Loop Half Past Two|North Loop Gate|North Loop Westbound'");
+      access(false);
+      waitFor(reader, "!!document.querySelector('.now-playing nav') && !document.querySelector('.summary')");
+    } finally {
+      session.release();
+      if (activity != null) test.runOnMainSync(activity::finish);
+      access(original);
+    }
+  }
+
   private void assertThrowsOff() throws Exception {
     try {
-      NowPlaying.current(context);
+      NowPlaying.current(context, true);
       fail("read sessions without access");
     } catch (NowPlaying.Off expected) {
       // Access denied.

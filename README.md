@@ -56,9 +56,13 @@ Search by artist and title and choose a result. Liner displays saved lyrics firs
 
 Choose [Collapse all](docs/screenshots/reader-collapsed.png) for an uninterrupted view of the words. Windows, macOS and Linux ARM64 open this reader by default. On Linux x64, run `liner --reader` to switch from live lyrics to the reader.
 
-### Android
+## Listen on Android
 
-The Android app uses the same reading order. You choose the song yourself. It does not listen through the microphone or control TIDAL. It can offer to open the song playing in another app. For that it asks once for notification access and reads only the song details from the player, never your notifications. Say **Not now** to keep choosing songs by hand.
+Choose **Allow** and grant notification access to **Liner now playing** in Android Settings. Liner reads the song and playback position from your player. It doesn't read notification content, send alerts, use the microphone or control playback. Choose **Not now** to search by hand. You can change access later under **Settings → Manage notification access**.
+
+With Genius connected, start a song in your music app and open Liner. It opens a clear match automatically and switches songs as you listen. If you leave Liner, it picks up the current song when you return. If the match is uncertain, choose a recording from the results. **Search results** lets you browse without reopening the same song. Liner follows the next track automatically.
+
+When the player shares its position, Liner highlights the current line in timed lyrics. Scroll to read at your own pace and tap **Resume live** to catch up. Without Genius, you can still see the current song and open a local file.
 
 <p>
   <img src="docs/screenshots/android.png" width="40%" alt="The Android reader shows each note below its passage.">
@@ -69,7 +73,7 @@ Notes start expanded. Tap a contributor's name to fold one note or use **Collaps
 
 ## Download Liner
 
-[Download Liner v0.2.0](https://github.com/pbjorklund/liner/releases/tag/v0.2.0) and choose the package for your system. Check its SHA-256 digest against the release's `SHA256SUMS` file before installing.
+Choose [Android v0.2.2](https://github.com/pbjorklund/liner/releases/tag/v0.2.2) or [desktop v0.2.0](https://github.com/pbjorklund/liner/releases/tag/v0.2.0). Check the package's SHA-256 digest against the release's `SHA256SUMS` file before installing.
 
 | System | Download | Reader |
 | --- | --- | --- |
@@ -77,11 +81,13 @@ Notes start expanded. Tap a contributor's name to fold one note or use **Collaps
 | Linux ARM64 | arm64 DEB or aarch64 RPM | Standalone |
 | Windows x64 | NSIS installer | Standalone |
 | macOS | Universal app ZIP for Apple silicon and Intel | Standalone |
-| Android 8 or later | Debug APK for testing only | Standalone |
+| Android 8 or later | Debug APK for testing only | Live lyrics or standalone |
 
-**Genius browser sign-in is unavailable in v0.2.0.** Existing tokens still work. You can read your own files without a Genius account.
+**Genius browser sign-in is unavailable in these releases.** Existing tokens still work. You can read your own files without a Genius account.
 
-Windows builds lack a publisher signature. macOS builds use an ad hoc signature without notarization. Each GitHub Android run uses a temporary debug key. Android can reject an update from a different key. Uninstalling an existing copy removes its settings and local app data.
+On Android, update through Obtainium or install the APK over v0.2.0 or v0.2.1. These releases use the same signing key. GitHub Actions builds use temporary keys, so Android may reject an update from one of those builds. Uninstalling Liner removes your settings and local app data.
+
+Windows builds lack a publisher signature. macOS builds use an ad hoc signature without notarization.
 
 Packaging runs only on request. The [build workflow](.github/workflows/build.yml) uses standard GitHub-hosted runners and read-only repository access. The Windows job installs the package and opens the reader. The macOS job checks both architectures and opens the archived app on an Intel Mac.
 
@@ -124,6 +130,7 @@ The build checks the signature and prints the path to `android/build/outputs/apk
 - The Linux x64 companion reads playback details from the player that is playing. On desktop and Android, Liner looks up timed lyrics on [LRCLIB](https://lrclib.net/) when playback changes or you select a song. It sends title and artist, plus album and duration when available. It skips the lookup when you have chosen a local file.
 - Liner keeps up to 128 downloaded LRC entries on the device, separate from your files. It checks for changes by LRCLIB recording ID when available. If the server supplies an ETag or last-modified date, Liner can check without downloading the same text again. Otherwise it compares the returned text. A failed check leaves your saved copy in place. If Genius is offline, search for a previously saved title or artist in the standalone reader.
 - During Linux playback, Liner reads saved annotations and song details first. When Genius supplies an album tracklist, Liner loads the current track before filling in the rest. The device keeps up to 768 song, match and album entries. Disconnecting Genius clears this cache, not your lyric files or timing adjustments.
+- On Android, notification access lets Liner read media sessions. With Genius connected, it sends the current title and artist to Genius to find the song. The player name, playback position and embedded cover stay on the device. To remove cached lyrics and settings, clear Liner's storage in Android Settings. This also disconnects Genius.
 - Artwork URLs come from the player or the selected music service.
 - During sign-in, a Cloudflare Worker exchanges a short-lived authorization code with Genius. Liner never asks for your Genius password. Searches and requests for notes, songs and albums go directly from your device to Genius.
 - Linux stores your access token in the login keyring. macOS uses Keychain and Windows uses Credential Manager. Android encrypts the token with a key from Android Keystore. **Disconnect** removes the saved token from this device.

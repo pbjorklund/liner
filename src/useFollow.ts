@@ -32,9 +32,9 @@ function glide(box: HTMLElement, end: number) {
 // Use content coordinates so a running glide can't move the destination.
 function midpoint(box: HTMLElement, target: HTMLElement) {
   const rect = target.getBoundingClientRect();
-  return (
-    box.scrollTop + rect.top + rect.height / 2 - box.getBoundingClientRect().top
-  );
+  const top =
+    box === document.scrollingElement ? 0 : box.getBoundingClientRect().top;
+  return box.scrollTop + rect.top + rect.height / 2 - top;
 }
 function followHeight(box: HTMLElement, lyrics?: HTMLElement | null) {
   const readingLine = box.clientHeight * 0.25;
@@ -58,7 +58,8 @@ export function useFollow(
   useLayoutEffect(() => {
     const box = pane.current;
     if (!box || paused) return;
-    const content = box.firstElementChild;
+    const content =
+      box === document.scrollingElement ? document.body : box.firstElementChild;
     if (!content) return;
     const target = box.querySelector<HTMLElement>(selector);
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");

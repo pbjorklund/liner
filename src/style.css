@@ -510,7 +510,7 @@ main {
   }
 }
 
-/* Song playing in another app, offered above the search. */
+/* Android playback and permission status above the search. */
 .now-playing {
   border-top: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
