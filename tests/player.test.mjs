@@ -56,14 +56,15 @@ test("Liner follows whatever is playing and asks for no setup", async (t) => {
       { spotify: SPOTIFY, sone: SONE },
     );
     await page.goto(server.resolvedUrls.local[0]);
-    const skip = page.getByRole("button", { name: "Skip for now" });
-    if (await skip.isVisible()) await skip.click();
     return page;
   };
   const mast = (page, text) =>
     page.locator(".mast").filter({ hasText: text }).waitFor();
 
   const page = await open();
+  const guide = page.getByRole("dialog", { name: "Liner setup" });
+  await guide.getByRole("button", { name: "Skip for now" }).click();
+  await guide.waitFor({ state: "hidden" });
   await mast(page, "Playing · Spotify");
   assert.deepEqual(
     (await page.evaluate(() => window.calls))
@@ -80,8 +81,8 @@ test("Liner follows whatever is playing and asks for no setup", async (t) => {
   // Another player starts: Liner follows it and seeks there.
   await page.evaluate((sone) => (window.playing = sone), SONE);
   await mast(page, "Playing · SONE");
-  await page.evaluate(() => document.querySelector(".line")?.click());
-  await page.waitForTimeout(300);
+  await page.getByRole("button", { name: "Line one", exact: true }).click();
+  await page.waitForFunction(() => window.seeks.length > 0);
   assert.equal(
     (await page.evaluate(() => window.seeks)).pop()?.player,
     SONE,
