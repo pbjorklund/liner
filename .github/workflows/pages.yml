@@ -36,9 +36,11 @@ jobs:
           test -s site/preview/android.js
           test -s site/preview/android.css
           test -z "$(find site -type l -print -quit)"
+      - name: Version scripts, stylesheets and the reader frame
+        run: node scripts/package-pages.mjs "$RUNNER_TEMP/liner-pages"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: site
+          path: ${{ runner.temp }}/liner-pages
 
   publish:
     needs: package

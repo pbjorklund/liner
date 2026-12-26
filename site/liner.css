@@ -58,7 +58,8 @@ button {
   text-align: inherit;
 }
 a:focus-visible,
-button:focus-visible {
+button:focus-visible,
+summary:focus-visible {
   outline: 3px solid var(--blue);
   outline-offset: 6px;
 }
@@ -125,7 +126,7 @@ nav a {
   min-height: 44px;
 }
 nav a:hover,
-.access p a:hover,
+.access summary:hover,
 footer a:hover {
   color: var(--blue);
 }
@@ -154,16 +155,6 @@ nav a span {
   display: inline-block;
   margin-top: 1.5em;
   color: var(--blue);
-}
-.try-reader {
-  width: min(100%, 397px);
-  margin-inline: auto;
-}
-#preview-hint {
-  margin-top: 12px;
-  font-size: 15px;
-  color: #c3c2ca;
-  text-wrap: pretty;
 }
 h1,
 h2 {
@@ -274,23 +265,11 @@ h2 {
 figure {
   min-width: 0;
 }
-.phone-frame {
+.reader-frame {
   display: block;
-  height: auto;
-  width: min(100%, 397px);
-  aspect-ratio: 9/17;
-  max-height: clamp(350px, 64svh, 660px);
-  box-shadow:
-    0 0 0 1px #49494e,
-    0 18px 38px #0005;
-  border: 7px solid #101014;
-  border-radius: 27px;
-  background: #1f1f28;
-  margin-inline: auto;
-}
-.phone-frame:focus-visible {
-  outline: 3px solid var(--blue);
-  outline-offset: 5px;
+  width: 100%;
+  height: clamp(490px, 71svh, 720px);
+  border: none;
 }
 .screen {
   position: relative;
@@ -341,8 +320,19 @@ figure small,
 .get h2 {
   font-size: clamp(52px, 6vw, 82px);
 }
-.access p {
-  margin: 0 0 24px;
+.access > p {
+  margin: 0 0 20px;
+  max-width: 34ch;
+  text-wrap: balance;
+}
+.access summary {
+  cursor: pointer;
+  padding-block: 12px;
+  margin-top: 8px;
+}
+.access details p {
+  font-size: 16px;
+  margin: 0 0 12px;
 }
 .downloads {
   display: flex;

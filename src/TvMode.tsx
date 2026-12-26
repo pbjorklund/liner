@@ -233,7 +233,13 @@ function useNavigation(model: Reading, current: number) {
       return true;
     }
     function key(event: KeyboardEvent) {
-      if (event.altKey || event.metaKey || event.ctrlKey) return;
+      if (
+        event.altKey ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.target instanceof HTMLInputElement
+      )
+        return;
       switch (event.key) {
         case "ArrowLeft":
           step(-1);
@@ -353,16 +359,22 @@ function Notes({
     </div>
   );
 }
-function Broadcast({ track, model, position, offset, message }: Playback) {
+export function TvReading({
+  track,
+  model,
+  position,
+  offset,
+  message,
+}: Omit<Playback, "track"> & { track?: Track }) {
   const current = currentLine(
     model.lines,
     position === undefined ? undefined : position - offset,
   );
   const nav = useNavigation(model, current);
   return (
-    <>
-      <div className="tv-grid">
-        <div className="tv-info">
+    <div className="tv-grid">
+      <div className="tv-info">
+        {track && (
           <div className="tv-track">
             {track.art && <img src={track.art} alt="" />}
             <div>
@@ -374,10 +386,18 @@ function Broadcast({ track, model, position, offset, message }: Playback) {
               </p>
             </div>
           </div>
-          <Notes nav={nav} model={model} current={current} offset={offset} />
-        </div>
-        <Lyrics lines={model.lines} current={current} message={message} />
+        )}
+        <Notes nav={nav} model={model} current={current} offset={offset} />
       </div>
+      <Lyrics lines={model.lines} current={current} message={message} />
+    </div>
+  );
+}
+function Broadcast(props: Playback) {
+  const { track, position } = props;
+  return (
+    <>
+      <TvReading {...props} />
       <footer>
         <div className="tv-time">
           {position === undefined

@@ -25,10 +25,16 @@ const LayoutContext = createContext<{
   remember: RefObject<(() => void) | null>;
 } | null>(null);
 
-export function LiveLayout({ children }: { children: ReactNode }) {
+export function LiveLayout({
+  children,
+  persist = true,
+}: {
+  children: ReactNode;
+  persist?: boolean;
+}) {
   const [layout, setLayout] = useState<Layout>(() => {
     try {
-      return localStorage.getItem(preference) === "inline"
+      return persist && localStorage.getItem(preference) === "inline"
         ? "inline"
         : "columns";
     } catch {
@@ -40,6 +46,7 @@ export function LiveLayout({ children }: { children: ReactNode }) {
     if (layout === next) return;
     remember.current?.();
     setLayout(next);
+    if (!persist) return;
     try {
       localStorage.setItem(preference, next);
     } catch {

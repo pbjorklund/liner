@@ -46,18 +46,11 @@
             <a class="cta" href="#reader">Browse screenshots</a>
           </div>
         </div>
-        <div class="try-reader">
-          <iframe
-            class="phone-frame"
-            src="android.html"
-            title="Interactive Android reader"
-            aria-describedby="preview-hint"
-          ></iframe>
-          <p id="preview-hint">
-            Try the silent Android preview. Tap a line to jump to it, or scroll
-            to pause.
-          </p>
-        </div>
+        <iframe
+          class="reader-frame"
+          src="android.html"
+          title="Interactive Liner preview"
+        ></iframe>
       </section>
       <section class="reader" id="reader" aria-labelledby="reader-title">
         <div class="wrap">
@@ -166,30 +159,31 @@
           <h2 id="get-title">Get Liner</h2>
         </div>
         <div class="access">
-          <p>
-            On Linux x64 and Windows x64, follow Spotify or a browser tab
-            without an extension. Linux also supports
-            <a href="https://github.com/lullabyX/sone">SONE</a>. On macOS and
-            Linux ARM64, read at your own pace in the standalone reader.
-          </p>
-          <p>
-            On Android, grant notification access so Liner can read the song and
-            position from your player. With Genius connected, Liner opens clear
-            matches automatically.
-          </p>
-          <p>You can read a local file without an account on any platform.</p>
+          <p>Catch the references you missed in songs you know by heart.</p>
           <div class="downloads">
             <a
               class="cta"
               href="https://github.com/pbjorklund/liner/releases/tag/v0.3.0"
-              >Desktop 0.3.0 <span aria-hidden="true">↗</span></a
+              >View desktop downloads <span aria-hidden="true">↗</span></a
             >
             <a
               class="cta"
               href="https://github.com/pbjorklund/liner/releases/download/v0.3.0/Liner-0.3.0-android-debug.apk"
-              >Android 0.3.0 <span aria-hidden="true">↗</span></a
+              >Download Android APK <span aria-hidden="true">↗</span></a
             >
           </div>
+          <details>
+            <summary>Which devices support live lyrics?</summary>
+            <p>
+              Liner follows playback on Windows x64, Linux x64 and Android. On
+              Android, it uses notification access to read the song title and
+              playback position.
+            </p>
+            <p>
+              On macOS and Linux ARM64, you can read at your own pace. On any
+              device, you can open a local lyrics file without an account.
+            </p>
+          </details>
           <small
             >Source code under the
             <a href="https://github.com/pbjorklund/liner/blob/main/LICENSE"

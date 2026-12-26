@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium, devices } from "playwright-core";
 import { preview } from "vite";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { packagePages } from "../scripts/package-pages.mjs";
 
 const { version } = JSON.parse(await readFile("package.json", "utf8"));
 
@@ -13,7 +16,7 @@ async function checkTouch(browser, base) {
   });
   page.setDefaultTimeout(4500);
   await page.goto(base);
-  const phone = page.frameLocator(".phone-frame");
+  const phone = page.frameLocator(".reader-frame");
   const frame = phone.locator(".excerpt");
   const note = phone.locator("details").first();
   await note.locator("summary").tap();
@@ -50,7 +53,7 @@ async function checkTouch(browser, base) {
     await swipe();
     await page
       .frames()
-      .find((f) => f.url().endsWith("android.html"))
+      .find((f) => new URL(f.url()).pathname.endsWith("/android.html"))
       .waitForFunction(() => window.scrollSettled);
     await phone.getByRole("button", { name: "Play", exact: true }).waitFor();
     atEnd = await frame.evaluate(
@@ -68,12 +71,12 @@ async function checkTouch(browser, base) {
 }
 
 async function verifyPhone(page) {
-  const phone = page.frameLocator(".phone-frame");
+  const phone = page.frameLocator(".reader-frame");
   const pane = phone.getByRole("region", { name: "Song excerpt" });
   const play = phone.getByRole("button", { name: "Play", exact: true });
   const pause = phone.getByRole("button", { name: "Pause" });
   await play.waitFor(); // Reduced motion starts paused.
-  assert.ok(await page.locator(".intro .phone-frame").isVisible());
+  assert.ok(await page.locator(".intro .reader-frame").isVisible());
   assert.equal(await phone.locator("details[open]").count(), 6);
   await phone.getByText("Collapse all").click();
   assert.equal(await phone.locator("details[open]").count(), 0);
@@ -81,6 +84,27 @@ async function verifyPhone(page) {
   await phone.locator(".line").nth(1).click();
   assert.equal(await phone.locator(".row.live").getAttribute("data-line"), "1");
   const slider = phone.getByRole("slider");
+  const layout = phone.getByRole("group", { name: "Preview layout" });
+  await layout.getByText("Desktop").click();
+  assert.equal(
+    await phone.locator(".spread .row.live").getAttribute("data-line"),
+    "1",
+  );
+  await phone.getByRole("button", { name: "Footnote 1", exact: true }).click();
+  await phone.locator(".note.pinned").waitFor();
+  await phone.getByText("Resume live").click();
+  await layout.getByText("TV").click();
+  assert.equal(await slider.inputValue(), "4000");
+  await phone.getByRole("button", { name: "Next" }).click();
+  await phone.getByText("Resume live").click();
+  await slider.press("ArrowRight");
+  assert.ok(Number(await slider.inputValue()) > 4000);
+  await layout.getByText("Android").click();
+  assert.equal(
+    await phone.locator(".excerpt .row.live").getAttribute("data-line"),
+    "1",
+  );
+  await play.waitFor();
   await slider.press("End");
   await phone.locator('.row.live[data-line="17"]').waitFor();
   assert.ok(await pane.evaluate((el) => el.scrollTop > 0));
@@ -103,13 +127,20 @@ async function verifyPhone(page) {
 }
 
 test("GitHub Pages: self-contained sleeve, reader gallery and access link under /liner/", async (t) => {
+  const temp = await mkdtemp(join(tmpdir(), "liner-pages-"));
+  const outDir = join(temp, "site");
+  const revision = "a".repeat(40);
+  await packagePages(outDir, revision);
   const server = await preview({
     configFile: false,
     base: "/liner/",
-    build: { outDir: "site" },
+    build: { outDir },
     preview: { host: "127.0.0.1", port: 0, open: false },
   });
-  t.after(() => server.close());
+  t.after(async () => {
+    await server.close();
+    await rm(temp, { recursive: true, force: true });
+  });
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM || "/usr/sbin/chromium",
   });
@@ -124,7 +155,16 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
   });
   const base = server.resolvedUrls.local[0];
   await page.route("**/*", (route) => {
-    if (route.request().url().startsWith(base)) return route.continue();
+    const url = new URL(route.request().url());
+    // Simulate a browser with unusable scripts and styles at the old URLs.
+    if (
+      /\.(js|css|html)$/.test(url.pathname) &&
+      url.searchParams.get("v") !== revision
+    ) {
+      errors.push("Unversioned asset: " + url);
+      return route.abort();
+    }
+    if (url.href.startsWith(base)) return route.continue();
     errors.push(route.request().url());
     return route.abort();
   });
@@ -152,7 +192,7 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
       range.selectNodeContents(el);
       return range.getBoundingClientRect().toJSON();
     });
-    const phone = await page.locator(".intro .phone-frame").boundingBox();
+    const phone = await page.locator(".intro .reader-frame").boundingBox();
     assert.ok(
       headline.x + headline.width < phone.x ||
         headline.y + headline.height < phone.y,
@@ -218,14 +258,18 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
       assert.equal(await link.getAttribute("href"), url);
       assert.ok(await link.isVisible());
     }
-    for (const [platform, path] of [
-      ["Desktop", "tag/v" + version],
+    const support = page.locator("#get details");
+    await support.locator("summary").click();
+    assert.ok(await support.getByText(/On macOS/).isVisible());
+    await support.locator("summary").click();
+    for (const [name, path] of [
+      ["View desktop downloads", "tag/v" + version],
       [
-        "Android",
+        "Download Android APK",
         "download/v" + version + "/Liner-" + version + "-android-debug.apk",
       ],
     ]) {
-      const link = page.getByRole("link", { name: platform + " " + version });
+      const link = page.getByRole("link", { name, exact: true });
       assert.equal(
         await link.getAttribute("href"),
         "https://github.com/pbjorklund/liner/releases/" + path,
@@ -240,7 +284,7 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
   local.on("requestfailed", (request) => errors.push(request.url()));
   await local.goto(new URL("../site/index.html", import.meta.url).href);
   await local.evaluate(() => document.fonts.ready);
-  const live = local.frameLocator(".phone-frame");
+  const live = local.frameLocator(".reader-frame");
   await live.getByRole("button", { name: "Pause" }).waitFor();
   await live.locator('.row.live[data-line="1"]').waitFor({ timeout: 8000 });
   assert.deepEqual(

@@ -1,6 +1,6 @@
 # Liner website
 
-Run `npm ci` and `npm run build:site`, then open `site/index.html` for a local preview. The page uses relative paths and local fonts, so it works at a domain root or under `/liner/`. The Android preview uses the app's mobile reader and a silent clock. Run `npm run build:site` again after changing the reader or the example song. The manual Pages workflow builds the preview before uploading `site/`.
+Run `npm ci` and `npm run build:site`, then open `site/index.html` for a local preview. The page uses relative paths and local fonts, so it works at a domain root or under `/liner/`. The preview uses the app's Android, desktop and TV readers with a shared silent clock. Run `npm run build:site` again after changing the reader or the example song. The manual Pages workflow builds the preview before uploading `site/`.
 
 ## Check the page
 

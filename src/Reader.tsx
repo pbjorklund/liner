@@ -181,7 +181,7 @@ export function Reader(props: React.ComponentProps<typeof DesktopReader>) {
   if (compact && !props.children) return <MobileReader {...props} />;
   return <DesktopReader {...props} />;
 }
-function DesktopReader({
+export function DesktopReader({
   seek,
   offset,
   reading,

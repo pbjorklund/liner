@@ -112,10 +112,8 @@
     width: 32px;
     line-height: 32px;
   }
-  .phone-frame {
-    margin-top: 36px;
-    border-width: 5px;
-    border-radius: 21px;
+  .reader-frame {
+    margin-top: 24px;
   }
   .get h2 {
     font-size: 14vw;

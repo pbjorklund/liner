@@ -1,13 +1,54 @@
-main.phone.preview {
+body {
+  background: transparent;
+}
+#preview {
+  height: 100dvh;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  height: 100dvh;
+  gap: 16px;
+  padding: 2px;
+}
+.layouts {
+  display: flex;
+  justify-content: center;
+  gap: clamp(14px, 5vw, 36px);
+}
+.layouts button {
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #c3c2ca;
+  border-bottom: 2px solid transparent;
+}
+.layouts button[aria-pressed="true"] {
+  color: var(--lyric-live);
+  border-color: currentColor;
+  text-decoration: none;
+}
+main.preview,
+main.phone.preview {
+  display: flex;
+  flex-direction: column;
+  margin: 0 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   padding: 0;
+  overflow: hidden;
+  border: 5px solid #101014;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px #49494e;
+  background: var(--bg);
 }
 main.phone.preview:has(.row.live) {
   padding-bottom: 0;
 }
-.preview header {
+main.phone.preview {
+  max-width: 397px;
+  border-radius: 26px;
+}
+.transport {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
@@ -16,22 +57,24 @@ main.phone.preview:has(.row.live) {
   background: var(--surface);
   font-size: 12px;
 }
-.preview header button {
+.transport button {
   width: 42px;
+  height: 42px;
   justify-content: center;
   border-radius: 50%;
   background: var(--lyric-live);
   color: var(--surface);
 }
-.preview header svg {
+.transport svg {
   width: 20px;
   height: 20px;
   fill: currentColor;
 }
-.preview h1 {
+.transport h1 {
   font-size: 18px;
+  white-space: normal;
 }
-.preview header span {
+.transport span {
   font-variant-numeric: tabular-nums;
 }
 .preview input[type="range"] {
@@ -41,6 +84,7 @@ main.phone.preview:has(.row.live) {
   margin: 0;
   padding: 0;
   height: 32px;
+  width: 100%;
 }
 .excerpt {
   padding-inline: 16px;
@@ -53,6 +97,68 @@ main.phone.preview:has(.row.live) {
 }
 .excerpt .line {
   min-height: 0;
+}
+.preview .spread {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  padding-inline: 10px;
+}
+.preview .insights {
+  overscroll-behavior: auto;
+}
+.preview .footnote-link {
+  display: block;
+}
+.preview .note header {
+  flex-wrap: wrap;
+}
+.preview .tv-stage {
+  --tv-small: 13px;
+  --tv-note: 17px;
+  --tv-soft: #b7b7c3;
+  --tv-action: var(--lyric-live);
+  background: #111116;
+  color: #f5f2e7;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+  padding: 14px;
+}
+.preview .tv-info:has(.tv-notes) {
+  display: flex;
+  padding: 0;
+}
+.preview .tv-notes nav {
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.preview .tv-notes nav span {
+  display: none;
+}
+.preview .tv-lyrics > div p {
+  font-size: clamp(19px, 4vw, 26px);
+}
+@media (min-width: 500px) {
+  .preview .tv-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+@media (max-width: 420px) {
+  .preview .spread {
+    gap: 4px;
+    padding-inline: 3px;
+  }
+  .preview .row {
+    padding-inline: 4px;
+  }
+  .preview .line {
+    overflow-wrap: anywhere;
+  }
+  .preview .tv-grid {
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .excerpt .line {
