@@ -156,4 +156,4 @@ The [capture script](scripts/shot.mjs) opens the built Linux companion, standalo
 
 ## License
 
-Liner is available under the [MIT License](LICENSE). The [website fonts](site/fonts/) have their own licenses. The [cover photograph](docs/pages.md#update-the-artwork) is in the public domain. The MIT license does not grant rights to third-party lyrics, annotations or album artwork.
+Liner is available under the [MIT + No Capture License (MITNC-1.1)](LICENSE). The [website fonts](site/fonts/) have their own licenses. The [cover photograph](docs/pages.md#update-the-artwork) is in the public domain. Liner's license does not grant rights to third-party lyrics, annotations or album artwork.

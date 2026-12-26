@@ -2,7 +2,7 @@
   "name": "liner",
   "version": "0.2.0",
   "private": true,
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
     "screenshots": "node scripts/shot.mjs",
