@@ -32,7 +32,7 @@ function sample(current: Session, previous?: Playing): Playing {
 // The subscription belongs to the reader, not the search screen. A resume
 // invalidates both an outstanding read and any lookup for the previous sample.
 export function useAndroidPlayback(call?: Call) {
-  const [state, set] = useState<Playback>({ ready: false });
+  const [state, set] = useState<Playback>({ ready: !call });
   useEffect(() => {
     if (!call) return;
     const request = call;
@@ -40,42 +40,51 @@ export function useAndroidPlayback(call?: Call) {
     let timer: number;
     let paused = false;
     let previous: Playing | undefined;
+    async function readSession(current: number) {
+      const session = await request<Session | null>(
+        "now_playing",
+        previous?.art ? "" : "with_art",
+      );
+      if (current !== generation) return;
+      previous = session?.title ? sample(session, previous) : undefined;
+      set({
+        access: true,
+        ready: true,
+        track: previous,
+        message: previous
+          ? undefined
+          : "No song available. Start playback in your music app.",
+      });
+    }
+    async function enabled(current: number) {
+      const access = await request<boolean>("now_playing_enabled");
+      if (current !== generation) return false;
+      if (!access) {
+        previous = undefined;
+        set({ access, ready: true });
+      }
+      return access;
+    }
+    function failed(current: number) {
+      if (current !== generation) return;
+      previous = undefined;
+      set({
+        ready: true,
+        message:
+          "Can't read playback yet. Check notification access for Liner now playing.",
+      });
+    }
     async function refresh() {
       clearTimeout(timer);
       const current = ++generation;
       if (paused || document.hidden) return;
       try {
-        const access = await request<boolean>("now_playing_enabled");
-        if (current !== generation) return;
-        if (!access) {
-          previous = undefined;
-          set({ access, ready: true });
-          return;
-        }
-        const session = await request<Session | null>(
-          "now_playing",
-          previous?.art ? "" : "with_art",
-        );
-        if (current !== generation) return;
-        previous = session?.title ? sample(session, previous) : undefined;
-        set({
-          access,
-          ready: true,
-          track: previous,
-          message: previous
-            ? undefined
-            : "No song available. Start playback in your music app.",
-        });
+        if (!(await enabled(current)) || current !== generation) return;
+        await readSession(current);
       } catch {
-        if (current !== generation) return;
-        previous = undefined;
-        set({
-          ready: true,
-          message:
-            "Can't read playback yet. Check notification access for Liner now playing.",
-        });
+        failed(current);
       }
-      timer = window.setTimeout(refresh, 500);
+      if (current === generation) timer = window.setTimeout(refresh, 500);
     }
     function visibility() {
       set((old) => ({ ...old, ready: false }));

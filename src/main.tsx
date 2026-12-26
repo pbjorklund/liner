@@ -1,18 +1,27 @@
 import { useGuide, SetupGuide } from "./SetupGuide.tsx";
-import { GeniusSettings, useGeniusAccount } from "./GeniusSettings.tsx";
-import { TitleBarSetting } from "./TitleBarSetting.tsx";
-import { useFolder } from "./useFolder.ts";
+import {
+  GeniusSettings,
+  useGeniusAccount,
+  openTokenSettings,
+} from "./GeniusSettings.tsx";
+import { SavedSongs } from "./SavedSongs.tsx";
+import {
+  LibrarySettings,
+  useLrcLibrary,
+  type Library,
+} from "./LibrarySettings.tsx";
+import { onCacheChange } from "./cacheEvents.ts";
 import { useSynced } from "./useSynced.ts";
 import { useTheme } from "./useTheme.ts";
-import { PlayerSetting, loadPlayer, savePlayer } from "./PlayerSetting.tsx";
-import { PlaybackClock } from "./playbackClock.ts";
-import { collection, importFiles, resolve } from "./library.ts";
+import { PlayerSetting } from "./PlayerSetting.tsx";
+import { useDesktopPlayback, type DesktopTrack } from "./useDesktopPlayback.ts";
+import { resolve } from "./library.ts";
 import { useEffect, useState, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { Mast } from "./Mast.tsx";
-import { FilePlus } from "lucide-react";
-import { reading, parseLrc, type Track } from "./timing.ts";
+import { SongActions } from "./SongActions.tsx";
+import { reading, parseLrc } from "./timing.ts";
 import { TrackOptions, ReadingControls } from "./TrackOptions.tsx";
 import { Insights } from "./Insights.tsx";
 import { songQuery } from "./songSearch.ts";
@@ -21,78 +30,42 @@ import { Reader } from "./Reader.tsx";
 import { LiveLayout } from "./LiveLayout.tsx";
 import "./style.css";
 import { TvProvider, TvSetting, TvDisplay } from "./TvMode.tsx";
-type Library = Awaited<ReturnType<typeof collection>>;
 function App() {
   useTheme();
-  const [library, setLibrary] = useState<Library>([]),
-    [libraryError, setLibraryError] = useState(""),
-    [busy, setBusy] = useState(true);
-  const [timerClock] = useState(() => new PlaybackClock());
-  async function load(files?: File[]) {
-    setBusy(true);
-    setLibraryError("");
-    try {
-      setLibrary(
-        await (files
-          ? files.length
-            ? importFiles(files)
-            : collection([])
-          : collection()),
-      );
-    } catch (err) {
-      setLibraryError(String(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-  useEffect(() => {
-    void load();
-  }, []);
-  const [track, setTrack] = useState<Track | null>(null),
-    [status, setStatus] = useState("Connecting…"),
-    [settings, setSettings] = useState(false),
-    [player, setPlayer] = useState(loadPlayer);
+  const [settings, setSettings] = useState(false);
+  const {
+    player,
+    choosePlayer,
+    track,
+    status,
+    followTab,
+    position,
+    saveError,
+  } = useDesktopPlayback();
   const account = useGeniusAccount(undefined, (ok) => {
     if (ok) setSettings(false);
   });
   const guide = useGuide(!account.saving, account.revision !== null);
-  const folder = useFolder(track?.id || track?.title || "");
-  const available = useMemo(() => {
-    const names = new Set(folder.files.map((item) => item.name));
-    return [...folder.files, ...library.filter((old) => !names.has(old.name))];
-  }, [folder.files, library]);
-  useEffect(() => {
-    let stopped = false,
-      timer: number;
-    async function poll() {
-      try {
-        const next = await invoke<Track | null>("playback", {
-          player: player.name || null,
-        });
-        if (next) timerClock.update(next, performance.now());
-        setTrack(next);
-        setStatus(
-          player.name
-            ? `Play a track in ${player.label}.`
-            : "Play a track in any player.",
-        );
-      } catch (e) {
-        setTrack(null);
-        setStatus(String(e));
-      }
-      if (!stopped) timer = window.setTimeout(poll, 150);
-    }
-    poll();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
-  }, [player]);
+  const recording =
+    track &&
+    JSON.stringify([
+      track.player,
+      track.session,
+      track.id,
+      track.artist,
+      track.title,
+      track.album,
+    ]);
+  const library = useLrcLibrary(recording);
   return (
     <main>
-      <SetupGuide guide={guide} account={account} />
+      <SetupGuide
+        guide={guide}
+        account={account}
+        openSettings={() => openTokenSettings(setSettings)}
+      />
       {!settings && account.error && <p role="alert">{account.error}</p>}
-      {folder.error && <p role="alert">{folder.error}</p>}
+      {library.folder.error && <p role="alert">{library.folder.error}</p>}
       {settings && (
         <div
           className="scrim"
@@ -129,95 +102,21 @@ function App() {
               Setup guide
             </button>
             <TvSetting close={() => setSettings(false)} />
-            <PlayerSetting
-              choice={player}
-              onChange={(next) => {
-                savePlayer(next);
-                setTrack(null);
-                setPlayer(next);
-              }}
-            />
-            <TitleBarSetting />
-            <section className="card">
-              <strong>Live folder · {folder.files.length} timed files</strong>
-              <p style={{ overflowWrap: "anywhere" }}>
-                {folder.path ||
-                  "Connect a local or mounted LRC folder once. Liner checks for changes on each track and every 15 seconds."}
-              </p>
-              <nav>
-                <button
-                  type="button"
-                  disabled={folder.busy}
-                  onClick={() => folder.select("choose")}
-                >
-                  {folder.path ? "Change folder" : "Connect folder"}
-                </button>
-                {folder.path && (
-                  <>
-                    <button type="button" onClick={folder.refresh}>
-                      Refresh
-                    </button>
-                    <button
-                      type="button"
-                      disabled={folder.busy}
-                      onClick={() => folder.select("disconnect")}
-                    >
-                      Disconnect folder
-                    </button>
-                  </>
-                )}
-              </nav>
-            </section>
-            <section className="card">
-              <strong>Synced library · {library.length} files</strong>
-              <p>
-                Import a folder once. Liner keeps a local copy of timed .lrc
-                files and matches by artist and title tags, Artist - Title.lrc
-                or TIDAL track ID. Importing again replaces the library.
-              </p>
-              <nav>
-                <label>
-                  {busy
-                    ? "Reading…"
-                    : library.length
-                      ? "Replace folder"
-                      : "Import folder"}
-                  <input
-                    type="file"
-                    multiple
-                    disabled={busy}
-                    ref={(el) => {
-                      el?.setAttribute("webkitdirectory", "");
-                    }}
-                    onChange={(e) => {
-                      const files = Array.from(e.target.files ?? []);
-                      if (files.length) void load(files);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
-                {library.length > 0 && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void load([])}
-                  >
-                    Forget library
-                  </button>
-                )}
-              </nav>
-              {libraryError && <p role="alert">{libraryError}</p>}
-            </section>
+            <PlayerSetting choice={player} onChange={choosePlayer} />
+            {saveError && <p role="alert">{saveError}</p>}
+            <LibrarySettings {...library} />
             <GeniusSettings account={account} />
+            <SavedSongs />
           </form>
         </div>
       )}
       {track ? (
         <Session
-          key={player.name + (track.id || track.artist + track.title)}
+          key={recording}
           track={track}
-          library={available}
-          timerClock={timerClock}
+          library={library.available}
+          lookupReady={guide.introduced && library.ready}
+          position={position}
           revision={account.revision}
           connect={() => setSettings(true)}
           player={player}
@@ -232,24 +131,117 @@ function App() {
             status={player.name ? `Waiting · ${player.label}` : "Waiting"}
             settings={() => setSettings(true)}
           />
-          <p className="empty">{status}</p>
+          <div className="empty">
+            <p role="status">{status}</p>
+            {followTab && (
+              <button onClick={followTab}>Follow current tab</button>
+            )}
+          </div>
         </>
       )}
     </main>
   );
 }
+function missingLyrics(
+  synced: ReturnType<typeof useSynced>,
+  track: DesktopTrack,
+  revision: number | null,
+) {
+  if (!track.artist)
+    return "The player didn't share an artist. Add a local LRC file in Track options.";
+  const explanation =
+    synced.state === "error"
+      ? synced.message
+      : "No synced lyrics are available. You can still read the annotations below or add a local LRC file.";
+  return (
+    <>
+      {explanation}
+      {revision === null && " Connect Genius to load annotations."}
+    </>
+  );
+}
+function lyricsPlaceholder({
+  synced,
+  track,
+  revision,
+  connect,
+  hasLyrics,
+  hasNotes,
+}: {
+  synced: ReturnType<typeof useSynced>;
+  track: DesktopTrack;
+  revision: number | null;
+  connect: () => void;
+  hasLyrics: boolean;
+  hasNotes: boolean;
+}) {
+  if (hasLyrics) return null;
+  if (synced.state === "loading")
+    return (
+      <div className="lines" aria-busy="true">
+        <div className="skeleton" aria-label="Looking up synced lyrics">
+          {[92, 68, 84, 55, 78].map((w) => (
+            <i key={w} style={{ width: w + "%" }} />
+          ))}
+        </div>
+      </div>
+    );
+  if (hasNotes) return null;
+  return (
+    <section className="empty">
+      <h2>No synced lyrics yet</h2>
+      <p>{missingLyrics(synced, track, revision)}</p>
+      {synced.state === "error" && (
+        <button onClick={synced.retry}>Retry lyrics</button>
+      )}
+      <button onClick={connect}>Library settings</button>
+    </section>
+  );
+}
+function ReaderNotices({
+  problem,
+  message,
+  retry,
+  cleared,
+  reload,
+}: {
+  problem: string;
+  message: string;
+  retry: () => void;
+  cleared: boolean;
+  reload: () => void;
+}) {
+  return (
+    <>
+      {problem && <p role="alert">{problem}</p>}
+      {cleared && (
+        <div className="bar">
+          <button onClick={reload}>Reload this song</button>
+        </div>
+      )}
+      {message && (
+        <div className="bar">
+          {message}
+          {!message.endsWith("…") && <button onClick={retry}>Retry</button>}
+        </div>
+      )}
+    </>
+  );
+}
 function Session({
   track,
   library,
-  timerClock,
+  lookupReady,
+  position,
   revision,
   connect,
   player,
 }: {
   player: { name: string; label: string };
-  track: Track;
+  track: DesktopTrack;
   library: Library;
-  timerClock: PlaybackClock;
+  lookupReady: boolean;
+  position?: number;
   revision: number | null;
   connect: () => void;
 }) {
@@ -260,7 +252,15 @@ function Session({
     () => resolve(track, library),
     [library, track.id, track.title, track.album, track.artist, track.duration],
   );
-  const synced = useSynced(track, matchFile, Boolean(manual));
+  const [cleared, setCleared] = useState(false);
+  useEffect(
+    () =>
+      onCacheChange((change) => {
+        if (change === "songs") setCleared(true);
+      }),
+    [],
+  );
+  const synced = useSynced(track, matchFile, !!manual || cleared, lookupReady);
   const source = manual || synced.source;
   const [offset, setOffset] = useState(
     () => Number(localStorage.getItem(key + ":offset")) || 0,
@@ -275,25 +275,16 @@ function Session({
   }
   const [problem, setProblem] = useState("");
   const [mode, setMode] = useState<"live" | "all">("live");
-  const {
-    hits,
-    choose,
-    setChoose,
-    context,
-    song,
-    notes,
-    message,
-    select,
-    retry,
-  } = useSongContext(track, key, revision);
+  const choices = useSongContext(track, key, cleared ? null : revision);
+  const { context, song, notes, message, retry } = choices;
   const model = useMemo(() => reading(source ?? "", notes), [source, notes]);
   const query = songQuery(track);
   async function seek(at: number) {
     setProblem("");
     try {
       await invoke("seek", {
-        player: track.player || player.name || null,
-        trackId: track.id,
+        player: track.player,
+        seekKey: track.seekKey,
         positionMs: Math.max(0, at + offset),
       });
       return true;
@@ -337,58 +328,29 @@ function Session({
       />
       <header className="track-header">
         <Insights
-          position={timerClock.read(performance.now())}
+          position={position}
           key={song?.id}
           context={context}
           revision={revision}
           track={track}
         />
         <TrackOptions>
-          <nav className="actions utility">
-            <label className="ghost">
-              <FilePlus />
-              {source ? "Replace LRC" : "Add LRC"}
-              <input
-                type="file"
-                accept=".lrc"
-                onChange={(e) => {
-                  attach(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-            {manual && (
-              <button
-                onClick={() => {
-                  localStorage.removeItem(key);
-                  setSource("");
-                  adjust(0);
-                }}
-              >
-                Remove
-              </button>
-            )}
-            {revision === null ? (
-              <button className="ghost" data-close onClick={connect}>
-                Connect Genius
-              </button>
-            ) : (
-              hits.length > 0 && (
-                <button className="ghost" onClick={() => setChoose(!choose)}>
-                  {song ? "Change match" : "Choose song"}
-                </button>
-              )
-            )}
-          </nav>
-          {choose && hits.length > 0 && (
-            <aside>
-              {hits.map((h) => (
-                <button key={h.id} onClick={() => select(h)}>
-                  {h.title} · {h.artist}
-                </button>
-              ))}
-            </aside>
-          )}
+          <SongActions
+            source={source}
+            attach={attach}
+            connected={revision !== null}
+            connect={connect}
+            choices={choices}
+            remove={
+              manual
+                ? () => {
+                    localStorage.removeItem(key);
+                    setSource("");
+                    adjust(0);
+                  }
+                : undefined
+            }
+          />
           <ReadingControls
             source={source}
             manual={manual}
@@ -402,19 +364,19 @@ function Session({
           />
         </TrackOptions>
       </header>
-      {problem && <p role="alert">{problem}</p>}
-      {message && (
-        <div className="bar">
-          {message}
-          {!message.endsWith("…") && <button onClick={retry}>Retry</button>}
-        </div>
-      )}
+      <ReaderNotices
+        problem={problem}
+        message={message}
+        retry={retry}
+        cleared={cleared}
+        reload={() => setCleared(false)}
+      />
       <TvDisplay
         player={track.source || player.label}
         key={"tv:" + source}
         track={track}
         model={model}
-        position={timerClock.read(performance.now())}
+        position={position}
         offset={offset}
         message={message}
       />
@@ -422,39 +384,18 @@ function Session({
         key={source || "empty"}
         reading={model}
         allNotes={model.ordered.length > 0 && (!source || mode === "all")}
-        position={timerClock.read(performance.now()) - offset}
+        position={position === undefined ? undefined : position - offset}
         seek={seek}
         offset={offset}
       >
-        {synced.state === "loading" && !source ? (
-          <div className="lines" aria-busy="true">
-            <div className="skeleton" aria-label="Looking up synced lyrics">
-              {[92, 68, 84, 55, 78].map((w) => (
-                <i key={w} style={{ width: w + "%" }} />
-              ))}
-            </div>
-          </div>
-        ) : source || notes.length ? null : (
-          <section className="empty">
-            {!source && (
-              <>
-                <h2>No synced lyrics yet</h2>
-                <p>
-                  {synced.state === "loading"
-                    ? "Looking up synced lyrics…"
-                    : synced.state === "error"
-                      ? synced.message
-                      : "No synced lyrics are available for this track from LRCLIB or your connected folder. You can still read the annotations below, or add this track’s .lrc file."}
-                  {revision === null && " Connect Genius to load annotations."}
-                </p>
-                {synced.state === "error" && (
-                  <button onClick={synced.retry}>Retry lyrics</button>
-                )}
-                <button onClick={connect}>Library settings</button>
-              </>
-            )}
-          </section>
-        )}
+        {lyricsPlaceholder({
+          synced,
+          track,
+          revision,
+          connect,
+          hasLyrics: !!source,
+          hasNotes: !!notes.length,
+        })}
       </Reader>
     </LiveLayout>
   );

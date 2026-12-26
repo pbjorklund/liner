@@ -40,6 +40,9 @@ function installFixture({ track, notes, song, album, lrc }) {
   const replies = {
     connected: true,
     sign_in_ready: false,
+    now_playing_enabled: true,
+    now_playing: null,
+    tracks: [],
     notes,
     song,
     album,

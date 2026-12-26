@@ -7,6 +7,12 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import {
+  anchor,
+  restore,
+  useBrowseAnchor,
+  type Place,
+} from "./browseAnchor.ts";
 import { useCompact } from "./MobileReader.tsx";
 import { scrollHandlers, useFollow } from "./useFollow.ts";
 import type { Reading } from "./timing.ts";
@@ -68,35 +74,6 @@ export function LayoutChoice() {
   );
 }
 
-type Place = { line: number; note?: string; fraction: number };
-function readingPoint(pane: HTMLElement) {
-  return pane.getBoundingClientRect().top + pane.clientHeight / 4;
-}
-
-// A line number alone loses the reader's place midway through a long note.
-function anchor(pane: HTMLElement): Place | undefined {
-  const point = readingPoint(pane);
-  const nodes = pane.querySelectorAll<HTMLElement>(
-    ".row[data-line], [data-credit]",
-  );
-  for (const node of nodes) {
-    const rect = node.getBoundingClientRect();
-    if (rect.bottom < point) continue;
-    return {
-      line: Number(node.dataset.line ?? node.dataset.start),
-      note: node.dataset.credit,
-      fraction: Math.max(0, (point - rect.top) / Math.max(1, rect.height)),
-    };
-  }
-}
-
-function restore(pane: HTMLElement | null, selector: string, fraction: number) {
-  const node = pane?.querySelector<HTMLElement>(selector);
-  if (!pane || !node) return;
-  const rect = node.getBoundingClientRect();
-  pane.scrollTop += rect.top + rect.height * fraction - readingPoint(pane);
-}
-
 function restorePlace(
   place: Place,
   doc: HTMLElement | null,
@@ -117,39 +94,6 @@ function restorePlace(
   }
   restore(lines, row, place.note ? 0.5 : place.fraction);
   if (id !== undefined) restore(notes, credit, place.note ? place.fraction : 0);
-}
-
-// Capture the visible credit before any background update changes row heights.
-function useBrowseAnchor(
-  pane: RefObject<HTMLElement | null>,
-  held: boolean,
-  reading: Reading,
-) {
-  const saved = useRef<Place | undefined>(undefined);
-  useLayoutEffect(() => {
-    const el = pane.current;
-    if (!held || !el) {
-      saved.current = undefined;
-      return;
-    }
-    const previous = saved.current;
-    if (previous?.note) {
-      const selector = '[data-credit="' + previous.note + '"]';
-      const exact = selector + '[data-start="' + previous.line + '"]';
-      restore(
-        el,
-        el.querySelector(exact) ? exact : selector,
-        previous.fraction,
-      );
-    } else if (previous)
-      restore(el, '.row[data-line="' + previous.line + '"]', previous.fraction);
-    function record() {
-      if (el) saved.current = anchor(el);
-    }
-    record();
-    el.addEventListener("scroll", record, { passive: true });
-    return () => el.removeEventListener("scroll", record);
-  }, [held, reading, pane]);
 }
 
 type Pane = "lyrics" | "notes" | "document";
@@ -178,14 +122,14 @@ export function useLivePanes(
       notes: old.notes || pane !== "lyrics",
     }));
   }
+  function readingPane() {
+    if (inline) return doc.current;
+    return last.current === "notes" ? rail.current : container.current;
+  }
   useLayoutEffect(() => {
     remember.current = () => {
       if (!browsing) return;
-      const pane = inline
-        ? doc.current
-        : last.current === "notes"
-          ? rail.current
-          : container.current;
+      const pane = readingPane();
       pending.current = pane ? anchor(pane) : undefined;
       if (pending.current) {
         last.current = pending.current.note ? "notes" : "lyrics";

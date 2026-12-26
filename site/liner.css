@@ -334,6 +334,11 @@ figure small,
 .access p {
   margin: 0 0 24px;
 }
+.downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
 .access small {
   margin-top: 13px;
   color: #9a978d;

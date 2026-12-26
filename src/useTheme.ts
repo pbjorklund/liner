@@ -4,6 +4,7 @@ import { useEffect } from "react";
 // Liner follows the live Omarchy theme so it belongs on the desktop it runs on.
 export function useTheme() {
   useEffect(() => {
+    if (window.linerWindows) return;
     let stopped = false;
     let timer: number;
     async function tick() {

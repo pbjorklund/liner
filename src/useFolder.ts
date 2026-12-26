@@ -8,8 +8,10 @@ export function useFolder(track: string) {
   const [path, setPath] = useState<string | null>(null),
     [files, setFiles] = useState<FileEntry[]>([]),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(true),
+    [busy, setBusy] = useState(!window.linerWindows),
+    [scanned, setScanned] = useState<string>(),
     [revision, refresh] = useState(0);
+  const scanKey = JSON.stringify([track, path, revision]);
   const cache = useRef(
     new Map<string, { version: string; item?: FileEntry }>(),
   );
@@ -31,12 +33,29 @@ export function useFolder(track: string) {
     }
   }
   useEffect(() => {
-    void select("get");
+    if (!window.linerWindows) void select("get");
   }, []);
   useEffect(() => {
     if (!path) return;
     let stopped = false;
     let timer: number;
+    function updateFiles(rows: Scan) {
+      const next = new Map<string, { version: string; item?: FileEntry }>();
+      let changed = false;
+      for (const [name, [version, text]] of Object.entries(rows)) {
+        const item =
+          text === null ? cache.current.get(name)?.item : entry(name, text);
+        if (text !== null) changed = true;
+        next.set(name, { version, item });
+      }
+      if (changed || next.size !== cache.current.size)
+        setFiles(
+          Array.from(next.values()).flatMap((row) =>
+            row.item ? [row.item] : [],
+          ),
+        );
+      cache.current = next;
+    }
     async function scan() {
       try {
         const known = Object.fromEntries(
@@ -44,21 +63,7 @@ export function useFolder(track: string) {
         );
         const rows = await invoke<Scan>("scan_folder", { known });
         if (stopped) return;
-        const next = new Map<string, { version: string; item?: FileEntry }>();
-        let changed = false;
-        for (const [name, [version, text]] of Object.entries(rows)) {
-          const item =
-            text === null ? cache.current.get(name)?.item : entry(name, text);
-          if (text !== null) changed = true;
-          next.set(name, { version, item });
-        }
-        if (changed || next.size !== cache.current.size)
-          setFiles(
-            Array.from(next.values()).flatMap((row) =>
-              row.item ? [row.item] : [],
-            ),
-          );
-        cache.current = next;
+        updateFiles(rows);
         setError("");
       } catch (e) {
         if (!stopped) {
@@ -67,15 +72,19 @@ export function useFolder(track: string) {
           setError(String(e));
         }
       }
-      if (!stopped) timer = window.setTimeout(scan, 15000);
+      if (!stopped) {
+        setScanned(scanKey);
+        timer = window.setTimeout(scan, 15000);
+      }
     }
     timer = window.setTimeout(scan, 250);
     return () => {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [track, path, revision]);
+  }, [scanKey, path]);
   return {
+    ready: !busy && (!path || scanned === scanKey),
     path,
     files,
     error,

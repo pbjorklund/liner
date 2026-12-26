@@ -22,8 +22,22 @@ export function entry(name: string, source: string): Entry | undefined {
     title: normalize(tag("ti")),
     album: normalize(tag("al")),
     length: (minutes * 60 + seconds) * 1000 || 0,
-    end: lines.at(-1)!.at,
+    end: lines.findLast((line) => line.at !== undefined)?.at ?? 0,
   };
+}
+function conflicts(
+  item: Entry,
+  duration: number,
+  title: string,
+  artists: string[],
+) {
+  if (item.artist && !artists.includes(item.artist)) return true;
+  if (item.title && item.title !== title) return true;
+  if (!duration) return false;
+  return (
+    item.end > duration + 2500 ||
+    (item.length > 0 && Math.abs(item.length - duration) > 2500)
+  );
 }
 export function resolve(track: Track, entries: Entry[]) {
   const title = normalize(track.title);
@@ -38,17 +52,7 @@ export function resolve(track: Track, entries: Entry[]) {
       const file = parts.pop()!.replace(/\.lrc$/i, "");
       if (id && (file === id || file === "tidal-" + id))
         return { item, score: 10 };
-      if (
-        track.duration &&
-        (item.end > track.duration + 2500 ||
-          (item.length && Math.abs(item.length - track.duration) > 2500))
-      )
-        return;
-      if (
-        (item.artist && !artists.includes(item.artist)) ||
-        (item.title && item.title !== title)
-      )
-        return;
+      if (conflicts(item, track.duration, title, artists)) return;
       const stem = normalize(file.replace(/^\d{1,3}[. -]+/, ""));
       const byName = artists.some(
         (a) => normalize(file) === a + " " + title || stem === a + " " + title,

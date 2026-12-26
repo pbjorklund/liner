@@ -12,7 +12,7 @@ export function NowPlaying({
 }: {
   songDate?: string;
   track: Track;
-  position: number;
+  position?: number;
 }) {
   return (
     <div className="song">
@@ -37,18 +37,26 @@ export function NowPlaying({
           </span>
           <ReleaseDate date={songDate?.trim() || track.date} />
         </p>
-        <div className="time">
-          <span>{clock(position)}</span>
-          <div>
-            <i
-              style={{
-                width:
-                  ((position / (track.duration || 1)) * 100).toFixed(1) + "%",
-              }}
-            />
+        {position === undefined ? (
+          <small>Playback position unavailable</small>
+        ) : (
+          <div className="time">
+            <span>{clock(position)}</span>
+            {track.duration > 0 && (
+              <>
+                <div>
+                  <i
+                    style={{
+                      width:
+                        ((position / track.duration) * 100).toFixed(1) + "%",
+                    }}
+                  />
+                </div>
+                <span>{clock(track.duration)}</span>
+              </>
+            )}
           </div>
-          <span>{clock(track.duration)}</span>
-        </div>
+        )}
       </div>
     </div>
   );

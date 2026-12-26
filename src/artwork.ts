@@ -1,14 +1,24 @@
 import { normalize } from "./timing.ts";
 
+type Credit = { name: string; joinphrase?: string };
 type Group = {
   id: string;
   title: string;
   "primary-type"?: string;
-  "artist-credit": { name: string }[];
+  "artist-credit": Credit[];
   releases?: { id: string; title: string }[];
 };
-type Release = {
+export type Release = {
   id: string;
+  title?: string;
+  status?: string;
+  "artist-credit"?: Credit[];
+  relations?: {
+    type: string;
+    ended?: boolean;
+    "target-type": string;
+    url?: { resource: string };
+  }[];
   date?: string;
   country?: string;
   disambiguation?: string;
@@ -24,6 +34,8 @@ type Scan = {
 };
 type Listing = {
   "release-groups"?: Group[];
+  "release-count"?: number;
+  count?: number;
   releases?: Release[];
   images?: Scan[];
 };
@@ -60,10 +72,33 @@ function edition(row: Release): Edition {
     count: row["cover-art-archive"]?.count ?? 0,
   };
 }
-export async function releases(
+export function artworkError(error: unknown, scans = false) {
+  const service = scans ? "Cover Art Archive" : "MusicBrainz";
+  const message = String(error);
+  const status = /HTTP (\d{3})\b/.exec(message)?.[1];
+  const delay = /retry after: (\d{1,6})\b/i.exec(message)?.[1];
+  const retry =
+    delay && Number(delay) > 0
+      ? "Try again in " + Number(delay) + " s."
+      : "Try again later.";
+  if (status === "429") return service + " rate limit reached. " + retry;
+  if (status === "503")
+    return service + " is busy or temporarily unavailable. " + retry;
+  if (status) return service + " returned HTTP " + status + ". " + retry;
+  if (/timeout|timed out/i.test(message))
+    return service + " took too long to respond. Try again.";
+  if (/secure|TLS/i.test(message))
+    return "Could not make a secure connection to " + service + ".";
+  if (/network|reach|offline|connect/i.test(message))
+    return "Cannot reach " + service + ". Check your connection.";
+  return "Could not read the response from " + service + ". Try again.";
+}
+
+export async function matchingGroups(
   request: RequestArt,
   artist: string,
   album: string,
+  complete = false,
 ) {
   const title = normalize(album),
     name = normalize(artist.split(", ")[0]);
@@ -72,7 +107,8 @@ export async function releases(
     "groups",
     `releasegroup:"${title}" AND artist:"${name}"`,
   );
-  const groups =
+  if (complete && hits?.count !== hits?.["release-groups"]?.length) return [];
+  return (
     hits?.["release-groups"]?.filter(
       (g) =>
         normalize(g.title) === title &&
@@ -81,7 +117,17 @@ export async function releases(
             normalize(a.name) === name ||
             normalize(a.name) === normalize(artist),
         ),
-    ) ?? [];
+    ) ?? []
+  );
+}
+export async function releases(
+  request: RequestArt,
+  artist: string,
+  album: string,
+  partial?: (err: unknown) => void,
+) {
+  const groups = await matchingGroups(request, artist, album);
+  const title = normalize(album);
   const group = groups.find((g) => g["primary-type"] === "Album") ?? groups[0];
   if (!group) return [];
   let data: Listing | null;
@@ -93,6 +139,7 @@ export async function releases(
       (r) => normalize(r.title) === title,
     );
     if (!candidates?.length) throw error;
+    partial?.(error);
     return candidates.map((row) =>
       edition({ id: row.id, disambiguation: "Edition" }),
     );

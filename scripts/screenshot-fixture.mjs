@@ -79,6 +79,11 @@ const release = "10000000-0000-4000-8000-000000000001";
 export const example = {
   track: {
     id: "night-service",
+    source: "SONE",
+    player: "org.mpris.MediaPlayer2.io.github.lullabyX.sone",
+    session: null,
+    seekKey: "fixture",
+    positionKnown: true,
     title: "Half Past Two",
     artist,
     album,

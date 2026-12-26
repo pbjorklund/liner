@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from "lucide-react";
 import {
+  artworkError,
   largeCover,
   releases,
   scanPages,
@@ -31,29 +32,39 @@ function useScans(
     [id, setId] = useState(""),
     [pages, setPages] = useState<Page[]>([]),
     [status, setStatus] = useState(""),
+    [partial, setPartial] = useState(""),
+    [failed, setFailed] = useState(false),
     [attempt, retry] = useState(0);
   useEffect(() => {
     if (!active || manual) return;
     let live = true;
     setStatus("Looking for physical editions…");
-    releases(request, artist, album)
+    setPartial("");
+    setFailed(false);
+    releases(request, artist, album, (error) => {
+      if (live)
+        setPartial(artworkError(error) + " Showing the editions found so far.");
+    })
       .then((rows) => {
         if (!live) return;
         setEditions(rows);
         setId(rows[0]?.id ?? "");
         if (!rows.length) setStatus("No matching scans found.");
       })
-      .catch(() => {
-        if (live) setStatus("Could not reach MusicBrainz.");
+      .catch((error) => {
+        if (!live) return;
+        setFailed(true);
+        setStatus(artworkError(error));
       });
     return () => {
       live = false;
     };
   }, [artist, album, request, active, attempt, manual]);
   useEffect(() => {
-    if (!id) return;
+    if (!id || !active) return;
     let live = true;
     setStatus("Loading artwork…");
+    setFailed(false);
     request("images", id)
       .then((data) => {
         if (!live) return;
@@ -65,13 +76,15 @@ function useScans(
             : "No approved scans for this edition.",
         );
       })
-      .catch(() => {
-        if (live) setStatus("Could not load scans.");
+      .catch((error) => {
+        if (!live) return;
+        setFailed(true);
+        setStatus(artworkError(error, true));
       });
     return () => {
       live = false;
     };
-  }, [id, reload]);
+  }, [id, reload, active, request]);
   function choose(value: string) {
     setPages([]);
     setId(value);
@@ -81,10 +94,13 @@ function useScans(
     editions,
     pages,
     status,
-    choose,
     manual,
+    partial,
+    failed,
+    choose,
     direct: (value: string) => {
       setManual(true);
+      setPartial("");
       if (value === id) setReload((n) => n + 1);
       choose(value);
     },
@@ -93,7 +109,45 @@ function useScans(
       choose("");
       retry((n) => n + 1);
     },
+    retryScans: () => setReload((n) => n + 1),
   };
+}
+function ScanStatus({
+  scans,
+  reset,
+}: {
+  scans: ReturnType<typeof useScans>;
+  reset: () => void;
+}) {
+  return (
+    <>
+      <small role="status">
+        {scans.partial && <>{scans.partial} </>}
+        {scans.status}
+      </small>
+      {scans.failed && (
+        <button
+          onClick={() => {
+            reset();
+            if (scans.id) scans.retryScans();
+            else scans.again();
+          }}
+        >
+          Retry
+        </button>
+      )}
+      {(scans.manual || scans.partial) && (
+        <button
+          onClick={() => {
+            reset();
+            scans.again();
+          }}
+        >
+          Search editions
+        </button>
+      )}
+    </>
+  );
 }
 function EditionLink({ select }: { select: (id: string) => void }) {
   const [editing, setEditing] = useState(false);
@@ -216,6 +270,7 @@ export function Cover({ src, artist, album, request = desktop }: Props) {
       <button
         className="show-art"
         aria-label="View album artwork"
+        title="Find scans by artist and album on MusicBrainz and Cover Art Archive"
         onClick={() => {
           setActive(true);
           go(0);
@@ -307,28 +362,7 @@ export function Cover({ src, artist, album, request = desktop }: Props) {
                   ))}
                 </select>
               )}
-              <small>{scans.status}</small>
-              {scans.manual ? (
-                <button
-                  onClick={() => {
-                    go(0);
-                    scans.again();
-                  }}
-                >
-                  Search editions
-                </button>
-              ) : (
-                scans.status.startsWith("Could not") && (
-                  <button
-                    onClick={() => {
-                      go(0);
-                      scans.again();
-                    }}
-                  >
-                    Retry
-                  </button>
-                )
-              )}
+              <ScanStatus scans={scans} reset={() => go(0)} />
               <EditionLink
                 select={(id) => {
                   go(0);

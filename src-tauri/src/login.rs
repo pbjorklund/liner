@@ -196,6 +196,7 @@ pub async fn sign_in(client: tauri::State<'_, Client>) -> Result<bool, String> {
         json!({"state":data["state"],"proof":proof,"receipt":ticket}),
     )
     .await?;
+    active()?;
     let value = result["access_token"]
         .as_str()
         .filter(|v| !v.is_empty())

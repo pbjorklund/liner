@@ -18,7 +18,7 @@ import {
   Minimize,
   MonitorPlay,
 } from "lucide-react";
-import { passages, type Reading, type Track } from "./timing.ts";
+import { currentLine, passages, type Reading, type Track } from "./timing.ts";
 import { AnnotationCredit } from "./AnnotationScore.tsx";
 import { AnnotationBody } from "./AnnotationBody.tsx";
 import { ReleaseDate } from "./ReleaseDate.tsx";
@@ -98,7 +98,7 @@ function clock(ms: number) {
 type Playback = {
   track: Track;
   model: Reading;
-  position: number;
+  position?: number;
   offset: number;
   message: string;
 };
@@ -220,9 +220,20 @@ function useNavigation(model: Reading, current: number) {
     if (body.current) body.current.scrollTop = 0;
   }
   useEffect(() => {
+    function scrollNote(down: boolean) {
+      const el = body.current;
+      if (!el || !note) return false;
+      setHeld(index);
+      el.scrollBy({
+        top: el.clientHeight * 0.65 * (down ? 1 : -1),
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      });
+      return true;
+    }
     function key(event: KeyboardEvent) {
       if (event.altKey || event.metaKey || event.ctrlKey) return;
-      const el = body.current;
       switch (event.key) {
         case "ArrowLeft":
           step(-1);
@@ -232,14 +243,7 @@ function useNavigation(model: Reading, current: number) {
           break;
         case "ArrowUp":
         case "ArrowDown":
-          if (!el || !note) return;
-          setHeld(index);
-          el.scrollBy({
-            top: el.clientHeight * 0.65 * (event.key === "ArrowDown" ? 1 : -1),
-            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-              ? "instant"
-              : "smooth",
-          });
+          if (!scrollNote(event.key === "ArrowDown")) return;
           break;
         case "Enter":
           if ((event.target as Element)?.closest("button")) return;
@@ -268,6 +272,32 @@ function useNavigation(model: Reading, current: number) {
     first: cues[0],
   };
 }
+function NoteControls({ nav }: { nav: ReturnType<typeof useNavigation> }) {
+  return (
+    <nav aria-label="TV annotations">
+      <button disabled={nav.index <= 0} onClick={() => nav.step(-1)}>
+        <ArrowLeft /> Previous
+      </button>
+      <button disabled={nav.index >= nav.count - 1} onClick={() => nav.step(1)}>
+        Next <ArrowRight />
+      </button>
+      <span>↑ ↓ Scroll note</span>
+      {nav.held !== null && (
+        <button className="tv-resume" onClick={nav.resume}>
+          <LocateFixed /> Resume live
+        </button>
+      )}
+    </nav>
+  );
+}
+function noteLabel(
+  { held, cue, note }: ReturnType<typeof useNavigation>,
+  current: number,
+) {
+  if (held !== null) return "Pinned";
+  if (cue && cue.end >= current) return "Live note";
+  return note ? "Last note" : "Notes";
+}
 function Notes({
   nav,
   model,
@@ -281,18 +311,12 @@ function Notes({
 }) {
   const { held, cue, note, body, hold, first } = nav;
   if (!nav.count) return null;
-  const label =
-    held !== null
-      ? "Pinned"
-      : cue && cue.end >= current
-        ? "Live note"
-        : note
-          ? "Last note"
-          : "Notes";
+  const label = noteLabel(nav, current);
+  const at = cue && model.lines[cue.start].at;
+  const firstAt = first && model.lines[first.start].at;
   return (
     <div
       className="tv-notes"
-      key={note?.id ?? "intro"}
       data-inactive={
         held === null && (!cue || cue.end < current) ? true : undefined
       }
@@ -304,9 +328,15 @@ function Notes({
             {model.numbers.get(note.id)} / {model.ordered.length}
           </span>
         )}
-        {cue && <time>{clock(model.lines[cue.start].at + offset)}</time>}
+        {at !== undefined && <time>{clock(at + offset)}</time>}
       </header>
-      <div className="tv-text" ref={body} onWheel={hold}>
+      <NoteControls nav={nav} />
+      <div
+        className="tv-text"
+        key={note?.id ?? "intro"}
+        ref={body}
+        onWheel={hold}
+      >
         {note ? (
           <>
             <AnnotationBody text={note.body} />
@@ -315,11 +345,8 @@ function Notes({
             </small>
           </>
         ) : (
-          first && (
-            <p>
-              The first note appears at{" "}
-              {clock(model.lines[first.start].at + offset)}.
-            </p>
+          firstAt !== undefined && (
+            <p>The first note appears at {clock(firstAt + offset)}.</p>
           )
         )}
       </div>
@@ -327,7 +354,10 @@ function Notes({
   );
 }
 function Broadcast({ track, model, position, offset, message }: Playback) {
-  const current = model.lines.findLastIndex((l) => l.at <= position - offset);
+  const current = currentLine(
+    model.lines,
+    position === undefined ? undefined : position - offset,
+  );
   const nav = useNavigation(model, current);
   return (
     <>
@@ -350,33 +380,20 @@ function Broadcast({ track, model, position, offset, message }: Playback) {
       </div>
       <footer>
         <div className="tv-time">
-          {clock(position)}
-          <progress
-            aria-label="Track position"
-            value={position}
-            max={track.duration || 1}
-          />
-          {clock(track.duration)}
+          {position === undefined
+            ? "Playback position unavailable"
+            : clock(position)}
+          {position !== undefined && track.duration > 0 && (
+            <>
+              <progress
+                aria-label="Track position"
+                value={position}
+                max={track.duration}
+              />
+              {clock(track.duration)}
+            </>
+          )}
         </div>
-        {nav.count > 0 && (
-          <nav aria-label="TV annotations">
-            <button disabled={nav.index <= 0} onClick={() => nav.step(-1)}>
-              <ArrowLeft /> Previous
-            </button>
-            <button
-              disabled={nav.index >= nav.count - 1}
-              onClick={() => nav.step(1)}
-            >
-              Next <ArrowRight />
-            </button>
-            <span>↑ ↓ Scroll note</span>
-            {nav.held !== null && (
-              <button onClick={nav.resume}>
-                <LocateFixed /> Resume live
-              </button>
-            )}
-          </nav>
-        )}
       </footer>
     </>
   );

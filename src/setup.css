@@ -88,6 +88,11 @@ dialog.setup {
   color: var(--quiet);
   margin-top: 12px;
 }
+.phone .saved-songs {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
 .existing-token {
   margin-top: 12px;
 }

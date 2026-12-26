@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import { readerServer } from "./reader-server.mjs";
-import { revised } from "../src/lyricsCache.ts";
+import { revised, validators } from "../src/lyricsCache.ts";
 
 const original = {
   id: 12,
@@ -41,6 +41,54 @@ test("refresh rejects mismatched, older, malformed and empty results", () => {
     revised("key", saved, { id: 12, syncedLyrics: "[00:03]New" }, 3).source,
     "[00:03]New",
   );
+});
+
+test("refresh keeps complete recordings and accepts corrections without guessing a continuation", () => {
+  const update = (saved, syncedLyrics, plainLyrics) =>
+    revised("key", saved, { id: 12, syncedLyrics, plainLyrics }, 2);
+  const start = original.syncedLyrics;
+  const saved = update(undefined, start + "\n[00:06]Exit");
+  for (const partial of [
+    start,
+    "[00:00]Arrival\nPlatform\nExit",
+    "[00:00]Revised",
+    start + "\nExit",
+  ]) {
+    assert.equal(update(saved, partial), saved);
+  }
+  const fixed = start + "\n[00:08]Last stop";
+  assert.equal(update(saved, fixed).source, fixed);
+  assert.equal(
+    update(undefined, start, "Gate\r\nPlatform\n\nExit").source,
+    start + "\nExit",
+  );
+  for (const other of ["Gate\nAnother\nExit", "Gate\nPlatform\n[00:23]Exit"])
+    assert.equal(update(undefined, start, other).source, start);
+});
+
+test("old caches check the same recording once without validators to recover missing text", () => {
+  const legacy = {
+    key: "fixture",
+    saved: 1,
+    source: original.syncedLyrics,
+    revision: {
+      id: original.id,
+      etag: original.etag,
+      modified: original.modified,
+    },
+  };
+  assert.deepEqual(validators(legacy), { id: 12 });
+  const checked = revised(legacy.key, legacy, original, 2);
+  assert.equal(checked.source, legacy.source);
+  assert.deepEqual(validators(checked), legacy.revision);
+  const complete = revised(
+    legacy.key,
+    legacy,
+    { ...original, plainLyrics: "Gate\nPlatform\nLast stop" },
+    3,
+  );
+  assert.equal(complete.source, original.syncedLyrics + "\nLast stop");
+  assert.equal(revised(legacy.key, complete, original, 4), complete);
 });
 
 async function stored(page) {
@@ -148,6 +196,7 @@ test("Linux reads the device cache on restart and keeps it through failed or lat
     second,
     null,
     { id: 12, syncedLyrics: "bad" },
+    { id: 12, syncedLyrics: "[00:00]New gate\nNew platform" },
     "offline",
   ]) {
     await page.reload();
@@ -220,27 +269,34 @@ for (const client of ["Android", "standalone desktop"]) {
           url: "https://genius.com/stations",
         };
         window.requests = [];
-        const response = (action, arg) => {
-          if (action === "connected") return true;
-          if (action === "search") {
-            if (sessionStorage.offline) throw Error("No connection");
-            return [song];
+        function response(action, arg) {
+          switch (action) {
+            case "connected":
+              return true;
+            case "search":
+              if (sessionStorage.offline) throw Error("No connection");
+              return [song];
+            case "notes":
+              return [
+                { id: 1, fragment: "Gate", body: "A note", author: "Reader" },
+              ];
+            case "song":
+              if (!sessionStorage.offline) return details;
+              return new Promise(
+                (resolve) => (window.releaseDetails = () => resolve(details)),
+              );
+            case "lyrics":
+              return new Promise((resolve) =>
+                window.requests.push({ arg, resolve }),
+              );
+            default:
+              throw Error("Unexpected request: " + action);
           }
-          if (action === "notes")
-            return [
-              { id: 1, fragment: "Gate", body: "A note", author: "Reader" },
-            ];
-          if (action === "song" && sessionStorage.offline)
-            return new Promise(
-              (resolve) => (window.releaseDetails = () => resolve(details)),
-            );
-          if (action === "song") return details;
-          if (action === "lyrics")
-            return new Promise((resolve) =>
-              window.requests.push({ arg, resolve }),
-            );
-          throw Error("Unexpected request: " + action);
-        };
+        }
+        function genius(args) {
+          if (args.query) return response("search", args);
+          return response(args.overview ? "song" : "notes", args);
+        }
         if (android)
           window.LinerAndroid = {
             request: async (id, action, arg) => {
@@ -262,11 +318,7 @@ for (const client of ["Android", "standalone desktop"]) {
             invoke: async (cmd, args) => {
               if (cmd === "has_token") return true;
               if (cmd === "lrclib") return response("lyrics", args);
-              if (cmd === "genius")
-                return response(
-                  args.query ? "search" : args.overview ? "song" : "notes",
-                  args,
-                );
+              if (cmd === "genius") return genius(args);
               throw Error(cmd);
             },
           };
@@ -300,7 +352,21 @@ for (const client of ["Android", "standalone desktop"]) {
         .locator('[data-line="0"] + details')
         .getByText("A note")
         .waitFor();
-      await waitForSaved(page, original.syncedLyrics);
+      const saved = await waitForSaved(page, original.syncedLyrics);
+      await page.reload();
+      await select();
+      await requested();
+      await page.evaluate(() =>
+        window.requests
+          .shift()
+          .resolve({ id: 12, syncedLyrics: "[00:00]Arrival\nPlatform" }),
+      );
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      assert.deepEqual(await stored(page), [saved]);
+      assert.deepEqual(await page.locator(".line").allTextContents(), [
+        "Gate",
+        "Platform",
+      ]);
       await page.evaluate(() => {
         sessionStorage.offline = "yes";
       });
@@ -327,6 +393,17 @@ for (const client of ["Android", "standalone desktop"]) {
         buffer: Buffer.from("My personal lines"),
       });
       await page.getByText("My personal lines", { exact: true }).waitFor();
+      await page.getByLabel("Replace lyrics").setInputFiles({
+        name: "mixed.lrc",
+        mimeType: "text/plain",
+        buffer: Buffer.from("[00:01]Gate\nPlatform\nExit"),
+      });
+      await page.getByText("Exit", { exact: true }).waitFor();
+      assert.deepEqual(await page.locator(".line").allTextContents(), [
+        "Gate",
+        "Platform",
+        "Exit",
+      ]);
       assert.equal(await page.getByText("Revised", { exact: true }).count(), 0);
       assert.equal((await stored(page))[0].source, "[00:00]Revised");
     },

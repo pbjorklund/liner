@@ -4,7 +4,13 @@ import { useMemo, useState } from "react";
 import { MobileReader, useCompact } from "./MobileReader.tsx";
 import { FootnoteLink } from "./FootnoteLink.tsx";
 import { LocateFixed, Pin, AudioLines } from "lucide-react";
-import { type Reading, passages, type Passage, type Note } from "./timing.ts";
+import {
+  currentLine,
+  type Reading,
+  passages,
+  type Passage,
+  type Note,
+} from "./timing.ts";
 
 import { useLivePanes } from "./LiveLayout.tsx";
 function Annotation({
@@ -187,11 +193,11 @@ function DesktopReader({
   offset: number;
   allNotes: boolean;
   reading: Reading;
-  position: number;
+  position?: number;
   children?: React.ReactNode;
 }) {
   const { lines, aligned, ordered, numbers } = reading;
-  const current = lines.findLastIndex((l) => l.at <= position);
+  const current = currentLine(lines, position);
   const { spans, locked, setLocked, active, linkedSpans, selected } =
     usePassages(aligned, current);
   const liveNotes = notesFor(aligned, current);
@@ -218,7 +224,8 @@ function DesktopReader({
     const map = new Map<number, number>();
     aligned.forEach((row, i) =>
       row.forEach((n) => {
-        if (!map.has(n.id)) map.set(n.id, lines[i].at);
+        const at = lines[i].at;
+        if (at !== undefined && !map.has(n.id)) map.set(n.id, at);
       }),
     );
     return map;
@@ -268,7 +275,7 @@ function DesktopReader({
               {...panes.linesEvents}
             >
               <div className="verse">
-                {lines.map((line, i) => {
+                {lines.map(({ at, text }, i) => {
                   const live = i === current;
                   const linked = linkedSpans.some((p) => contains(p, i));
                   return (
@@ -283,17 +290,21 @@ function DesktopReader({
                       )}
                       style={{ gridRow: i + 1 }}
                     >
-                      <button
-                        className="line"
-                        aria-current={live ? "true" : undefined}
-                        title={"Seek in SONE to " + stamp(line.at + offset)}
-                        onClick={() => void jump(line.at)}
-                      >
-                        {i === locked?.start && (
-                          <Pin className="line-pin" aria-hidden="true" />
-                        )}
-                        <span>{line.text || "♪"}</span>
-                      </button>
+                      {at === undefined ? (
+                        <span className="line">{text}</span>
+                      ) : (
+                        <button
+                          className="line"
+                          aria-current={live ? "true" : undefined}
+                          title={"Seek to " + stamp(at + offset)}
+                          onClick={() => void jump(at)}
+                        >
+                          {i === locked?.start && (
+                            <Pin className="line-pin" aria-hidden="true" />
+                          )}
+                          <span>{text || "♪"}</span>
+                        </button>
+                      )}
                     </div>
                   );
                 })}
@@ -350,7 +361,7 @@ function ReadingStatus({
   browsing,
   resume,
 }: {
-  pinnedAt: number | null;
+  pinnedAt: number | null | undefined;
   browsing: boolean;
   resume: () => void;
 }) {
@@ -360,7 +371,7 @@ function ReadingStatus({
       {pinnedAt !== null ? (
         <strong className="pin-label">
           <Pin />
-          Pinned at {stamp(pinnedAt)}
+          {pinnedAt === undefined ? "Pinned" : "Pinned at " + stamp(pinnedAt)}
         </strong>
       ) : (
         <span>Browsing</span>

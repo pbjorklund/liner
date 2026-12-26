@@ -1,6 +1,7 @@
+import { AlbumLinks } from "./AlbumLinks.tsx";
 import { NowPlaying } from "./NowPlaying.tsx";
 import { useLayoutEffect, useState, useRef } from "react";
-import type { Track } from "./timing.ts";
+import { normalize, type Track } from "./timing.ts";
 import type { Details, SongContext } from "./contextCache.ts";
 
 function SongPreview({ description }: { description: string }) {
@@ -88,6 +89,25 @@ function Summary({
     </section>
   );
 }
+function albumArtist(track: Track, song?: Details) {
+  if (track.albumArtist) return track.albumArtist;
+  if (
+    track.album &&
+    normalize(track.album) !== normalize(song?.albumName || "")
+  )
+    return track.artist;
+  return song?.albumArtist || track.artist;
+}
+function Links({ track, context }: { track: Track; context?: SongContext }) {
+  return (
+    <AlbumLinks
+      artist={albumArtist(track, context?.summary)}
+      album={
+        track.album || context?.summary?.albumName || context?.album?.name || ""
+      }
+    />
+  );
+}
 export function Insights({
   track,
   position,
@@ -95,7 +115,7 @@ export function Insights({
   context,
 }: {
   track: Track;
-  position: number;
+  position?: number;
   revision: number | null;
   context?: SongContext;
 }) {
@@ -151,6 +171,7 @@ export function Insights({
               details={album}
               fallback={albumStatus}
             />
+            <Links track={track} context={context} />
           </div>
         </dialog>
       </div>

@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 
-type Choice = { name: string; label: string };
+export type Choice = { name: string; label: string };
 const KEY = "liner.player";
 /** The default: follow whichever player is playing. */
 const ANY: Choice = { name: "", label: "" };
@@ -10,11 +10,18 @@ const SONE = "org.mpris.MediaPlayer2.io.github.lullabyX.sone";
 export function loadPlayer(): Choice {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || "null");
-    return saved?.name === SONE
-      ? { name: SONE, label: "SONE" }
-      : saved?.label && /^org\.mpris\.MediaPlayer2\.[\w.-]+$/.test(saved.name)
-        ? { name: saved.name, label: String(saved.label).slice(0, 64) }
-        : ANY;
+    if (!window.linerWindows && saved?.name === SONE)
+      return { name: SONE, label: "SONE" };
+    const valid = window.linerWindows
+      ? /^windows:[0-9a-f]{64}$/
+      : /^org\.mpris\.MediaPlayer2\.[\w.-]+$/;
+    if (
+      !saved?.label ||
+      typeof saved.name !== "string" ||
+      !valid.test(saved.name)
+    )
+      return ANY;
+    return { name: saved.name, label: String(saved.label).slice(0, 64) };
   } catch {
     return ANY;
   }
@@ -29,16 +36,25 @@ export function PlayerSetting({
   onChange: (c: Choice) => void;
 }) {
   const [others, setOthers] = useState<Choice[]>([]);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let stopped = false;
-    invoke<Choice[]>("players")
-      .then((list) => {
-        if (!stopped)
-          setOthers(list.map((p) => ({ name: p.name, label: p.label })));
-      })
-      .catch(() => {});
+    let timer: number;
+    async function refresh() {
+      try {
+        const list = await invoke<Choice[]>("players");
+        if (stopped) return;
+        setOthers(list ?? []);
+        setFailed(false);
+      } catch {
+        if (!stopped) setFailed(true);
+      }
+      if (!stopped) timer = window.setTimeout(refresh, 2000);
+    }
+    void refresh();
     return () => {
       stopped = true;
+      clearTimeout(timer);
     };
   }, []);
   const chosen =
@@ -49,8 +65,8 @@ export function PlayerSetting({
     <section>
       <strong id="player-label">Playback source</strong>
       <p id="player-help">
-        Liner follows whichever player is playing. Choose one only to ignore the
-        others.
+        Liner follows the last player to start or resume. Choose a player to
+        stay with it. Some browsers share one player across tabs.
       </p>
       <select
         aria-labelledby="player-label"
@@ -67,18 +83,26 @@ export function PlayerSetting({
         }
       >
         <option value="">Whatever is playing</option>
-        <option value={SONE}>SONE</option>
-        {chosen && <option value={choice.name}>{choice.label}</option>}
+        {!window.linerWindows && <option value={SONE}>SONE</option>}
+        {chosen && (
+          <option value={choice.name}>{choice.label} (unavailable)</option>
+        )}
         {others.map((p) => (
           <option key={p.name} value={p.name}>
             {p.label}
           </option>
         ))}
       </select>
+      {failed && <p role="status">Can't list players. Trying again…</p>}
     </section>
   );
 }
 
 export function savePlayer(choice: Choice) {
-  localStorage.setItem(KEY, JSON.stringify(choice));
+  if (choice.name)
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ name: choice.name, label: choice.label }),
+    );
+  else localStorage.removeItem(KEY);
 }

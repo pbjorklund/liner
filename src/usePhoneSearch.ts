@@ -1,5 +1,13 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { onCacheChange } from "./cacheEvents.ts";
 import { cachedSongs } from "./lyricsCache.ts";
+import { contextCache, savedSongs } from "./contextCache.ts";
 import { songQuery } from "./songSearch.ts";
 import { autoMatch, normalize, type Song } from "./timing.ts";
 import type { Call, Playback, Playing } from "./useAndroidPlayback.ts";
@@ -13,7 +21,22 @@ type Page = {
 };
 const empty: Page = { hits: [] };
 
+async function offlineResults(query: string, error: string): Promise<Page> {
+  const [lyrics, notes] = await Promise.all([
+    cachedSongs(query).catch(() => []),
+    savedSongs(query).catch(() => []),
+  ]);
+  const hits = [
+    ...new Map([...lyrics, ...notes].map((song) => [song.id, song])).values(),
+  ];
+  return {
+    hits,
+    error: hits.length ? "Genius unavailable. Showing saved songs." : error,
+  };
+}
 async function results(call: Call, query: string): Promise<Page> {
+  if (!navigator.onLine)
+    return offlineResults(query, "No saved matches. You are offline.");
   try {
     const hits = await call<Song[]>("search", query);
     return {
@@ -23,14 +46,30 @@ async function results(call: Call, query: string): Promise<Page> {
         : "No matches. Try the title and primary artist.",
     };
   } catch (e) {
-    const hits = await cachedSongs(query).catch(() => []);
-    return {
-      hits,
-      error: hits.length
-        ? "Genius unavailable. Showing saved lyrics."
-        : String(e),
-    };
+    const saved = await offlineResults(query, String(e));
+    return /429|rate limit/i.test(String(e))
+      ? { ...saved, error: String(e) }
+      : saved;
   }
+}
+
+async function remembered(track: Playing, signal: AbortSignal) {
+  const cache = contextCache(signal);
+  if (!normalize(track.artist) || !normalize(track.title)) return;
+  const song = await cache.find({ ...track, id: "" }, null);
+  if (!song) return;
+  const saved = await cache.song(song.id);
+  if (!saved?.notes || !saved.summary) return;
+  const album = saved.summary.albumName;
+  if (album && track.album && normalize(album) !== normalize(track.album))
+    return;
+  if (
+    saved.albumId &&
+    saved.summary.albumId &&
+    saved.summary.albumId !== saved.albumId
+  )
+    return;
+  return song;
 }
 
 async function matchPlaying(call: Call, track: Playing): Promise<Page> {
@@ -40,6 +79,7 @@ async function matchPlaying(call: Call, track: Playing): Promise<Page> {
       error: "The player didn't provide a title and artist. Search by hand.",
     };
   const { hits, error } = await results(call, songQuery(track));
+  if (error && /429|rate limit/i.test(error)) return { hits, error };
   const song = autoMatch(track, hits);
   if (song) return { song, hits };
   return {
@@ -87,15 +127,34 @@ export function usePhoneSearch(
     const request = ++generation.current;
     setPage({ key: track.key, hits: [], busy: true });
     window.scrollTo(0, 0);
+    const controller = new AbortController();
+    // An album match is usable immediately, even when search is down. Never
+    // replace an open page with a late result for the previous track.
+    let cached = false;
+    function show(song: Song | undefined) {
+      if (
+        !song ||
+        controller.signal.aborted ||
+        request !== generation.current ||
+        document.hidden
+      )
+        return;
+      cached = true;
+      handled.current = key;
+      setPage({ song, hits: [song], key });
+    }
+    void remembered(track, controller.signal).then(show);
     // Let a skip settle before sending the song to Genius.
     const timer = window.setTimeout(async () => {
-      if (request !== generation.current || document.hidden) return;
+      if (cached || request !== generation.current || document.hidden) return;
       const next = await matchPlaying(call, track);
-      if (request !== generation.current || document.hidden) return;
+      if (cached || request !== generation.current || document.hidden) return;
+      controller.abort();
       handled.current = track.key;
       setPage({ ...next, key: track.key });
     }, 600);
     return () => {
+      controller.abort();
       clearTimeout(timer);
       if (request === generation.current) generation.current++;
     };
@@ -108,6 +167,17 @@ export function usePhoneSearch(
     setPage(empty);
     setQuery("");
   }
+  const clear = useEffectEvent(() => {
+    reset();
+    handled.current = shouldOpen ? key : undefined;
+  });
+  useEffect(
+    () =>
+      onCacheChange((change, remote) => {
+        if (change === "songs" || (remote && change === "account")) clear();
+      }),
+    [],
+  );
   function browse() {
     generation.current++;
     handled.current = shouldOpen ? key : undefined;

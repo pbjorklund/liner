@@ -55,12 +55,17 @@ async function capture(dir, viewport, run) {
       const replies = {
         connected: true,
         sign_in_ready: true,
+        now_playing_enabled: true,
+        now_playing: null,
+        tracks: hits,
         search: hits,
         song,
         album,
         notes,
       };
       const settings = {
+        players: [],
+        genius_album_tracks: hits,
         theme: {},
         title_bar: "auto",
         tv_fullscreen: false,
@@ -71,6 +76,11 @@ async function capture(dir, viewport, run) {
           request: (id, name) =>
             queueMicrotask(() => window.linerReply(id, replies[name])),
         };
+      function genius(args) {
+        if (args.query) return hits;
+        if (args.overview) return song;
+        return args.album ? album : notes;
+      }
       window.__TAURI_INTERNALS__ = {
         invoke: async (cmd, args) => {
           if (Object.hasOwn(settings, cmd)) return settings[cmd];
@@ -84,13 +94,7 @@ async function capture(dir, viewport, run) {
             case "lrclib":
               return { syncedLyrics: lrc };
             case "genius":
-              return args.query
-                ? hits
-                : args.overview
-                  ? song
-                  : args.album
-                    ? album
-                    : notes;
+              return genius(args);
             case "library_folder":
               return null;
             default:
@@ -213,6 +217,11 @@ try {
       await shot("notes");
       await page.getByRole("button", { name: "Settings" }).click();
       await page.getByText("Genius · Connected").waitFor();
+      await page.getByRole("button", { name: "Clear saved songs" }).waitFor();
+      assert.equal(
+        await page.locator(".sheet [role=status],.sheet [role=alert]").count(),
+        0,
+      );
       await shot("settings");
       await page.setViewportSize({ width: 1920, height: 1080 });
       await page.getByRole("button", { name: "Enter TV mode" }).click();

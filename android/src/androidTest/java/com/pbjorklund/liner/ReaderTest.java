@@ -52,8 +52,50 @@ public final class ReaderTest {
     assertFalse(missing.getBoolean("verified"));
   }
 
+  @Test
+  public void aPartialPageCannotReplaceStoredNotes() throws Exception {
+    JSONArray annotations = new JSONArray().put(note(1)).put(note(2).put("body", new JSONObject()));
+    JSONArray rows = new JSONArray().put(new JSONObject().put("fragment", "Station")
+        .put("annotations", annotations));
+    try {
+      Genius.appendNotes(new JSONArray(), rows);
+      fail("A broken note should invalidate the page");
+    } catch (org.json.JSONException expected) { assertNotNull(expected.getMessage()); }
+    JSONObject album = new JSONObject().put("name", "Night Service")
+        .put("artist", new JSONObject().put("name", "North Loop"));
+    assertEquals("North Loop", Genius.details(album).getString("artist"));
+  }
+
   private JSONObject note(int id) throws Exception {
     return new JSONObject().put("id", id).put("body", new JSONObject().put("plain", "Note"));
+  }
+
+  @Test
+  public void albumTrackPagesKeepOnlySongMetadataAndRejectLoops() throws Exception {
+    JSONObject song = new JSONObject().put("id", 71).put("title", "Westbound")
+        .put("private", "discard").put("url", "https://genius.com/songs/71")
+        .put("primary_artist", new JSONObject().put("name", "North Loop"));
+    JSONObject page = new JSONObject().put("tracks", new JSONArray().put(new JSONObject().put("song",song)));
+    JSONArray result = new JSONArray();
+    assertEquals(2, Genius.appendTracks(result,page.put("next_page",2),1));
+    assertEquals(0, Genius.appendTracks(result,page.put("next_page",JSONObject.NULL),2));
+    assertEquals(2, result.length());
+    assertEquals("North Loop",result.getJSONObject(0).getString("artist"));
+    assertFalse(result.getJSONObject(0).has("private"));
+    for (Object invalid : new Object[] {1, 4, "bad", 2.5}) {
+      try {
+        Genius.appendTracks(new JSONArray(),page.put("next_page",invalid),1);
+        fail("Invalid album pagination");
+      } catch (Genius.UserError expected) {assertNotNull(expected.getMessage());}
+    }
+  }
+
+  @Test
+  public void lyricsRespectTheWholeRetryInterval() {
+    long delay = Lyrics.retryDelay("12");
+    assertTrue(delay > 12000 && delay <= 12300);
+    assertTrue(Lyrics.retryDelay(null) > 2000);
+    assertTrue(Lyrics.retryDelay("invalid") > 2000);
   }
 
   @Test
@@ -70,6 +112,8 @@ public final class ReaderTest {
     assertEquals("https://lrclib.net/api/get/12", Lyrics.endpoint(track, 12).toString());
     JSONObject row = new JSONObject().put("id", 12).put("syncedLyrics", "[00:02]Bridge");
     assertEquals("[00:02]Bridge", ((JSONObject) Lyrics.result(row, 12)).getString("syncedLyrics"));
+    row.put("plainLyrics", "Bridge\nExit");
+    assertEquals("Bridge\nExit", ((JSONObject) Lyrics.result(row, 12)).getString("plainLyrics"));
     assertSame(JSONObject.NULL, Lyrics.result(row, 21));
     assertSame(JSONObject.NULL, Lyrics.result(row.put("instrumental", true), 12));
   }

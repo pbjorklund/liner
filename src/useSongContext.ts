@@ -23,8 +23,13 @@ export function useSongContext(
     setContext(undefined);
     setChoose(false);
     setMessage("");
+    // A browser can publish a document title without any song metadata.
+    if (revision === null || !track.artist) {
+      setChosen(undefined);
+      setHits([]);
+      return;
+    }
     if (!chosen) setHits([]);
-    if (revision === null) return;
     const remembered = localStorage.getItem(key + ":match");
     function publish(row: SongContext, status?: string) {
       if (!cache.active()) return;
@@ -51,12 +56,15 @@ export function useSongContext(
       setMessage(found.length ? "" : "No Genius match.");
       return match;
     }
+    async function resolveSong() {
+      const song = await find();
+      if (song && cache.active()) return cachedContext(track, cache, song);
+    }
     async function refresh(saved?: SongContext) {
       if (!cache.active()) return;
-      const song = saved?.song ?? (await find());
-      if (!song || !cache.active()) return;
-      const row = saved ?? (await cachedContext(track, cache, song));
-      if (!cache.active()) return;
+      const row = saved ?? (await resolveSong());
+      if (!row || !cache.active()) return;
+      const { song } = row;
       if (!row.notes) publish(row, "Loading annotations…");
       void cache.remember(track, song);
       const updating = refreshContext(track, cache, row, publish);
@@ -66,14 +74,16 @@ export function useSongContext(
         });
       await updating;
     }
+    function showSaved(saved?: SongContext) {
+      if (!saved) return setMessage("Finding song…");
+      if (!chosen) setHits([saved.song]);
+      publish(saved);
+    }
     async function start() {
       const song = chosen ?? (await cache.find(track, remembered));
       const saved = song && (await cachedContext(track, cache, song));
       if (!cache.active()) return;
-      if (saved) {
-        if (!chosen) setHits([saved.song]);
-        publish(saved);
-      } else setMessage("Finding song…");
+      showSaved(saved);
       if (!navigator.onLine) {
         if (!saved?.notes)
           setMessage("No saved notes for this song. You are offline.");

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ArrowUpRight } from "lucide-react";
 import { forgetContext } from "./contextCache.ts";
+import { announce, onCacheChange } from "./cacheEvents.ts";
 
 type Action =
   "connected" | "save" | "sign_in_ready" | "sign_in" | "cancel_sign_in";
@@ -33,18 +34,32 @@ export function useGeniusAccount(
       .catch(() => {
         if (live) setAvailable(false);
       });
-    request("connected")
-      .then((ok) => {
-        if (live && ok) setRevision(1);
-      })
-      .catch((e) => {
-        if (live) setError(String(e));
-      })
-      .finally(() => {
-        if (live) setSaving(false);
-      });
+    let generation = 0;
+    function check() {
+      const current = ++generation;
+      request("connected")
+        .then((ok) => {
+          if (live && current === generation) setRevision(ok ? 1 : null);
+        })
+        .catch((e) => {
+          if (live && current === generation) setError(String(e));
+        })
+        .finally(() => {
+          if (live && current === generation) setSaving(false);
+        });
+    }
+    const unsubscribe = onCacheChange((change, remote) => {
+      if (!remote) return;
+      if (change === "account") {
+        generation++;
+        setRevision(null);
+      }
+      if (change === "accountReady") check();
+    });
+    check();
     return () => {
       live = false;
+      unsubscribe();
     };
   }, [request]);
   async function update(value?: string) {
@@ -59,9 +74,11 @@ export function useGeniusAccount(
           : await request("save", value);
       if (value !== "" && connected !== true)
         throw Error("Sign-in did not finish. Try again.");
+      announce("account");
       await forgetContext().catch(() =>
         setError("Could not clear the local annotation cache."),
       );
+      announce("accountReady");
       setRevision((prev) => (connected ? (prev ?? 0) + 1 : null));
       changed?.(connected);
       return true;
@@ -84,7 +101,13 @@ export function useGeniusAccount(
 }
 export type Account = ReturnType<typeof useGeniusAccount>;
 
-export function SignIn({ account }: { account: Account }) {
+export function SignIn({
+  account,
+  onConnected,
+}: {
+  account: Account;
+  onConnected?: () => void;
+}) {
   if (account.waiting)
     return (
       <>
@@ -103,13 +126,26 @@ export function SignIn({ account }: { account: Account }) {
       type="button"
       className="next"
       disabled={account.saving}
-      onClick={() => void account.update()}
+      onClick={async () => {
+        if (await account.update()) onConnected?.();
+      }}
     >
-      Sign in with Genius <ArrowUpRight aria-hidden="true" />
+      {account.revision === null ? "Sign in with Genius" : "Reconnect Genius"}{" "}
+      <ArrowUpRight aria-hidden="true" />
     </button>
   );
 }
 
+export function openTokenSettings(show: (value: boolean) => void) {
+  show(true);
+  requestAnimationFrame(() => {
+    const details =
+      document.querySelector<HTMLDetailsElement>(".existing-token");
+    if (!details) return;
+    details.open = true;
+    details.querySelector("input")?.focus();
+  });
+}
 export function GeniusSettings({ account }: { account: Account }) {
   const { revision, saving, error, update } = account;
   return (
@@ -118,17 +154,25 @@ export function GeniusSettings({ account }: { account: Account }) {
         Genius · {revision === null ? "Not connected" : "Connected"}
       </strong>
       <p>
-        Song searches and requests for notes go directly to Genius. Liner keeps
-        your connection in secure storage on this device.
+        Liner sends searches, song IDs and album IDs directly to Genius. It
+        saves notes on this device for offline reading. Disconnect to remove
+        your credentials and saved notes.
       </p>
-      {revision === null ? (
-        <SignIn account={account} />
-      ) : (
+      {(revision === null || account.available) && <SignIn account={account} />}
+      {revision !== null && (
         <button type="button" disabled={saving} onClick={() => void update("")}>
           Disconnect
         </button>
       )}
-      <details className="existing-token">
+      <details
+        className="existing-token"
+        onToggle={(event) => {
+          if (!event.currentTarget.open) {
+            const field = event.currentTarget.querySelector("input");
+            if (field) field.value = "";
+          }
+        }}
+      >
         <summary>Use an existing token</summary>
         <input
           name="token"

@@ -27,6 +27,28 @@ test("TV mode follows the player, browses notes independently and restores the w
         (_, i) => "[00:" + String(i).padStart(2, "0") + "]Marker " + i,
       ).join("\n"),
     );
+    function genius(args) {
+      if (args.query) return [{ id: 1, title: "Studio", artist: "Reader" }];
+      if (args.song)
+        return [
+          {
+            id: 10,
+            fragment: "Marker 3",
+            body: "First note",
+            votes: 42,
+            state: "verified",
+          },
+          {
+            id: 11,
+            fragment: "Marker 8",
+            body: "Second note. ".repeat(180),
+            votes: -3,
+            state: "accepted",
+          },
+          { id: 12, fragment: "Marker 12", body: "Last passage", votes: 0 },
+        ];
+      return null;
+    }
     window.__TAURI_INTERNALS__ = {
       invoke: async (cmd, args) => {
         if (cmd === "tv_fullscreen") {
@@ -37,26 +59,7 @@ test("TV mode follows the player, browses notes independently and restores the w
         }
         if (cmd === "playback") return structuredClone(window.track);
         if (cmd === "has_token") return true;
-        if (cmd === "genius" && args.query)
-          return [{ id: 1, title: "Studio", artist: "Reader" }];
-        if (cmd === "genius" && args.song)
-          return [
-            {
-              id: 10,
-              fragment: "Marker 3",
-              body: "First note",
-              votes: 42,
-              state: "verified",
-            },
-            {
-              id: 11,
-              fragment: "Marker 8",
-              body: "Second note. ".repeat(180),
-              votes: -3,
-              state: "accepted",
-            },
-            { id: 12, fragment: "Marker 12", body: "Last passage", votes: 0 },
-          ];
+        if (cmd === "genius") return genius(args);
         return null;
       },
     };
@@ -95,6 +98,22 @@ test("TV mode follows the player, browses notes independently and restores the w
   await page.evaluate(() => (window.track.position = 3100));
   await tv.getByText("First note").waitFor();
   await current.filter({ hasText: "Marker 3" }).waitFor();
+  const controls = tv.locator(".tv-notes header + nav");
+  const next = controls.getByRole("button", { name: "Next" });
+  const previous = controls.getByRole("button", { name: "Previous" });
+  assert.ok(await previous.isDisabled());
+  assert.ok(await controls.getByText(/Scroll note/).isVisible());
+  assert.equal(await tv.locator("footer nav, footer button").count(), 0);
+  assert.ok(await tv.locator("footer").getByRole("progressbar").isVisible());
+  await next.focus();
+  await page.keyboard.press("Enter");
+  await tv.getByText("Pinned").waitFor();
+  assert.ok(await next.evaluate((el) => document.activeElement === el));
+  await next.click();
+  assert.ok(await next.isDisabled());
+  await previous.click();
+  await controls.getByRole("button", { name: "Resume live" }).click();
+  await tv.getByText("Live note").waitFor();
   const score = tv.locator(".annotation-score");
   const color = (locator) =>
     locator.evaluate((el) => getComputedStyle(el).color);
@@ -168,6 +187,21 @@ test("TV mode follows the player, browses notes independently and restores the w
   assert.equal(await color(body), await color(tv));
   await page.keyboard.press("ArrowRight");
   await tv.getByText("Last passage").waitFor();
+  for (const [width, height] of [
+    [1280, 720],
+    [375, 720],
+    [3840, 2160],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const area = await controls.boundingBox();
+    const heading = await tv.locator(".tv-notes header").boundingBox();
+    const text = await tv.locator(".tv-text").boundingBox();
+    assert.ok(area.y >= heading.y + heading.height - 1);
+    assert.ok(area.y + area.height <= text.y + 1 && text.height > 15);
+    assert.ok(
+      await controls.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    );
+  }
   assert.equal(await score.innerText(), "0");
   assert.equal(await color(score), "rgb(183, 183, 195)");
   assert.equal(await tv.locator(".annotation-state").count(), 0);

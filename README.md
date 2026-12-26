@@ -1,24 +1,36 @@
 # Liner
 
-Follow a verse as it plays, or stop to read a footnote without pausing the song. Liner pairs lyrics with [Genius](https://genius.com/) annotations. It follows whatever is playing on your Linux desktop and runs as a standalone reader on Linux, macOS, Windows and Android.
+Follow a verse as it plays, or stop to read a footnote without pausing the song. Liner pairs lyrics with [Genius](https://genius.com/) annotations. It follows your music app on Linux x64, Windows x64 and Android. You can also read at your own pace on Linux, macOS, Windows and Android.
 
 ![The current lyric in gold on the left, aligned with the live note and its vote score on the right.](docs/screenshots/follow.png)
 
-The screenshots use a fictional record, *Night Service* by North Loop. The notes, votes and editorial labels are examples, not live Genius data.
+The screenshots show a source build and a fictional record, *Night Service* by North Loop. The notes, votes and editorial labels are examples. See [Download Liner](#download-liner) for the features in each release.
 
 ## First run
 
-In builds with browser sign-in, choose **Sign in with Genius** in the [setup guide](docs/screenshots/setup.png). Sign in on Genius in your usual browser, approve access and return to Liner on the same device. You do not need to register a developer app or paste a key. If you cancel or the three-minute window expires, start again in Liner.
+To read a local file, choose **Skip for now** in the [setup guide](docs/screenshots/setup.png). On Linux x64 and Windows x64 you can also follow timed lyrics without a Genius account. Reopen the guide in **Settings → Setup guide**.
 
-Browser sign-in needs a [configured sign-in service](docs/genius.md). Builds without one say so. If you already connected Genius, Liner keeps using your saved connection. **Settings → Use an existing token** remains available for earlier setups.
+For Genius notes, the [published downloads](#download-liner) require **Settings → Use an existing token**. Liner keeps an existing connection when you update the app.
 
-Choose **Skip for now** to read without connecting. To return to the walkthrough, open **Settings → Setup guide**.
+If your build has a [sign-in service](docs/genius.md), choose **Sign in with Genius**. Approve access in your usual browser on the same device, then return to Liner. You don't need a developer account or key. If you cancel or the three-minute window expires, start again in Liner. To replace a connection, choose **Reconnect Genius** in Settings.
 
 ## Listen on Linux
 
-Start a song in any player, such as [SONE](https://github.com/lullabyX/sone), Spotify or a browser tab, and open Liner in the same desktop session. You can leave Liner on a second monitor. As the track changes, it updates the artwork, title, release date and lyrics. Open **Settings** to connect Genius for annotations and song context. Liner follows whichever player is playing on your desktop, such as SONE, Spotify or a browser tab playing music. When another player starts, Liner follows that one instead. To stay on one player, choose it under **Settings → Playback source**.
+Start a song in [SONE](https://github.com/lullabyX/sone), Spotify or a browser tab and open Liner on the same Linux desktop. Liner follows the player that most recently started or resumed playback. If every player pauses, it keeps the last song open. Connect Genius in **Settings** for annotations and song details.
 
-- **Click a lyric** to seek in the player. Each line has its own timestamp, even when several lines share a footnote.
+To stay with one player, choose it under **Settings → Playback source**. To switch back, choose **Whatever is playing**.
+
+**Browser playback:** Play a song in the tab you want before choosing your browser. If the browser starts sharing another session, Liner waits for the selected one. Choose **Follow current tab** to switch. Chromium can identify separate sessions. Zen shares the site address, so Liner can tell sites apart but not two tabs on the same site. Liner remembers the player, not the tab. If the browser restarts under a new name, select it again.
+
+## Follow playback on Windows
+
+Liner opens in the live view on Windows x64. It uses [Windows media sessions](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessionmanager) on Windows 10 version 1809 or later and Windows 11. Choose **Playback source** to follow a particular app. A browser may publish only one session for several tabs. No browser extension is needed.
+
+If Windows denies access or a player doesn't share a session, choose **Reader** to open a file or search manually. Choose **Follow** to return.
+
+## Read along on desktop
+
+- **Click a timed lyric** to seek if the player supports it. When a player doesn't share its position, you can still read the lyrics without a highlight.
 - **Click a blue number or its annotation** to pin a passage without seeking. An italic line, pin and dashed connector mark your place. The live highlight keeps moving.
 - **Read the score** beside a contributor's name. Green means a positive vote total, gray means zero and red means a negative total. A negative note gets a little dimmer until you pin it or playback reaches it. Blue numbers identify passages, not votes.
 - **Verified** and **Accepted** describe the annotation, not its author or score. Liner shows these labels only when Genius reports them.
@@ -32,11 +44,11 @@ Start a song in any player, such as [SONE](https://github.com/lullabyX/sone), Sp
 
 ## Read from the couch
 
-On Linux, choose **Settings → Enter TV mode**. Liner fills the screen with large type. As on desktop, the highlight starts at the top. Once the highlight reaches a quarter of the way down, the lyrics scroll to keep it there. On desktop, the note heading follows the same line. The cover, track details and current note sit beside it. When a line has no annotation, the last note stays visible.
+In the live desktop view, choose **Settings → Enter TV mode**. Liner fills the screen with large type. As on desktop, the highlight starts at the top. Once the highlight reaches a quarter of the way down, the lyrics scroll to keep it there. On desktop, the note heading follows the same line. The cover, track details and current note sit beside it. When a line has no annotation, the last note stays visible.
 
 ![Liner in TV mode with the current line highlighted beside the cover and annotation.](docs/screenshots/tv.png)
 
-Use **Left** and **Right** to browse notes, or **Up** and **Down** to scroll a long note. Browsing pins the note without pausing playback. Press **Enter** to resume following the music, or **Esc** to return to the desktop reader.
+**Previous** and **Next** sit under the note heading. They change the note, not the song. Use **Left** and **Right** to browse notes, or **Up** and **Down** to scroll a long note. Browsing pins the note without pausing playback. Press **Enter** to resume following the music, or **Esc** to return to the desktop reader.
 
 ## Look inside the sleeve
 
@@ -48,13 +60,19 @@ Liner starts with the player's cover. It looks up editions on [MusicBrainz](http
 
 Choose a different edition, paste a specific MusicBrainz **release** URL under **Release link**, or use **Add scans** to browse your own JPEG, PNG or WebP files. Liner sorts local scans by filename. The [album description](docs/screenshots/album.png) opens separately under **About the album**.
 
+If MusicBrainz is busy or asks you to wait, Liner shows the delay when available. **Retry** repeats the failed lookup. If the edition list is incomplete, **Search editions** starts a fresh search. You can still add your own scans.
+
+### Open the album elsewhere
+
+Choose **About the album → Find album links**. Liner checks MusicBrainz for an album by that artist. **Open on** takes you to a matching album on TIDAL, Spotify or Qobuz. If a link is missing or editions disagree, **Search** sends the artist and album title to the service you choose. Playback and sign-in stay in that service.
+
 ## Read without a player
 
-Search by artist and title and choose a result. Liner displays saved lyrics first and checks LRCLIB for updates in the background. Each note appears below the passage it explains. If there are no timed lyrics, you can still browse the notes or open your own TXT or LRC file. Local files work without a Genius account.
+With Genius connected, search by artist and title and choose a result. If Genius is offline, search for a previously saved title or artist. Liner displays saved lyrics first and checks LRCLIB for updates in the background. Each note appears below the passage it explains. If there are no timed lyrics, you can still browse the notes or open your own TXT or LRC file. Local files work without a Genius account.
 
 ![The standalone desktop reader shows the song summary and an uninterrupted column of lyrics and notes.](docs/screenshots/reader.png)
 
-Choose [Collapse all](docs/screenshots/reader-collapsed.png) for an uninterrupted view of the words. Windows, macOS and Linux ARM64 open this reader by default. On Linux x64, run `liner --reader` to switch from live lyrics to the reader.
+Choose [Collapse all](docs/screenshots/reader-collapsed.png) for an uninterrupted view of the words. macOS and Linux ARM64 open this reader by default. On Linux x64 and Windows x64, start Liner with `--reader` to open it directly.
 
 ## Listen on Android
 
@@ -73,23 +91,23 @@ Notes start expanded. Tap a contributor's name to fold one note or use **Collaps
 
 ## Download Liner
 
-Choose [Android v0.2.2](https://github.com/pbjorklund/liner/releases/tag/v0.2.2) or [desktop v0.2.0](https://github.com/pbjorklund/liner/releases/tag/v0.2.0). Check the package's SHA-256 digest against the release's `SHA256SUMS` file before installing.
+Choose your package from [Liner v0.3.0](https://github.com/pbjorklund/liner/releases/tag/v0.3.0). Check the package's SHA-256 digest against the release's `SHA256SUMS` file before installing.
 
 | System | Download | Reader |
 | --- | --- | --- |
 | Linux x64 | amd64 DEB or x86_64 RPM | Live lyrics or standalone |
 | Linux ARM64 | arm64 DEB or aarch64 RPM | Standalone |
-| Windows x64 | NSIS installer | Standalone |
+| Windows x64 | NSIS installer | Live lyrics or standalone |
 | macOS | Universal app ZIP for Apple silicon and Intel | Standalone |
 | Android 8 or later | Debug APK for testing only | Live lyrics or standalone |
 
-**Genius browser sign-in is unavailable in these releases.** Existing tokens still work. You can read your own files without a Genius account.
+**Genius browser sign-in is unavailable in v0.3.0.** Existing tokens still work. You can read your own files without a Genius account.
 
-On Android, update through Obtainium or install the APK over v0.2.0 or v0.2.1. These releases use the same signing key. GitHub Actions builds use temporary keys, so Android may reject an update from one of those builds. Uninstalling Liner removes your settings and local app data.
+On Android, update through Obtainium or install the APK over v0.2.0, v0.2.1 or v0.2.2. These releases use the same signing key. GitHub Actions builds use temporary keys, so Android may reject an update from one of those builds. Uninstalling Liner removes your settings and local app data.
 
 Windows builds lack a publisher signature. macOS builds use an ad hoc signature without notarization.
 
-Packaging runs only on request. The [build workflow](.github/workflows/build.yml) uses standard GitHub-hosted runners and read-only repository access. The Windows job installs the package and opens the reader. The macOS job checks both architectures and opens the archived app on an Intel Mac.
+Packaging runs only on request. The [build workflow](.github/workflows/build.yml) uses standard GitHub-hosted runners and read-only repository access. The Windows job installs the package and checks that both views open. It doesn't test playback. The macOS job checks both architectures and opens the archived app on an Intel Mac.
 
 ## Build from source
 
@@ -107,6 +125,10 @@ npm start
 
 `npm start` runs the built desktop binary. Rebuild after changing the frontend or Rust code. On Omarchy and Hyprland, **Settings → Title bar → Automatic** hides system window controls. Choose **System** to restore them.
 
+### Windows x64
+
+Install Node.js 24 or newer, stable Rust and the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows), including the C++ build tools and WebView2. Run `npm ci`, then `npm run build`. Open `src-tauri\target\debug\liner.exe`. To build the NSIS installer, run `npm run bundle -- --bundles nsis -- --locked`.
+
 ### Android test APK
 
 After `npm ci`, use JDK 17, Gradle 8.11.1, Android SDK platform 36 and build tools 35.0.0. Set `JAVA_HOME` and `ANDROID_HOME` to your installations. Set `GRADLE_BIN` if Gradle is not on your path or in the Gradle wrapper cache.
@@ -121,20 +143,22 @@ The build checks the signature and prints the path to `android/build/outputs/apk
 
 **Wrong recording?** Use **Track options → Change match**. Liner remembers the Genius selection for that track. The **Genius** link in the top bar opens the selected song or searches for it if there is no match.
 
-**Missing or late lyrics?** In Track options, choose a local timed `.lrc` file or use **Earlier**, **Later** and **Reset**. In Settings, **Connect folder** checks for changes on track switches and every 15 seconds. **Import folder** saves a local copy instead. Name files `Artist - Title.lrc` or use the numeric TIDAL track ID. A file selected for one song takes priority over a folder match.
+**Only the first verse?** Lines without timestamps remain visible, but only timed lines can follow playback. If LRCLIB returns a longer plain version of the same recording, Liner uses the extra lines only when the opening text agrees line for line. An incomplete update won't replace a saved copy with just its opening lines. If the source itself ends early, open your own file.
+
+**Missing or late lyrics?** In Track options, choose a local timed `.lrc` file or use **Earlier**, **Later** and **Reset**. On Linux, **Settings → Connect folder** checks for changes on track switches and every 15 seconds. **Import folder** saves a local copy instead. Name files `Artist - Title.lrc` or use the numeric TIDAL track ID. A file selected for one song takes priority over a folder match.
 
 **Missing notes?** Liner only numbers notes that match the text. A live version or a different transcription can change which notes match. In the standalone reader, scroll to the end and choose **Show unmatched notes** to read the rest. A repeated passage links back to the first copy of its note. Without lyrics, you can read all the notes on their own.
 
 ## Data and credentials
 
-- The Linux x64 companion reads playback details from the player that is playing. On desktop and Android, Liner looks up timed lyrics on [LRCLIB](https://lrclib.net/) when playback changes or you select a song. It sends title and artist, plus album and duration when available. It skips the lookup when you have chosen a local file.
-- Liner keeps up to 128 downloaded LRC entries on the device, separate from your files. It checks for changes by LRCLIB recording ID when available. If the server supplies an ETag or last-modified date, Liner can check without downloading the same text again. Otherwise it compares the returned text. A failed check leaves your saved copy in place. If Genius is offline, search for a previously saved title or artist in the standalone reader.
-- During Linux playback, Liner reads saved annotations and song details first. When Genius supplies an album tracklist, Liner loads the current track before filling in the rest. The device keeps up to 768 song, match and album entries. Disconnecting Genius clears this cache, not your lyric files or timing adjustments.
-- On Android, notification access lets Liner read media sessions. With Genius connected, it sends the current title and artist to Genius to find the song. The player name, playback position and embedded cover stay on the device. To remove cached lyrics and settings, clear Liner's storage in Android Settings. This also disconnects Genius.
-- Artwork URLs come from the player or the selected music service.
-- During sign-in, a Cloudflare Worker exchanges a short-lived authorization code with Genius. Liner never asks for your Genius password. Searches and requests for notes, songs and albums go directly from your device to Genius.
-- Linux stores your access token in the login keyring. macOS uses Keychain and Windows uses Credential Manager. Android encrypts the token with a key from Android Keystore. **Disconnect** removes the saved token from this device.
-- Opening the artwork viewer sends artist and album names to MusicBrainz and requests scans by release ID. Local lyrics and scans stay on the device.
+- **Playback.** Linux x64 reads desktop media controls (MPRIS). On Windows, Liner checks which apps have active media sessions, then reads the selected session's song details, timeline and thumbnail. Liner remembers a fixed player choice on your device. Browser session identifiers stay in memory. Liner doesn't send tab addresses or playback positions to Genius or LRCLIB.
+- **Android.** Notification access lets Liner read media sessions. With Genius connected, it sends the playing song's title and artist to Genius to find a match. The player name, playback position and embedded cover stay on the device. To remove all local data, including the Genius connection and settings, clear Liner's storage in Android Settings.
+- **Lyrics.** When you select a recording or playback changes, Liner asks [LRCLIB](https://lrclib.net/) for timed lyrics by title and artist, plus album and duration when available. It skips that lookup for local lyrics. Liner keeps up to 128 downloaded recordings on the device. It checks for updates by recording ID when possible, using the server's ETag or last-modified date if available. A failed check leaves your copy in place.
+- **Annotations.** Searches, song IDs and album IDs go directly to Genius. Liner displays saved notes and summaries first. It saves notes for the songs you open, including those matched during playback. You can reopen them offline after a restart. Liner keeps up to 768 song, match and album entries on this device. Opening one track does not download the rest of the album.
+- **Artwork and links.** The player or Genius can supply a cover image address. Opening the viewer sends the artist and album title to MusicBrainz and requests scans by release ID from Cover Art Archive. **Find album links** sends the same names to MusicBrainz. Only the service you open receives its album ID or your search. Local scans and lyric files stay on the device.
+- **Credentials.** In builds with browser sign-in, a Cloudflare Worker exchanges a short-lived authorization code with Genius. Liner never asks for your Genius password. Linux stores the token in the login keyring, macOS in Keychain and Windows in Credential Manager. Android encrypts it with a key from Android Keystore.
+
+**Settings → Disconnect** removes the token and saved Genius data from this device. Downloaded lyrics and your files stay. **Settings → Clear saved songs** removes downloaded lyrics, matches, notes and album details without disconnecting Genius. Your files, imported library and timing adjustments stay. Choose **Forget library** to remove an imported copy, or **Remove** in Track options to forget a file for one song.
 
 ## Development
 
@@ -149,6 +173,21 @@ npm test
 dbus-run-session -- cargo test --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ```
+
+### Check Windows playback
+
+Use an empty, disposable Windows desktop with media services. Never run this test in a personal listening session. From PowerShell, after building the web assets:
+
+```powershell
+$env:LINER_DISPOSABLE_WINDOWS = '1'
+try {
+  cargo test --locked --manifest-path src-tauri/Cargo.toml windows_media_fixture -- --ignored
+} finally {
+  Remove-Item Env:LINER_DISPOSABLE_WINDOWS
+}
+```
+
+The fixture publishes silent controls and checks pause, position, seek and rejection of an old seek after a track change. Separately, verify the installed app on Windows 10 and 11. Check which players share metadata and a clock, whether seeking works, and what happens when another session starts or all players pause. Use test accounts and permitted media only.
 
 ## Refresh the screenshots
 

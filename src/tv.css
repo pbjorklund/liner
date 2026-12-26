@@ -227,7 +227,7 @@ dialog.tv {
   -webkit-text-stroke: 0.03em currentColor;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .tv-notes {
+  .tv-notes .tv-text {
     animation: tv-note-in 260ms cubic-bezier(0.22, 0.7, 0.25, 1);
   }
   .tv-lyrics > div p {
@@ -257,11 +257,6 @@ dialog.tv {
 .tv-lyrics:has(.tv-empty) {
   display: grid;
 }
-.tv-stage footer {
-  display: flex;
-  flex-direction: column;
-  gap: 1.3vh;
-}
 .tv-time {
   font-variant-numeric: tabular-nums;
 }
@@ -280,11 +275,20 @@ dialog.tv {
 .tv-time progress::-webkit-progress-value {
   background: var(--tv-action);
 }
-.tv-stage nav {
-  justify-content: center;
-  gap: 1.5em;
+.tv-notes nav {
+  justify-content: flex-start;
+  gap: 0 0.65em;
+  margin-block: 0;
+  font-size: 0.94em;
 }
-.tv-stage nav button:last-child:not(:disabled) {
+.tv-notes nav button {
+  padding-inline: 0;
+  gap: 0.3em;
+}
+.tv-notes nav span {
+  white-space: nowrap;
+}
+.tv-notes .tv-resume {
   color: var(--tv-action);
 }
 @media (max-aspect-ratio: 1/1) {
@@ -303,7 +307,6 @@ dialog.tv {
   .tv-stage nav {
     gap: 0 0.4em;
   }
-  .tv-stage nav span,
   .tv-stage > header span {
     display: none;
   }
@@ -328,5 +331,11 @@ dialog.tv {
   }
   .tv-stage nav button {
     min-height: 36px;
+  }
+  .tv-notes {
+    gap: 0.4vh;
+  }
+  .tv-notes nav {
+    font-size: 0.82em;
   }
 }

@@ -30,6 +30,25 @@ public final class SignInTest {
         .setClassName("org.chromium.webview_shell", "org.chromium.webview_shell.WebViewBrowserActivity"));
   }
 
+  @Test
+  public void cancelStopsBothAQueuedLoginAndAnOpenListener() throws Exception {
+    GeniusLogin login = new GeniusLogin();
+    long queued = login.generation();
+    login.cancel();
+    try (ServerSocket socket = new ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))) {
+      try {
+        login.start(socket, queued);
+        fail("A cancelled login started");
+      } catch (Genius.UserError expected) {
+        assertTrue(expected.getMessage().contains("cancelled"));
+      }
+      login.start(socket, login.generation());
+      assertFalse(socket.isClosed());
+      login.cancel();
+      assertTrue(socket.isClosed());
+    }
+  }
+
   @Test(timeout = 18000)
   public void nativeSignInBindsTheBrowserAndExchangesOnlyOnce() throws Exception {
     String origin = "https://login.example.test";

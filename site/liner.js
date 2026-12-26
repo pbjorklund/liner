@@ -26,7 +26,7 @@ const views = {
   ],
   tv: [
     "TV mode shows one annotation beside the current line in large type.",
-    "On Linux, open Settings and choose Enter TV mode. The left and right arrow keys change notes without skipping through the song.",
+    "On Linux or Windows, open Settings and choose Enter TV mode. The left and right arrow keys change notes without skipping through the song.",
   ],
   android: [
     phone.querySelector("img").alt,

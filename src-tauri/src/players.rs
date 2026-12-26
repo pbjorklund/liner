@@ -1,27 +1,25 @@
-//! Following a desktop player: SONE by default, or any other player that
-//! publishes its playback to the session bus (MPRIS).
+//! Follow the most recently started MPRIS player unless the listener chose one.
 use serde_json::{json, Value};
-use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use zbus::{proxy::CacheProperties, Connection, Proxy};
+use tauri::async_runtime::Mutex;
+use zbus::{fdo::DBusProxy, names::WellKnownName, proxy::CacheProperties, Connection, Proxy};
 
 pub const SONE: &str = "org.mpris.MediaPlayer2.io.github.lullabyX.sone";
 const PREFIX: &str = "org.mpris.MediaPlayer2.";
 const PATH: &str = "/org/mpris/MediaPlayer2";
 
-/// Only a well-formed media player name is accepted. Anything else keeps SONE.
-pub fn player_name(selected: Option<&str>) -> String {
-    selected
-        .filter(|name| (PREFIX.len() + 1..=200).contains(&name.len()))
-        .filter(|name| name.starts_with(PREFIX))
-        .filter(|name| !name.contains(".."))
-        .filter(|name| {
-            name[PREFIX.len()..]
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c))
-        })
-        .unwrap_or(SONE)
-        .to_owned()
+pub fn valid_name(name: &str) -> bool {
+    name.starts_with(PREFIX) && WellKnownName::try_from(name).is_ok()
+}
+
+/// Resolve an existing player, never start an absent app or send a command to
+/// a new process which took over the same name partway through a request.
+pub async fn owner(bus: &Connection, name: &str) -> zbus::Result<String> {
+    if !valid_name(name) {
+        return Err(zbus::Error::InvalidField);
+    }
+    let daemon = DBusProxy::new(bus).await?;
+    Ok(daemon.get_name_owner(name.try_into()?).await?.to_string())
 }
 
 pub async fn player_proxy<'a>(bus: &'a Connection, name: &str) -> zbus::Result<Proxy<'a>> {
@@ -46,12 +44,12 @@ async fn player_root<'a>(bus: &'a Connection, name: &str) -> zbus::Result<Proxy<
 }
 
 /// The name a player shows in the desktop's media controls.
-pub async fn identity(bus: &Connection, name: &str) -> String {
+async fn identity(bus: &Connection, name: &str, owner: &str) -> String {
     if name == SONE {
         return "SONE".into();
     }
     let short = name.trim_start_matches(PREFIX).to_owned();
-    match player_root(bus, name).await {
+    match player_root(bus, owner).await {
         Ok(proxy) => proxy.get_property::<String>("Identity").await.ok(),
         Err(_) => None,
     }
@@ -59,114 +57,126 @@ pub async fn identity(bus: &Connection, name: &str) -> String {
     .unwrap_or(short)
 }
 
-/// The session bus daemon, for listing which players are present.
-async fn daemon(bus: &Connection) -> zbus::Result<Proxy<'_>> {
-    zbus::proxy::Builder::new(bus)
-        .destination("org.freedesktop.DBus")?
-        .path("/org/freedesktop/DBus")?
-        .interface("org.freedesktop.DBus")?
-        .cache_properties(CacheProperties::No)
-        .build()
+async fn names(bus: &Connection) -> Result<Vec<String>, String> {
+    let daemon = DBusProxy::new(bus)
         .await
+        .map_err(|_| "No desktop session bus.")?;
+    let names = daemon
+        .list_names()
+        .await
+        .map_err(|_| "Cannot list desktop players.")?;
+    Ok(names
+        .into_iter()
+        .filter(|n| valid_name(n.as_str()))
+        .map(|n| n.to_string())
+        .collect())
 }
 
-/// Every media player on the session bus, with its name and whether it plays.
-async fn scan(bus: &Connection) -> Result<Vec<(String, String, bool)>, String> {
-    let daemon = daemon(bus)
-        .await
-        .map_err(|_| "No desktop session bus.".to_owned())?;
-    let names: Vec<String> = daemon.call("ListNames", &()).await.unwrap_or_default();
-    let mut found = vec![];
-    for name in names {
-        if name != player_name(Some(&name)) {
+#[derive(Clone)]
+pub struct Source {
+    pub name: String,
+    pub owner: String,
+    pub label: String,
+}
+
+async fn source(bus: &Connection, name: &str) -> Option<Source> {
+    let owner = owner(bus, name).await.ok()?;
+    let label = identity(bus, name, &owner).await;
+    Some(Source {
+        name: name.into(),
+        owner,
+        label,
+    })
+}
+
+struct Candidate {
+    source: Source,
+    playing: bool,
+}
+
+async fn scan(bus: &Connection) -> Result<Vec<Candidate>, String> {
+    let mut found = Vec::new();
+    for name in names(bus).await? {
+        let Some(source) = source(bus, &name).await else {
             continue;
+        };
+        let Ok(player) = player_proxy(bus, &source.owner).await else {
+            continue;
+        };
+        let status = player.get_property::<String>("PlaybackStatus").await;
+        if let Ok(status @ ("Playing" | "Paused")) = status.as_deref() {
+            found.push(Candidate {
+                source,
+                playing: status == "Playing",
+            });
         }
-        let status: Result<String, _> = async {
-            player_proxy(bus, &name)
-                .await?
-                .get_property::<String>("PlaybackStatus")
-                .await
-        }
-        .await;
-        found.push((
-            name.clone(),
-            identity(bus, &name).await,
-            status.as_deref() == Ok("Playing"),
-        ));
     }
     Ok(found)
 }
 
-type Scan = (Instant, Vec<(String, String, bool)>);
-
 #[derive(Default)]
 struct Auto {
-    /// When each player was first seen playing in this run.
-    started: Vec<(String, Instant)>,
-    /// The player followed last, kept while it only pauses.
+    // Oldest to newest. A resume is a new start, not a duplicate poll.
+    playing: Vec<String>,
     last: Option<String>,
-    /// Players scanned a moment ago, to avoid asking the bus on every poll.
-    scan: Option<Scan>,
+    scan: Option<(Instant, Vec<Candidate>)>,
 }
-static AUTO: Mutex<Auto> = Mutex::new(Auto {
-    started: Vec::new(),
-    last: None,
-    scan: None,
-});
 
-/// The player to follow and its display name. An explicit choice always wins.
-/// Otherwise follow the player that started playing last, keep following it
-/// through pauses, and give it up when another player starts playing.
-pub async fn select(bus: &Connection, chosen: Option<&str>) -> Result<(String, String), String> {
-    let cached = AUTO.lock().unwrap_or_else(|e| e.into_inner()).scan.clone();
-    let scanned = match cached {
-        Some((at, list)) if at.elapsed() < Duration::from_millis(500) => list,
-        _ => {
-            let list = scan(bus).await?;
-            AUTO.lock().unwrap_or_else(|e| e.into_inner()).scan =
-                Some((Instant::now(), list.clone()));
-            list
-        }
-    };
-    let name = {
-        let mut auto = AUTO.lock().unwrap_or_else(|e| e.into_inner());
-        let on_bus = |name: &str| scanned.iter().any(|(n, _, _)| n == name);
-        let playing = |name: &str| scanned.iter().any(|(n, _, p)| n == name && *p);
-        auto.started.retain(|(name, _)| on_bus(name));
-        for (name, _, is_playing) in &scanned {
-            if *is_playing && !auto.started.iter().any(|(n, _)| n == name) {
-                auto.started.push((name.clone(), Instant::now()));
+impl Auto {
+    fn current(&mut self) -> Option<Source> {
+        let (_, candidates) = self.scan.as_ref()?;
+        self.playing.retain(|owner| {
+            candidates
+                .iter()
+                .any(|c| c.playing && c.source.owner == *owner)
+        });
+        for candidate in candidates.iter().filter(|c| c.playing) {
+            if !self.playing.contains(&candidate.source.owner) {
+                self.playing.push(candidate.source.owner.clone());
             }
         }
-        let name = chosen.map(|name| player_name(Some(name))).or_else(|| {
-            auto.started
-                .iter()
-                .filter(|(name, _)| playing(name))
-                .max_by_key(|(_, at)| *at)
-                .map(|(name, _)| name.clone())
-                .or_else(|| auto.last.clone().filter(|name| on_bus(name)))
-        });
-        auto.last = name.clone();
-        name
-    };
-    match name {
-        Some(name) => Ok((name.clone(), identity(bus, &name).await)),
-        None => Err("Nothing is playing. Start a track in any player.".into()),
+        let owner = self.playing.last().or(self.last.as_ref())?;
+        let source = candidates
+            .iter()
+            .find(|c| c.source.owner == *owner)
+            .map(|c| c.source.clone());
+        self.last = source.as_ref().map(|s| s.owner.clone());
+        source
     }
 }
 
-/// Other players currently publishing playback, with their display names.
-pub async fn list_players(bus: &Connection) -> Result<Vec<Value>, String> {
-    let daemon = daemon(bus)
-        .await
-        .map_err(|_| "No desktop session bus.".to_owned())?;
-    let names: Vec<String> = daemon.call("ListNames", &()).await.unwrap_or_default();
-    let mut list = vec![];
-    for name in names {
-        if name == SONE || name != player_name(Some(&name)) {
-            continue;
+#[derive(Default)]
+pub struct Selector(Mutex<Auto>);
+
+impl Selector {
+    pub async fn select(
+        &self,
+        bus: &Connection,
+        chosen: Option<&str>,
+    ) -> Result<Option<Source>, String> {
+        if let Some(name) = chosen {
+            return Ok(source(bus, name).await);
         }
-        list.push(json!({"name":name,"label":identity(bus, &name).await}));
+        let mut auto = self.0.lock().await;
+        if auto
+            .scan
+            .as_ref()
+            .is_none_or(|(at, _)| at.elapsed() >= Duration::from_millis(450))
+        {
+            let list = scan(bus).await?;
+            auto.scan = Some((Instant::now(), list));
+        }
+        Ok(auto.current())
+    }
+}
+
+/// SONE has a permanent option. Other players appear when they publish.
+pub async fn list_players(bus: &Connection) -> Result<Vec<Value>, String> {
+    let mut list = Vec::new();
+    for name in names(bus).await?.into_iter().filter(|n| n != SONE) {
+        if let Some(player) = source(bus, &name).await {
+            list.push(json!({"name":name,"label":player.label}));
+        }
     }
     list.sort_by(|a, b| a["label"].as_str().cmp(&b["label"].as_str()));
     Ok(list)
@@ -181,19 +191,20 @@ mod tests {
 
     #[test]
     fn only_well_formed_player_names_are_accepted() {
-        assert_eq!(player_name(None), SONE);
+        assert!(valid_name(SONE));
         for bad in [
             "org.fpris.MediaPlayer2.x",
             "org.mpris.MediaPlayer2.",
             "org.mpris.MediaPlayer2.x/y",
             "org.mpris.MediaPlayer2.x..y",
             "org.mpris.MediaPlayer2.x y",
+            "org.mpris.MediaPlayer2.1",
+            "org.mpris.MediaPlayer2.x.",
         ] {
-            assert_eq!(player_name(Some(bad)), SONE, "{bad}");
+            assert!(!valid_name(bad), "{bad}");
         }
-        assert_eq!(player_name(Some(&"a".repeat(300))), SONE);
-        let good = "org.mpris.MediaPlayer2.com.spotify.Client";
-        assert_eq!(player_name(Some(good)), good);
+        assert!(!valid_name(&format!("{PREFIX}{}", "a".repeat(300))));
+        assert!(valid_name("org.mpris.MediaPlayer2.com.spotify.Client"));
     }
 
     type Flag = Arc<StdMutex<bool>>;
@@ -232,9 +243,14 @@ mod tests {
             ])
         }
     }
-    async fn serve(name: &'static str, label: &'static str, flag: Flag) -> zbus::Connection {
-        zbus::connection::Builder::session()
-            .unwrap()
+    async fn serve(
+        session: &crate::test_bus::Bus,
+        name: &'static str,
+        label: &'static str,
+        flag: Flag,
+    ) -> zbus::Connection {
+        session
+            .builder()
             .name(name)
             .unwrap()
             .serve_at(PATH, Root(label))
@@ -247,8 +263,9 @@ mod tests {
     }
     const FIRST: &str = "org.mpris.MediaPlayer2.org.liner.first";
     const SECOND: &str = "org.mpris.MediaPlayer2.org.liner.second";
-    fn reset() {
-        *AUTO.lock().unwrap() = Auto::default();
+    async fn automatic(bus: &Connection, selector: &Selector) -> Option<String> {
+        selector.0.lock().await.scan = None;
+        selector.select(bus, None).await.unwrap().map(|s| s.name)
     }
     fn pick(list: &[serde_json::Value], name: &str) -> bool {
         list.iter().any(|p| p["name"] == name)
@@ -257,48 +274,60 @@ mod tests {
     #[test]
     fn the_player_that_started_last_wins_and_stays_through_pauses() {
         tauri::async_runtime::block_on(async {
-            reset();
+            let selector = Selector::default();
             let first = Arc::new(StdMutex::new(false));
             let second = Arc::new(StdMutex::new(false));
-            let _a = serve(FIRST, "First player", first.clone()).await;
-            let _b = serve(SECOND, "Second player", second.clone()).await;
-            let bus = Connection::session().await.unwrap();
-            assert!(select(&bus, None).await.is_err());
+            let session = crate::test_bus::Bus::new();
+            let _a = serve(&session, FIRST, "First player", first.clone()).await;
+            let second_server = serve(&session, SECOND, "Second player", second.clone()).await;
+            let bus = session.builder().build().await.unwrap();
+            assert_eq!(automatic(&bus, &selector).await, None);
             let list = list_players(&bus).await.unwrap();
             assert!(pick(&list, FIRST) && pick(&list, SECOND), "{list:?}");
 
             *first.lock().unwrap() = true;
-            AUTO.lock().unwrap().scan = None;
-            assert_eq!(select(&bus, None).await.unwrap().1, "First player");
-
+            assert_eq!(automatic(&bus, &selector).await.as_deref(), Some(FIRST));
             *second.lock().unwrap() = true;
-            AUTO.lock().unwrap().scan = None;
-            let (name, label) = select(&bus, None).await.unwrap();
-            assert_eq!((name.as_str(), label.as_str()), (SECOND, "Second player"));
-
-            *second.lock().unwrap() = false;
-            AUTO.lock().unwrap().scan = None;
+            assert_eq!(automatic(&bus, &selector).await.as_deref(), Some(SECOND));
             assert_eq!(
-                select(&bus, None).await.unwrap().0,
-                FIRST,
-                "the one still playing takes over"
+                selector
+                    .select(&bus, Some(FIRST))
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .label,
+                "First player"
             );
             *first.lock().unwrap() = false;
-            AUTO.lock().unwrap().scan = None;
+            assert_eq!(automatic(&bus, &selector).await.as_deref(), Some(SECOND));
+            *first.lock().unwrap() = true;
             assert_eq!(
-                select(&bus, None).await.unwrap().0,
-                FIRST,
-                "a paused player is kept until another plays"
+                automatic(&bus, &selector).await.as_deref(),
+                Some(FIRST),
+                "the resumed player wins"
             );
-            drop(_a);
-            AUTO.lock().unwrap().scan = None;
-            assert!(select(&bus, None).await.is_err(), "nothing left to follow");
+            *first.lock().unwrap() = false;
             assert_eq!(
-                select(&bus, Some(FIRST)).await.unwrap().0,
-                FIRST,
-                "an explicit choice wins"
+                automatic(&bus, &selector).await.as_deref(),
+                Some(SECOND),
+                "the one still playing takes over"
             );
-            assert_eq!(identity(&bus, SONE).await, "SONE");
+            *second.lock().unwrap() = false;
+            assert_eq!(
+                automatic(&bus, &selector).await.as_deref(),
+                Some(SECOND),
+                "keep the last paused player"
+            );
+            second_server.release_name(SECOND).await.unwrap();
+            assert_eq!(automatic(&bus, &selector).await, None);
+            *first.lock().unwrap() = true;
+            assert!(selector.select(&bus, Some(SECOND)).await.unwrap().is_none());
+            assert!(selector
+                .select(&bus, Some("invalid"))
+                .await
+                .unwrap()
+                .is_none());
+            assert_eq!(automatic(&bus, &selector).await.as_deref(), Some(FIRST));
         });
     }
 }

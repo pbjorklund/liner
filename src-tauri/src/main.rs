@@ -3,12 +3,19 @@
     windows_subsystem = "windows"
 )]
 use serde_json::{json, Value};
+#[cfg(target_os = "linux")]
+use std::process::Command;
 use std::time::Duration;
 #[cfg(target_os = "linux")]
-use std::{collections::HashMap, process::Command};
-#[cfg(target_os = "linux")]
-use zbus::{zvariant::OwnedValue, Connection};
+use zbus::Connection;
 
+const USER_AGENT: &str = concat!(
+    "Liner/",
+    env!("CARGO_PKG_VERSION"),
+    " (https://github.com/pbjorklund/liner)"
+);
+
+mod albums;
 mod artwork;
 #[cfg(target_os = "linux")]
 mod credentials;
@@ -20,58 +27,26 @@ mod folder;
 mod login;
 mod lyrics;
 #[cfg(target_os = "linux")]
+mod mpris;
+#[cfg(target_os = "linux")]
 mod players;
 #[cfg(target_os = "linux")]
 mod seek;
+#[cfg(any(test, target_os = "windows"))]
+mod session_policy;
+#[cfg(all(test, target_os = "linux"))]
+mod test_bus;
 #[cfg(target_os = "linux")]
 mod theme;
 #[cfg(target_os = "linux")]
 mod title_bar;
+mod tracklist;
+#[cfg(target_os = "windows")]
+mod windows_media;
 #[cfg(target_os = "linux")]
 use players::SONE;
 
-#[cfg(target_os = "linux")]
-async fn snapshot(bus: &Connection, name: &str) -> zbus::Result<Value> {
-    let player = players::player_proxy(bus, name).await?;
-    let mut meta: HashMap<String, OwnedValue> = player.get_property("Metadata").await?;
-    let art = meta
-        .remove("mpris:artUrl")
-        .and_then(|v| String::try_from(v).ok())
-        .filter(|url| url.starts_with("https://"))
-        .unwrap_or_default();
-    let mut take = |key: &str| {
-        meta.remove(key)
-            .and_then(|v| String::try_from(v).ok())
-            .unwrap_or_default()
-    };
-    let title = take("xesam:title");
-    let url = take("xesam:url");
-    let album = take("xesam:album");
-    let date = take("xesam:contentCreated");
-    if title.is_empty() {
-        return Ok(Value::Null);
-    }
-    let artist = meta
-        .remove("xesam:artist")
-        .and_then(|v| Vec::<String>::try_from(v).ok())
-        .unwrap_or_default()
-        .join(", ");
-    let album_artist = meta
-        .remove("xesam:albumArtist")
-        .and_then(|v| Vec::<String>::try_from(v).ok())
-        .unwrap_or_default()
-        .join(", ");
-    let length = meta
-        .remove("mpris:length")
-        .and_then(|v| i64::try_from(v).ok())
-        .unwrap_or_default();
-    let position: i64 = player.get_property("Position").await?;
-    let status: String = player.get_property("PlaybackStatus").await?;
-    Ok(
-        json!({"title":title,"artist":artist,"album":album,"albumArtist":album_artist,"date":date,"id":url,"art":art,"duration":length/1000,"position":position/1000,"playing":status=="Playing"}),
-    )
-}
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 #[tauri::command]
 fn tv_fullscreen(window: tauri::WebviewWindow, enabled: bool) -> Result<bool, String> {
     let previous = window.is_fullscreen().map_err(|e| e.to_string())?;
@@ -85,17 +60,10 @@ fn tv_fullscreen(window: tauri::WebviewWindow, enabled: bool) -> Result<bool, St
 #[tauri::command]
 async fn playback(
     bus: tauri::State<'_, Connection>,
+    selector: tauri::State<'_, players::Selector>,
     player: Option<String>,
 ) -> Result<Value, String> {
-    let (name, label) = players::select(&bus, player.as_deref()).await?;
-    snapshot(&bus, &name)
-        .await
-        .map(|mut track| {
-            track["player"] = json!(name);
-            track["source"] = json!(label);
-            track
-        })
-        .map_err(|_| format!("Waiting for {label}. Start a track to connect."))
+    mpris::playback(&bus, &selector, player.as_deref()).await
 }
 #[cfg(target_os = "linux")]
 #[tauri::command]
@@ -148,6 +116,9 @@ async fn genius(
     let id = song.ok_or("Missing song ID")?;
     let mut notes = vec![];
     for page in 1..=20 {
+        if page > 1 && credentials::token().await? != auth {
+            return Err("Genius connection changed.".into());
+        }
         let data = send(request("referents").query(&[
             ("song_id", id.to_string()),
             ("text_format", "plain".into()),
@@ -158,32 +129,46 @@ async fn genius(
         let rows = data["referents"]
             .as_array()
             .ok_or("Invalid annotation response")?;
-        append_notes(&mut notes, rows);
+        append_notes(&mut notes, rows)?;
         if rows.len() < 50 {
             break;
+        }
+        if page == 20 {
+            return Err("Incomplete annotation response.".into());
         }
     }
     Ok(Value::Array(notes))
 }
-fn append_notes(notes: &mut Vec<Value>, rows: &[Value]) {
+fn append_notes(notes: &mut Vec<Value>, rows: &[Value]) -> Result<(), &'static str> {
+    const INVALID: &str = "Incomplete annotation response.";
     for row in rows {
         if row["classification"] == "description" {
             continue;
         }
-        for a in row["annotations"].as_array().into_iter().flatten() {
-            if let (Some(fragment), Some(body)) =
-                (row["fragment"].as_str(), a["body"]["plain"].as_str())
-            {
-                notes.push(json!({
-                    "id":a["id"],"fragment":fragment,"body":body,"url":a["url"],
-                    "author":a["authors"][0]["user"]["name"],
-                    "votes":a["votes_total"].as_i64(),
-                    "state":a["state"].as_str(),
-                    "verified":a["verified"] == true
-                }));
-            }
+        for a in row["annotations"].as_array().ok_or(INVALID)? {
+            let fragment = row["fragment"].as_str().ok_or(INVALID)?;
+            let body = a["body"]["plain"]
+                .as_str()
+                .filter(|v| !v.trim().is_empty())
+                .ok_or(INVALID)?;
+            notes.push(json!({
+                "id":a["id"],"fragment":fragment,"body":body,"url":a["url"],
+                "author":a["authors"][0]["user"]["name"],
+                "votes":a["votes_total"].as_i64(),
+                "state":a["state"].as_str(),
+                "verified":a["verified"] == true
+            }));
         }
     }
+    Ok(())
+}
+
+#[test]
+fn a_partial_page_cannot_replace_stored_notes() {
+    let rows = [json!({"fragment":"Gate", "annotations":[
+        {"id":1,"body":{"plain":"First"}}, {"id":2,"body":{}}
+    ]})];
+    assert!(append_notes(&mut Vec::new(), &rows).is_err());
 }
 
 #[test]
@@ -196,7 +181,7 @@ fn annotation_credits_belong_to_the_note_not_the_passage() {
             {"id":3,"body":{"plain":"Third"},"votes_total":"1","verified":"true"}
         ]}),
     ];
-    append_notes(&mut notes, &rows);
+    append_notes(&mut notes, &rows).unwrap();
     assert_eq!(notes.len(), 3);
     assert_eq!(notes[0]["votes"], -3);
     assert_eq!(notes[0]["state"], "accepted");
@@ -225,54 +210,34 @@ fn song_card(song: &Value) -> Option<Value> {
     }))
 }
 
-#[cfg(target_os = "linux")]
-#[tauri::command]
-async fn genius_album_tracks(
-    client: tauri::State<'_, reqwest::Client>,
-    album: u64,
-) -> Result<Value, String> {
-    let token = credentials::token().await?;
-    let mut tracks = Vec::new();
-    let mut page = 1;
-    for _ in 0..20 {
-        let reply = send(
-            client
-                .get(format!("https://api.genius.com/albums/{album}/tracks"))
-                .bearer_auth(&token)
-                .query(&[("page", page), ("per_page", 50)]),
-        )
-        .await?;
-        let rows = reply["tracks"]
-            .as_array()
-            .ok_or("Album track list unavailable.")?;
-        tracks.extend(rows.iter().filter_map(|row| song_card(&row["song"])));
-        let Some(next) = reply["next_page"].as_u64().filter(|n| *n > page) else {
-            break;
-        };
-        page = next;
-    }
-    Ok(Value::Array(tracks))
-}
-
 async fn send(request: reqwest::RequestBuilder) -> Result<Value, String> {
-    let response = request
+    let mut response = request
         .send()
         .await
         .map_err(|_| "Cannot reach Genius. Check your connection.")?;
     match response.status().as_u16() {
         200 => {}
-        401 | 403 => return Err("Genius rejected access. Check your token.".into()),
+        401 | 403 => return Err("Genius rejected access. Reconnect in Settings.".into()),
         429 => return Err("Genius rate limit reached. Try again later.".into()),
         code => return Err(format!("Genius returned HTTP {code}.")),
     }
-    let mut data = response
-        .json::<Value>()
+    let mut body = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
         .await
-        .map_err(|_| "Unreadable Genius response")?;
+        .map_err(|_| "Incomplete Genius response.")?
+    {
+        if body.len() + chunk.len() > 4_000_000 {
+            return Err("Genius response too large.".into());
+        }
+        body.extend_from_slice(&chunk);
+    }
+    let mut data: Value =
+        serde_json::from_slice(&body).map_err(|_| "Unreadable Genius response")?;
     Ok(data["response"].take())
 }
 #[tauri::command]
-fn open_genius(url: String) -> Result<(), String> {
+async fn open_genius(url: String) -> Result<(), String> {
     let parsed = reqwest::Url::parse(&url).map_err(|_| "Invalid link")?;
     if parsed.scheme() != "https"
         || parsed.host_str() != Some("genius.com")
@@ -289,17 +254,41 @@ fn launch_browser(parsed: reqwest::Url) -> Result<(), String> {
     return open::that_detached(parsed.as_str()).map_err(|_| "Cannot open your browser".into());
     #[cfg(target_os = "linux")]
     {
-        let mut child = Command::new("xdg-open")
+        let child = Command::new("xdg-open")
             .env_remove("GENIUS_CLIENT_TOKEN")
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .arg(parsed.as_str())
             .spawn()
             .map_err(|_| "Cannot open your browser")?;
-        std::thread::spawn(move || {
-            let _ = child.wait();
-        });
-        Ok(())
+        wait_for_launcher(child)
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn wait_for_launcher(mut child: std::process::Child) -> Result<(), String> {
+    // xdg-open can fail immediately or stay alive for the lifetime of the browser.
+    for _ in 0..10 {
+        if let Some(status) = child.try_wait().map_err(|_| "Cannot open your browser")? {
+            return status
+                .success()
+                .then_some(())
+                .ok_or_else(|| "Cannot open your browser".into());
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn report_browser_handoff_errors_without_opening_a_browser() {
+    for (program, expected) in [("/usr/bin/true", true), ("/usr/bin/false", false)] {
+        let launcher = Command::new(program).spawn().unwrap();
+        assert_eq!(wait_for_launcher(launcher).is_ok(), expected);
     }
 }
 async fn validate_token(client: &reqwest::Client, value: &str) -> Result<(), String> {
@@ -325,10 +314,11 @@ fn http_client() -> reqwest::Client {
     reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(12))
-        .user_agent("Liner/0.2.0 (https://github.com/pbjorklund/liner)")
+        .user_agent(USER_AGENT)
         .build()
         .expect("Could not create the HTTP client")
 }
+#[cfg(not(target_os = "windows"))]
 fn reader() {
     let mut context = tauri::generate_context!();
     context.config_mut().app.windows[0].url = tauri::WebviewUrl::App("reader.html".into());
@@ -336,8 +326,10 @@ fn reader() {
         .manage(http_client())
         .invoke_handler(tauri::generate_handler![
             artwork::artwork,
+            albums::open_album,
             lyrics::lrclib,
             genius,
+            tracklist::genius_album_tracks,
             credentials::has_token,
             credentials::set_secret,
             login::sign_in,
@@ -348,9 +340,48 @@ fn reader() {
         .run(context)
         .expect("Could not start Liner reader");
 }
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 fn main() {
     reader()
+}
+#[cfg(target_os = "windows")]
+fn main() {
+    use windows::{core::Owned, Win32::System::Com::CoIncrementMTAUsage};
+    // Keep an implicit MTA available to the async worker threads without
+    // changing the WebView's STA. Owned releases exactly this cookie on exit.
+    let _mta = unsafe { CoIncrementMTAUsage().map(|cookie| Owned::new(cookie)) };
+    let mut context = tauri::generate_context!();
+    if std::env::args().any(|arg| arg == "--reader") {
+        context.config_mut().app.windows[0].url = tauri::WebviewUrl::App("reader.html".into());
+    }
+    tauri::Builder::default()
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry>::new("windows-media")
+                .js_init_script("window.linerWindows = true;")
+                .build(),
+        )
+        .manage(windows_media::Media::default())
+        .manage(http_client())
+        .invoke_handler(tauri::generate_handler![
+            windows_media::playback,
+            windows_media::players,
+            windows_media::seek,
+            windows_media::session_art,
+            albums::open_album,
+            tv_fullscreen,
+            artwork::artwork,
+            lyrics::lrclib,
+            genius,
+            tracklist::genius_album_tracks,
+            credentials::has_token,
+            credentials::set_secret,
+            login::sign_in,
+            login::sign_in_ready,
+            login::cancel_sign_in,
+            open_genius
+        ])
+        .run(context)
+        .expect("Could not start Liner");
 }
 #[cfg(target_os = "linux")]
 fn main() {
@@ -367,14 +398,18 @@ fn main() {
         }
         return;
     }
-    let bus = tauri::async_runtime::block_on(Connection::session())
+    let bus = tauri::async_runtime::block_on(mpris::connect())
         .expect("Liner needs a desktop D-Bus session");
     if std::env::args().any(|a| a == "--check-sone") {
-        let result =
-            tauri::async_runtime::block_on(snapshot(&bus, SONE)).expect("SONE unavailable");
+        let result = tauri::async_runtime::block_on(mpris::playback(
+            &bus,
+            &players::Selector::default(),
+            Some(SONE),
+        ))
+        .expect("SONE unavailable");
         assert!(
             result["title"].is_string()
-                && result["position"].is_number()
+                && result["positionKnown"] == true
                 && result["id"]
                     .as_str()
                     .is_some_and(|id| id.starts_with("tidal://track/"))
@@ -396,6 +431,7 @@ fn main() {
     context.config_mut().app.windows[0].decorations = title_bar::startup();
     tauri::Builder::default()
         .manage(bus)
+        .manage(players::Selector::default())
         .manage(http)
         .invoke_handler(tauri::generate_handler![
             playback,
@@ -403,8 +439,9 @@ fn main() {
             tv_fullscreen,
             artwork::artwork,
             seek::seek,
+            albums::open_album,
             genius,
-            genius_album_tracks,
+            tracklist::genius_album_tracks,
             credentials::has_token,
             login::sign_in,
             login::sign_in_ready,

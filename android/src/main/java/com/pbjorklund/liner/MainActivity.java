@@ -15,6 +15,8 @@ public final class MainActivity extends Activity {
   private static final String ORIGIN = "https://appassets.androidplatform.net";
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
   private final ExecutorService lyrics = Executors.newSingleThreadExecutor();
+  private final ExecutorService artwork = Executors.newSingleThreadExecutor();
+  private final ExecutorService background = Executors.newSingleThreadExecutor();
   // A slow network request must not delay a skip or a permission change.
   private final ExecutorService sessions = Executors.newSingleThreadExecutor();
   private final GeniusLogin login = new GeniusLogin();
@@ -131,6 +133,8 @@ public final class MainActivity extends Activity {
     auth.shutdownNow();
     sessions.shutdownNow();
     lyrics.shutdownNow();
+    artwork.shutdownNow();
+    background.shutdownNow();
     worker.shutdownNow();
     web.removeJavascriptInterface("LinerAndroid");
     web.destroy();
@@ -156,16 +160,21 @@ public final class MainActivity extends Activity {
   private ExecutorService executor(String action) {
     if (action.equals("now_playing") || action.equals("now_playing_enabled")) return sessions;
     if (action.equals("lyrics")) return lyrics;
-    if (action.equals("sign_in")) return auth;
+    if (action.equals("artwork")) return artwork;
+    if (action.equals("tracks") || action.equals("prefetch_song") || action.equals("prefetch_notes"))
+      return background;
+    if (action.equals("sign_in") || action.equals("save") || action.equals("cancel_sign_in")) return auth;
     return worker;
   }
   private Object handle(String action, String value) throws Exception {
     switch (action) {
-      case "sign_in": return login.signIn(this);
       case "sign_in_ready": return GeniusLogin.ready();
       case "cancel_sign_in": return true;
       case "lyrics": return Lyrics.request(value);
       case "artwork": return Artwork.request(value);
+      case "prefetch_notes": return Genius.call(this, "notes", value);
+      case "prefetch_song": return Genius.call(this, "song", value);
+      case "open_album": return AlbumLink.open(this, value);
       case "now_playing": return NowPlaying.current(this, value.equals("with_art"));
       case "now_playing_enabled": return NowPlaying.enabled(MainActivity.this);
       default: return Genius.call(this, action, value);
@@ -175,10 +184,13 @@ public final class MainActivity extends Activity {
     @JavascriptInterface
     public void request(int id, String action, String value) {
       if (action.equals("cancel_sign_in") || action.equals("save")) login.cancel();
+      // A cancellation may arrive while sign-in is still in the executor queue.
+      long queued = login.generation();
       executor(action).execute(() -> {
         String result;
         try {
-          Object response = handle(action, value);
+          Object response = action.equals("sign_in")
+              ? login.signIn(MainActivity.this, queued) : handle(action, value);
           result = response == null ? "null" : response.toString();
         } catch (Exception e) {
           result = JSONObject.quote(message(e));

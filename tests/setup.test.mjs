@@ -54,42 +54,46 @@ for (const [client, path, preview] of [
           ],
           lyrics: { syncedLyrics: "[00:00]Gate", id: 50 },
         };
+        function signIn() {
+          window.starts++;
+          if (window.starts === 1)
+            return new Promise((resolve, reject) => {
+              window.stopSignIn = () => reject(Error("Sign-in cancelled."));
+            });
+          if (window.starts === 2 && !sessionStorage.connected)
+            throw Error("Too many sign-in requests. Try again later.");
+          sessionStorage.connected = "yes";
+          return true;
+        }
+        function lookup(args) {
+          if (args.query) return "search";
+          if (args.overview) return "song";
+          return args.album ? "album" : "notes";
+        }
         async function command(name) {
-          if (name === "sign_in_ready") return !sessionStorage.unavailable;
-          if (name === "connected") return sessionStorage.connected === "yes";
-          if (name === "cancel_sign_in") {
-            window.stopSignIn?.();
-            return true;
+          switch (name) {
+            case "sign_in_ready":
+              return !sessionStorage.unavailable;
+            case "connected":
+              return sessionStorage.connected === "yes";
+            case "cancel_sign_in":
+              window.stopSignIn?.();
+              return true;
+            case "sign_in":
+              return signIn();
+            case "save":
+              throw Error("Token entry should not be used");
+            case "playback":
+              return structuredClone(track);
+            default:
+              return data[name] ?? null;
           }
-          if (name === "sign_in") {
-            window.starts++;
-            if (window.starts === 1)
-              return new Promise((resolve, reject) => {
-                window.stopSignIn = () => reject(Error("Sign-in cancelled."));
-              });
-            if (window.starts === 2)
-              throw Error("Too many sign-in requests. Try again later.");
-            sessionStorage.connected = "yes";
-            return true;
-          }
-          if (name === "save") throw Error("Token entry should not be used");
-          if (name === "playback") return structuredClone(track);
-          return data[name] ?? null;
         }
         window.__TAURI_INTERNALS__ = {
           invoke: (cmd, args) => {
             if (cmd === "has_token") return command("connected");
             if (cmd === "lrclib") return command("lyrics");
-            if (cmd === "genius")
-              return command(
-                args.query
-                  ? "search"
-                  : args.overview
-                    ? "song"
-                    : args.album
-                      ? "album"
-                      : "notes",
-              );
+            if (cmd === "genius") return command(lookup(args));
             return command(cmd);
           },
         };
@@ -133,7 +137,11 @@ for (const [client, path, preview] of [
       await click("Skip for now");
       await guide.waitFor({ state: "hidden" });
       await page.reload();
-      await page.getByRole("button", { name: "Settings" }).click();
+      const settings = page.getByRole("button", {
+        name: "Settings",
+        exact: true,
+      });
+      await settings.click();
       await page.getByText("Setup guide", { exact: true }).click();
       assert.equal(await guide.locator("input").count(), 0);
       await click("Sign in with Genius");
@@ -142,7 +150,7 @@ for (const [client, path, preview] of [
       await click("Sign in with Genius");
       await guide.getByRole("alert").filter({ hasText: "Too many" }).waitFor();
       await click("Sign in with Genius");
-      await guide.getByText("Genius connected").waitFor();
+      await guide.waitFor({ state: "hidden" });
       assert.equal(await page.evaluate(() => window.starts), 3);
       assert.equal(
         await page.evaluate(() =>
@@ -152,8 +160,10 @@ for (const [client, path, preview] of [
         ),
         false,
       );
-      await click("Start reading");
-      await guide.waitFor({ state: "hidden" });
+      assert.equal(
+        await page.getByRole("button", { name: "Start reading" }).count(),
+        0,
+      );
       await page.evaluate(() => localStorage.removeItem("liner.guide.seen"));
       await page.reload();
       await page.waitForFunction(
@@ -176,6 +186,18 @@ for (const [client, path, preview] of [
       await page.getByRole("button", { name: "About the album" }).click();
       await page.getByRole("dialog").getByText("About the record").waitFor();
       await page.keyboard.press("Escape");
+      await settings.click();
+      const reconnect = page.getByRole("button", { name: "Reconnect Genius" });
+      await reconnect.click();
+      await page.getByRole("button", { name: "Cancel sign-in" }).click();
+      await page.getByText("Genius · Connected", { exact: true }).waitFor();
+      await page
+        .getByRole("alert")
+        .filter({ hasText: /cancelled/ })
+        .waitFor();
+      await reconnect.click();
+      await reconnect.waitFor({ state: "hidden" });
+      assert.equal(await page.evaluate(() => window.starts), 2);
       await page.evaluate(() => {
         sessionStorage.removeItem("connected");
         sessionStorage.unavailable = "yes";
@@ -191,6 +213,14 @@ for (const [client, path, preview] of [
           .count(),
         0,
       );
-      await click("Skip for now");
+      await click("Use an existing token");
+      const token = page.getByLabel("Genius client access token");
+      await token.waitFor();
+      await token.fill("example-only");
+      await page.locator(".existing-token summary").click();
+      await page.waitForFunction(
+        () => document.querySelector(".existing-token input").value === "",
+      );
+      assert.equal(await page.evaluate(() => window.starts), 0);
     },
   );

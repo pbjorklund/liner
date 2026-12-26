@@ -26,30 +26,39 @@ test("Liner follows whatever is playing and asks for no setup", async (t) => {
         window.calls = [];
         window.seeks = [];
         window.playing = spotify;
+        function playing(player) {
+          if (!window.playing || (player !== null && player !== window.playing))
+            return null;
+          const isSone = window.playing === sone;
+          return {
+            id: "",
+            title: "Liner fixture",
+            artist: "Fixture",
+            album: "",
+            playing: true,
+            position: 5,
+            duration: 100000,
+            player: window.playing,
+            seekKey: isSone ? "sone-recording" : "spotify-recording",
+            source: isSone ? "SONE" : "Spotify",
+          };
+        }
         window.__TAURI_INTERNALS__ = {
           invoke: async (cmd, args) => {
             window.calls.push([cmd, args?.player ?? null]);
-            if (cmd === "players") return [{ name: spotify, label: "Spotify" }];
-            if (cmd === "playback") {
-              if (args.player !== null && args.player !== window.playing)
-                throw Error("Waiting for SONE. Start a track to connect.");
-              if (!window.playing)
-                throw Error("Nothing is playing. Start a track in any player.");
-              return {
-                id: "",
-                title: "Liner fixture",
-                artist: "Fixture",
-                album: "",
-                playing: true,
-                position: 5,
-                duration: 100000,
-                player: window.playing,
-                source: window.playing === spotify ? "Spotify" : "SONE",
-              };
+            switch (cmd) {
+              case "players":
+                return [{ name: spotify, label: "Spotify" }];
+              case "playback":
+                return playing(args.player);
+              case "seek":
+                window.seeks.push(args);
+                return null;
+              case "has_token":
+                return false;
+              default:
+                return null;
             }
-            if (cmd === "seek") window.seeks.push(args);
-            if (cmd === "has_token") return false;
-            return null;
           },
         };
       },
@@ -83,10 +92,10 @@ test("Liner follows whatever is playing and asks for no setup", async (t) => {
   await mast(page, "Playing · SONE");
   await page.getByRole("button", { name: "Line one", exact: true }).click();
   await page.waitForFunction(() => window.seeks.length > 0);
-  assert.equal(
-    (await page.evaluate(() => window.seeks)).pop()?.player,
-    SONE,
-    "seek goes to the player that is playing",
+  assert.deepEqual(
+    await page.evaluate(() => window.seeks.at(-1)),
+    { player: SONE, seekKey: "sone-recording", positionMs: 0 },
+    "seek goes to the player and recording that are playing",
   );
 
   // Everything stops: Liner says so and keeps no player.

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ReaderAlbum } from "./ReaderAlbum.tsx";
 import type { Playback, Playing } from "./useAndroidPlayback.ts";
 import type { usePhoneSearch } from "./usePhoneSearch.ts";
 
@@ -64,6 +65,47 @@ export function PlaybackTime({
   );
 }
 
+function AskAccess({
+  message,
+  later,
+}: {
+  message?: string;
+  later: () => void;
+}) {
+  return (
+    <section className="now-playing" aria-label="Follow playing music">
+      <p>
+        To follow songs automatically, grant notification access to Liner now
+        playing. Liner reads song details from your player, not your
+        notifications. It doesn't send alerts.
+      </p>
+      <p>
+        With Genius connected, Liner sends the title and artist to Genius for
+        notes and to LRCLIB for timed lyrics. LRCLIB also gets the album and
+        duration when available.
+      </p>
+      {message && <p role="status">{message}</p>}
+      <nav>
+        <button
+          type="button"
+          onClick={() => window.LinerAndroid.listenerSettings()}
+        >
+          Allow
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            localStorage.setItem("liner.nowplaying", "later");
+            later();
+          }}
+        >
+          Not now
+        </button>
+      </nav>
+    </section>
+  );
+}
+
 export function PlayingOffer({
   playback: { track, access, message },
   connected,
@@ -85,38 +127,7 @@ export function PlayingOffer({
     () => localStorage.getItem("liner.nowplaying") === "later",
   );
   if (access === false && !later)
-    return (
-      <section className="now-playing" aria-label="Follow playing music">
-        <p>
-          To follow songs automatically, grant notification access to Liner now
-          playing. Liner reads song details from your player, not your
-          notifications. It doesn't send alerts.
-        </p>
-        <p>
-          With Genius connected, Liner sends the title and artist to Genius for
-          notes and to LRCLIB for timed lyrics. LRCLIB also gets the album and
-          duration when available.
-        </p>
-        {message && <p role="status">{message}</p>}
-        <nav>
-          <button
-            type="button"
-            onClick={() => window.LinerAndroid.listenerSettings()}
-          >
-            Allow
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              localStorage.setItem("liner.nowplaying", "later");
-              setLater(true);
-            }}
-          >
-            Not now
-          </button>
-        </nav>
-      </section>
-    );
+    return <AskAccess message={message} later={() => setLater(true)} />;
   if (!track) return message ? <p role="status">{message}</p> : null;
   return (
     <section className="now-playing">
@@ -129,6 +140,11 @@ export function PlayingOffer({
         <p>{[track.artist, track.album].filter(Boolean).join(" · ")}</p>
       </div>
       <PlaybackTime track={track} position={position} />
+      <ReaderAlbum
+        key={track.key}
+        title={track.album}
+        artist={track.albumArtist || track.artist}
+      />
       {!connected ? (
         <button type="button" onClick={connect}>
           Connect Genius

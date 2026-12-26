@@ -1,6 +1,6 @@
 {
   "productName": "Liner",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "identifier": "com.pbjorklund.liner",
   "build": {
     "frontendDist": "../dist",
@@ -22,6 +22,7 @@
   },
   "bundle": {
     "active": true,
+    "license": "LicenseRef-MITNC-1.1",
     "licenseFile": "../LICENSE",
     "resources": { "../LICENSE": "LICENSE" },
     "icon": ["icons/icon.png", "icons/icon.ico", "icons/icon.icns"],

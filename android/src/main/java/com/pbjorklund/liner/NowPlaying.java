@@ -114,6 +114,7 @@ final class NowPlaying {
     return new JSONObject().put("title", title)
         .put("artist", field(meta, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE))
         .put("album", field(meta, MediaMetadata.METADATA_KEY_ALBUM, null))
+        .put("albumArtist", field(meta, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, null))
         .put("app", app).put("player", session.getPackageName()).put("duration", duration)
         .put("positionKnown", known).put("speed", speed)
         .put("position", Math.max(0, duration > 0 ? Math.min(duration, position) : position))

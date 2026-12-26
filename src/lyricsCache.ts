@@ -1,30 +1,77 @@
 import { normalize, parseLrc, type Song } from "./timing.ts";
+import { lyricsEpoch } from "./cacheEvents.ts";
 
 // Only the provider's recording ID and HTTP validators travel back to LRCLIB.
 export type Revision = { id?: number; etag?: string; modified?: string };
 export type LookupResult = Revision & {
   syncedLyrics?: string;
+  plainLyrics?: string;
   unchanged?: boolean;
 };
 export type CachedLyrics = {
   key: string;
   source: string;
   revision: Revision;
+  checkedPlain?: boolean;
   saved: number;
 };
 const limit = 128;
 const table = "recordings";
 
+function safeText(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    !!value &&
+    value.length <= 500000 &&
+    !value.includes("\0")
+  );
+}
+
 function validLrc(value: unknown): value is string {
-  if (
-    typeof value !== "string" ||
-    !value ||
-    value.length > 500000 ||
-    value.includes("\0")
-  )
-    return false;
+  if (!safeText(value)) return false;
   return parseLrc(value).some(
     (line) => Number.isFinite(line.at) && !!line.text,
+  );
+}
+
+// Some recordings have timestamps only for the opening section. Use the
+// remainder of the same LRCLIB record only when the text agrees line for line.
+function withContinuation(synced: string, plain?: string) {
+  if (!safeText(plain)) return synced;
+  const timed = parseLrc(synced)
+    .flatMap(({ text }) => text.split("\n"))
+    .filter(Boolean);
+  const full = plain
+    .split(/\r\n?|\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (!timed.length || full.length <= timed.length) return synced;
+  if (!timed.every((line, i) => line === full[i])) return synced;
+  const tail = full.slice(timed.length).join("\n");
+  if (parseLrc(tail).length) return synced;
+  const combined = synced.trimEnd() + "\n" + tail;
+  return safeText(combined) ? combined : synced;
+}
+
+// A revision can correct a line or retime a verse. Don't discard the rest of
+// a saved recording for a prefix, a large cut or a loss of most timestamps.
+function losesCoverage(previous: string, next: string) {
+  if (previous === next) return false;
+  const before = parseLrc(previous).filter((line) => line.text);
+  const after = parseLrc(next).filter((line) => line.text);
+  if (
+    after.length < before.length &&
+    after.every((line, i) => line.text === before[i].text)
+  )
+    return true;
+  const timed = (rows: typeof before) =>
+    rows.filter((line) => line.at !== undefined).length;
+  const prev = timed(before),
+    nextCount = timed(after);
+  if (nextCount < prev && nextCount < after.length) return true;
+  return (
+    before.length >= 3 &&
+    (after.length * 3 < before.length * 2 || nextCount * 3 < prev * 2)
   );
 }
 
@@ -107,7 +154,21 @@ export async function cachedSongs(query: string) {
   }
 }
 
-export async function writeCached(row: CachedLyrics) {
+export async function forgetLyrics() {
+  const db = await openCache();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(table, "readwrite");
+      tx.objectStore(table).clear();
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function writeCached(row: CachedLyrics, generation: number) {
   const db = await openCache();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -115,8 +176,17 @@ export async function writeCached(row: CachedLyrics) {
       const store = tx.objectStore(table);
       const read = store.get(row.key);
       read.onsuccess = () => {
+        if (generation !== lyricsEpoch()) return;
         // A newer refresh in another window must win a late network response.
-        if (read.result?.saved > row.saved) return;
+        const current: CachedLyrics | undefined = read.result;
+        if (
+          current &&
+          (current.saved > row.saved ||
+            (validLrc(current.source) &&
+              (outdated(current.revision ?? {}, row.revision) ||
+                losesCoverage(current.source, row.source))))
+        )
+          return;
         store.put(row);
         const keys = store.index("saved").getAllKeys();
         keys.onsuccess = () => {
@@ -129,6 +199,13 @@ export async function writeCached(row: CachedLyrics) {
   } finally {
     db.close();
   }
+}
+
+// Older builds saved only the timed field. A 304 would keep a truncated
+// version forever, even when the original response had a complete plain field.
+export function validators(row?: CachedLyrics): Revision | undefined {
+  if (!row || row.checkedPlain) return row?.revision;
+  return row.revision.id ? { id: row.revision.id } : undefined;
 }
 
 function outdated(previous: Revision, result: Revision) {
@@ -151,9 +228,11 @@ export function revised(
     throw Error("No readable timed lyrics for this track.");
   const { id, etag, modified } = result;
   if (cached && outdated(cached.revision, result)) return cached;
+  const source = withContinuation(result.syncedLyrics, result.plainLyrics);
+  if (cached && losesCoverage(cached.source, source)) return cached;
   if (
-    cached &&
-    cached.source === result.syncedLyrics &&
+    cached?.checkedPlain &&
+    cached.source === source &&
     cached.revision.etag === etag &&
     cached.revision.modified === modified &&
     cached.revision.id === id
@@ -161,8 +240,9 @@ export function revised(
     return cached;
   return {
     key,
-    source: result.syncedLyrics,
+    source,
     revision: { id, etag, modified },
+    checkedPlain: true,
     saved: started,
   };
 }

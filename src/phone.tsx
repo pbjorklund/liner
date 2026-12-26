@@ -1,15 +1,23 @@
+import { SavedSongs } from "./SavedSongs.tsx";
 import { Cover } from "./Cover.tsx";
 import { useGuide, SetupGuide } from "./SetupGuide.tsx";
-import { useGeniusAccount, GeniusSettings } from "./GeniusSettings.tsx";
-import { invoke } from "@tauri-apps/api/core";
+import {
+  useGeniusAccount,
+  GeniusSettings,
+  openTokenSettings,
+} from "./GeniusSettings.tsx";
+import { call, open, loadArt } from "./readerBridge.ts";
+import { ReaderAlbum } from "./ReaderAlbum.tsx";
 import { ReleaseDate } from "./ReleaseDate.tsx";
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
+import { useReaderContext } from "./useReaderContext.ts";
+import type { Details } from "./contextCache.ts";
 import { createRoot } from "react-dom/client";
 import { Mast } from "./Mast.tsx";
 import "./style.css";
 import { PhoneReader } from "./MobileReader.tsx";
 import { useTimedLyrics, type Lookup } from "./useSynced.ts";
-import type { Note, Song } from "./timing.ts";
+import { normalize, type Song } from "./timing.ts";
 import { PlaybackTime, PlayingOffer, SearchForm } from "./PlayingOffer.tsx";
 import {
   useAndroidPlayback,
@@ -19,107 +27,37 @@ import {
 } from "./useAndroidPlayback.ts";
 import { usePhoneSearch } from "./usePhoneSearch.ts";
 
-declare global {
-  interface Window {
-    LinerAndroid: {
-      request: (id: number, action: string, value: string) => void;
-      listenerSettings: () => void;
-      open: (url: string) => void;
-    };
-    linerReply: (id: number, result: unknown) => void;
-  }
-}
-let serial = 0;
-const replies = new Map<number, (value: unknown) => void>();
-window.linerReply = (id, result) => {
-  replies.get(id)?.(result);
-  replies.delete(id);
-};
-async function desktop<T>(action: string, value: string | number): Promise<T> {
-  switch (action) {
-    case "artwork":
-      return invoke("artwork", JSON.parse(String(value)));
-    case "search":
-      return invoke("genius", { query: value });
-    case "song":
-      return invoke("genius", { overview: value });
-    case "notes":
-      return invoke("genius", { song: value });
-    case "album":
-      return invoke("genius", { album: value });
-    default:
-      throw Error("Unsupported reader command");
-  }
-}
-function call<T>(action: string, value: string | number = "") {
-  if (!window.LinerAndroid) return desktop<T>(action, value);
-  return new Promise<T>((resolve, reject) => {
-    const id = ++serial;
-    replies.set(id, (r) =>
-      typeof r === "string" ? reject(r) : resolve(r as T),
-    );
-    try {
-      window.LinerAndroid.request(id, action, String(value));
-    } catch (error) {
-      replies.delete(id);
-      reject(error);
-    }
-  });
-}
-function open(url: string) {
-  if (!window.LinerAndroid) return invoke<void>("open_genius", { url });
-  window.LinerAndroid.open(url);
-}
 const androidLyrics: Lookup = (track, revision) =>
   call("lyrics", JSON.stringify({ track, revision }));
 
-type Details = {
-  duration?: number;
-  description?: string;
-  albumId?: number;
-  albumName?: string;
-  cover?: string;
-  albumArtist?: string;
-  date?: string;
-  url?: string;
-};
-function Album({ song }: { song: Details }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [album, setAlbum] = useState<Details>();
-  const [error, setError] = useState("");
-  function show() {
-    dialog.current?.showModal();
-    setError("");
-    if (!album && song.albumId)
-      call<Details>("album", song.albumId)
-        .then(setAlbum)
-        .catch((e) => setError(String(e)));
-  }
+function albumData(song: Song, track?: Playing, info?: Details) {
+  const title = track?.album || info?.albumName || "";
+  const same =
+    !info?.albumName || normalize(title) === normalize(info.albumName);
+  const artist =
+    track?.albumArtist || (same && info?.albumArtist) || song.artist;
+  return { title, artist, id: same ? info?.albumId : undefined };
+}
+function Album({
+  song,
+  track,
+  info,
+  details,
+  pending,
+  retry,
+}: {
+  song: Song;
+  track?: Playing;
+  info?: Details;
+  details?: Details;
+  pending: boolean;
+  retry: () => void;
+}) {
+  const data = albumData(song, track, info);
   return (
-    <>
-      <button onClick={show}>About the album</button>
-      <dialog ref={dialog} aria-label="About the album">
-        <div className="album-content">
-          <button
-            className="close-album"
-            onClick={() => dialog.current?.close()}
-          >
-            Close
-          </button>
-          <h2>{song.albumName}</h2>
-          <p className="body">
-            {error ||
-              (album
-                ? album.description || "No description available."
-                : "Loading…")}
-          </p>
-        </div>
-      </dialog>
-    </>
+    <ReaderAlbum {...data} details={details} pending={pending} retry={retry} />
   );
 }
-const loadArt: import("./artwork.ts").RequestArt = (action, value) =>
-  call("artwork", JSON.stringify({ action, value }));
 function SongHeader({
   song,
   track,
@@ -132,14 +70,15 @@ function SongHeader({
   position?: number;
 }) {
   const cover = track?.art || info?.cover;
-  const artist = info?.albumArtist ?? song.artist;
+  const { artist, title } = albumData(song, track, info);
   return (
     <div className="song-heading" data-following={Boolean(track)}>
       {cover && (
         <Cover
+          key={JSON.stringify([title, artist])}
           src={cover}
           artist={artist}
-          album={track?.album || info?.albumName || song.title}
+          album={title}
           request={loadArt}
         />
       )}
@@ -153,13 +92,9 @@ function SongHeader({
     </div>
   );
 }
-function lyricsMode(
-  source: string,
-  info: Details | undefined,
-  online: boolean,
-) {
+function lyricsMode(source: string, online: boolean) {
   if (source) return "off";
-  return info && online ? "search" : "cache";
+  return online ? "search" : "cache";
 }
 function useSongLyrics(
   song: Song,
@@ -176,7 +111,7 @@ function useSongLyrics(
       album: track?.album || info?.albumName || "",
       duration: track?.duration || info?.duration || 0,
     },
-    lyricsMode(source, info, !track || active),
+    lyricsMode(source, active),
     window.LinerAndroid ? androidLyrics : undefined,
   );
   return { ...result, source: source || result.source || "" };
@@ -212,45 +147,28 @@ function SongPage({
   source: string;
   update: (text: string) => void;
 }) {
-  const [notes, setNotes] = useState<Note[]>([]),
-    [info, setInfo] = useState<Details>(),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(true),
-    [attempt, retry] = useState(0);
+  const { context, busy, error, ready, retry, albumPending } = useReaderContext(
+    song,
+    track,
+    active,
+  );
+  const { notes = [], summary: info } = context;
   const [fileError, setFileError] = useState("");
-  const lyrics = useSongLyrics(song, info, source, track, active);
+  const lyrics = useSongLyrics(song, info, source, track, ready && active);
   const position = usePosition(active ? track : undefined);
-  useEffect(() => {
-    let live = true;
-    setError("");
-    setBusy(true);
-    call<Details>("song", song.id)
-      .then((result) => {
-        if (live) setInfo(result ?? {});
-      })
-      .catch((e) => {
-        if (!live) return;
-        setInfo({});
-        setError(String(e));
-      });
-    call<Note[]>("notes", song.id)
-      .then((result) => {
-        if (live) setNotes(result);
-      })
-      .catch((e) => {
-        if (live) setError(String(e));
-      })
-      .finally(() => {
-        if (live) setBusy(false);
-      });
-    return () => {
-      live = false;
-    };
-  }, [song.id, attempt]);
   return (
     <>
       <SongHeader info={info} song={song} track={track} position={position} />
-      <nav>{info?.albumId ? <Album song={info} /> : null}</nav>
+      <nav>
+        <Album
+          song={song}
+          track={track}
+          info={info}
+          details={context.album}
+          pending={albumPending}
+          retry={retry}
+        />
+      </nav>
       {info?.description && info.description !== "?" && (
         <section className="summary">
           <header>
@@ -265,7 +183,7 @@ function SongPage({
       {busy && <p role="status">Loading annotations…</p>}
       {error && (
         <p role="alert">
-          {error} <button onClick={() => retry(attempt + 1)}>Retry</button>
+          {error} <button onClick={retry}>Retry</button>
         </p>
       )}
       {!busy && !error && !notes.length && (
@@ -352,7 +270,12 @@ function Phone() {
   const file = useLocalFile(search, playback.track);
   return (
     <main className="phone">
-      <SetupGuide phone guide={guide} account={account} />
+      <SetupGuide
+        phone
+        guide={guide}
+        account={account}
+        openSettings={() => openTokenSettings(setSettings)}
+      />
       <Mast
         status={playbackStatus(live)}
         playing={live?.playing}
@@ -398,6 +321,7 @@ function Phone() {
             Liner sends the title, artist, album and duration to LRCLIB for
             timed lyrics. Your files stay on this device.
           </p>
+          <SavedSongs />
         </form>
       )}
       {error && <p role="alert">{error}</p>}

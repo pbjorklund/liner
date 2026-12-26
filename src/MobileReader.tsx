@@ -8,8 +8,10 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { useBrowseAnchor } from "./browseAnchor.ts";
 import { useFollow } from "./useFollow.ts";
 import {
+  currentLine,
   passages,
   reading as buildReading,
   type Reading,
@@ -87,6 +89,7 @@ function FollowDocument({
   const pane = useRef(document.documentElement);
   const [browsing, hold] = useState(false);
   const inactive = current === undefined;
+  useBrowseAnchor(pane, browsing || inactive, reading);
   useFollow(pane, ".phone .row.live", current, inactive || browsing, reading);
   useEffect(() => {
     if (inactive) return;
@@ -204,14 +207,11 @@ export function MobileReader({
   const { aligned, ordered: notes, numbers } = reading;
   const lines = allNotes ? [] : reading.lines;
   const after = useMemo(() => groupByEnd(aligned), [aligned]);
-  const current =
-    position === undefined
-      ? -1
-      : lines.findLastIndex((line) => line.at <= position);
+  const current = currentLine(lines, position);
   const [expanded, setExpanded] = useState(true);
   return (
     <section className="continuous" aria-label="Lyrics and annotations">
-      {!seek && reading.timed && (
+      {!seek && (
         <FollowDocument
           current={position === undefined ? undefined : current}
           reading={reading}
@@ -236,23 +236,23 @@ export function MobileReader({
           </button>
         </nav>
       )}
-      {lines.map((line, i) => (
+      {lines.map(({ at, text }, i) => (
         <Fragment key={i}>
           <div className={i === current ? "row live" : "row"} data-line={i}>
-            {seek ? (
+            {seek && at !== undefined ? (
               <button
                 className="line"
                 aria-current={i === current ? "true" : undefined}
-                onClick={() => void seek(line.at)}
+                onClick={() => void seek(at)}
               >
-                {line.text || "♪"}
+                {text || "♪"}
               </button>
             ) : (
               <span
                 className="line"
                 aria-current={i === current ? "true" : undefined}
               >
-                {line.text || "♪"}
+                {text || "♪"}
               </span>
             )}
           </div>

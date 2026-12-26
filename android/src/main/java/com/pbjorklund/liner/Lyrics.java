@@ -3,6 +3,8 @@ package com.pbjorklund.liner;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import android.net.Uri;
+import android.os.SystemClock;
+import java.util.concurrent.ThreadLocalRandom;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -12,6 +14,16 @@ import org.json.*;
 
 /** LRCLIB is public. No Genius credentials, local files or player identifiers belong here. */
 final class Lyrics {
+  private static long available, cooldown;
+
+  static long retryDelay(String header) {
+    long seconds = Artwork.seconds(header);
+    if (seconds < 0) seconds = 2;
+    return Math.max(1, seconds) * 1000 + ThreadLocalRandom.current().nextLong(1, 301);
+  }
+  private static Genius.UserError waitMessage(long remaining) {
+    return new Genius.UserError("LRCLIB asked Liner to wait. Try again in " + ((remaining+999)/1000) + " s.");
+  }
   static Uri endpoint(JSONObject track, long recordingId) throws JSONException {
     Uri.Builder url = Uri.parse("https://lrclib.net/api/get").buildUpon();
     if (recordingId > 0) return url.appendPath(Long.toString(recordingId)).build();
@@ -49,13 +61,20 @@ final class Lyrics {
     long id = row.getLong("id");
     if (id <= 0 || (expectedId > 0 && expectedId != id) || row.optBoolean("instrumental")
         || !(row.opt("syncedLyrics") instanceof String)) return JSONObject.NULL;
-    return new JSONObject().put("id", id).put("syncedLyrics", row.getString("syncedLyrics"));
+    JSONObject item = new JSONObject().put("id", id).put("syncedLyrics", row.getString("syncedLyrics"));
+    if (row.opt("plainLyrics") instanceof String) item.put("plainLyrics", row.getString("plainLyrics"));
+    return item;
   }
 
   private static Object fetch(HttpURLConnection connection, long id) throws Exception {
     int code = connection.getResponseCode();
     if (code == 304) return new JSONObject().put("unchanged", true);
     if (code == 404) return JSONObject.NULL;
+    if (code == 429 || code == 503) {
+      long delay = retryDelay(connection.getHeaderField("Retry-After"));
+      cooldown = SystemClock.elapsedRealtime() + delay;
+      throw waitMessage(delay);
+    }
     if (code != 200) throw new Genius.UserError("LRCLIB returned HTTP " + code + ". Try again later.");
     Object item = result(read(connection.getInputStream()), id);
     if (item instanceof JSONObject)
@@ -64,7 +83,10 @@ final class Lyrics {
     return item;
   }
 
-  static Object request(String value) throws Exception {
+  static synchronized Object request(String value) throws Exception {
+    long now = SystemClock.elapsedRealtime();
+    if (cooldown > now) throw waitMessage(cooldown - now);
+    if (available > now) Thread.sleep(available - now);
     JSONObject payload = new JSONObject(value);
     JSONObject previous = payload.optJSONObject("revision");
     long id = previous == null ? 0 : previous.optLong("id");
@@ -75,7 +97,7 @@ final class Lyrics {
       conn.setUseCaches(false);
       conn.setConnectTimeout(10000);
       conn.setReadTimeout(10000);
-      conn.setRequestProperty("User-Agent", "Liner/0.2.0 (https://github.com/pbjorklund/liner)");
+      conn.setRequestProperty("User-Agent", "Liner/" + BuildConfig.VERSION_NAME + " (https://github.com/pbjorklund/liner)");
       if (id > 0) {
         validator(conn, previous, "etag", "If-None-Match");
         validator(conn, previous, "modified", "If-Modified-Since");
@@ -84,6 +106,7 @@ final class Lyrics {
     } catch (IOException | JSONException e) {
       throw new Genius.UserError("Could not load timed lyrics from LRCLIB.");
     } finally {
+      available = SystemClock.elapsedRealtime() + 250;
       conn.disconnect();
     }
   }

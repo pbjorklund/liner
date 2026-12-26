@@ -16,11 +16,14 @@ final class GeniusLogin {
   private static final String BASE = BuildConfig.GENIUS_ORIGIN;
   private static final String UNAVAILABLE = "Genius sign-in is unavailable. Try again later.";
   private volatile ServerSocket listener;
+  private long generation;
 
   static boolean ready() {
     return BASE.matches("https://[a-z0-9.-]+[.][a-z]{2,}");
   }
+  synchronized long generation() { return generation; }
   synchronized void cancel() {
+    generation++;
     if (listener == null) return;
     try {
       listener.close();
@@ -28,7 +31,8 @@ final class GeniusLogin {
       // The socket may already have closed on timeout.
     }
   }
-  private synchronized void start(ServerSocket socket) throws Genius.UserError {
+  synchronized void start(ServerSocket socket, long queued) throws Genius.UserError {
+    if (queued != generation) throw new Genius.UserError("Sign-in cancelled.");
     if (listener != null) throw new Genius.UserError("A sign-in is already in progress.");
     listener = socket;
   }
@@ -144,6 +148,7 @@ final class GeniusLogin {
     active(socket);
     JSONObject result = broker.request("/v1/finish", new JSONObject()
         .put("state",state).put("proof",proof).put("receipt",ticket));
+    active(socket);
     return result.getString("access_token");
   }
   private void authorize(Activity activity, ServerSocket socket) throws Exception {
@@ -155,10 +160,10 @@ final class GeniusLogin {
       Token.save(activity.getSharedPreferences("genius", Context.MODE_PRIVATE),token);
     }
   }
-  boolean signIn(Activity activity) throws Exception {
+  boolean signIn(Activity activity, long queued) throws Exception {
     if (!ready()) throw new Genius.UserError("Browser sign-in is not configured in this build.");
     try (ServerSocket socket = new ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))) {
-      start(socket);
+      start(socket, queued);
       try {
         authorize(activity,socket);
         return true;

@@ -6,7 +6,7 @@ const desktop = [
   {
     image: new URL("../docs/screenshots/follow.png", import.meta.url).href,
     title: "Follow a song",
-    text: "Play a song in SONE. Liner follows the current line and shows its Genius note beside it. Click lyric text to seek in SONE.",
+    text: "Play a song in your music app or browser. Liner sends song details to LRCLIB for timed lyrics and, if connected, to Genius for notes. Click a line to seek in the player.",
   },
   {
     image: new URL("../docs/screenshots/pin.png", import.meta.url).href,
@@ -21,7 +21,7 @@ const desktop = [
   {
     image: new URL("../docs/screenshots/artwork.png", import.meta.url).href,
     title: "Explore the sleeve",
-    text: "Click the cover to zoom in. Choose a pressing and use the arrows to browse available inserts and booklet scans.",
+    text: "Open the cover to zoom in. Liner sends the artist and album title to MusicBrainz to find editions, then asks Cover Art Archive for scans.",
   },
 ];
 const mobile = [
@@ -34,7 +34,7 @@ const mobile = [
     image: new URL("../docs/screenshots/android-collapsed.png", import.meta.url)
       .href,
     title: "Choose how much to read",
-    text: "Tap a contributor to fold one note. Use Collapse all or Expand all for the whole song. Tap the cover to browse album artwork.",
+    text: "Tap a name to fold one note, or Collapse all to fold every note. Tap the cover to find scans by artist and album on MusicBrainz and Cover Art Archive.",
   },
 ];
 const android = [
@@ -54,30 +54,26 @@ const standalone = [
     ...mobile[1],
     image: new URL("../docs/screenshots/reader-collapsed.png", import.meta.url)
       .href,
-    text: "Click a contributor to fold a note. Choose Collapse all to read just the lyrics, or Expand all to bring every note back.",
+    text: "Click a name to fold one note, or Collapse all to fold every note. Click the cover to find scans by artist and album on MusicBrainz and Cover Art Archive.",
   },
 ];
 const seen = "liner.guide.seen";
 export function useGuide(ready: boolean, connected: boolean) {
+  const [introduced, setIntroduced] = useState(
+    () => !!localStorage.getItem(seen),
+  );
   const [visible, show] = useState(false);
-  const checked = useRef(false);
+  function finish() {
+    localStorage.setItem(seen, "1");
+    setIntroduced(true);
+    show(false);
+  }
   useEffect(() => {
-    if (!ready || checked.current) return;
-    checked.current = true;
-    if (connected) {
-      localStorage.setItem(seen, "1");
-      return;
-    }
-    if (!localStorage.getItem(seen)) show(true);
-  }, [ready, connected]);
-  return {
-    visible,
-    replay: () => show(true),
-    finish: () => {
-      localStorage.setItem(seen, "1");
-      show(false);
-    },
-  };
+    if (!ready || introduced) return;
+    if (connected) finish();
+    else show(true);
+  }, [ready, connected, introduced]);
+  return { visible, introduced, replay: () => show(true), finish };
 }
 function Tour({ phone }: { phone: boolean }) {
   const slides = !phone ? desktop : window.LinerAndroid ? android : standalone;
@@ -131,12 +127,47 @@ function Tour({ phone }: { phone: boolean }) {
     </div>
   );
 }
+function GuideActions({
+  account,
+  finish,
+  openSettings,
+}: {
+  account: Account;
+  finish: () => void;
+  openSettings: () => void;
+}) {
+  if (account.revision !== null)
+    return (
+      <button type="button" className="next" onClick={finish}>
+        Start reading
+      </button>
+    );
+  return (
+    <>
+      <SignIn account={account} onConnected={finish} />
+      {!account.available && (
+        <button
+          type="button"
+          className="show-guide"
+          onClick={() => {
+            finish();
+            openSettings();
+          }}
+        >
+          Use an existing token
+        </button>
+      )}
+    </>
+  );
+}
 export function SetupGuide({
   guide,
+  openSettings,
   account,
   phone = false,
 }: {
   guide: ReturnType<typeof useGuide>;
+  openSettings: () => void;
   account: Account;
   phone?: boolean;
 }) {
@@ -172,16 +203,11 @@ export function SetupGuide({
       </header>
       <Tour phone={phone} />
       <footer>
-        {connected ? (
-          <>
-            <span role="status">Genius connected</span>
-            <button type="button" className="next" onClick={guide.finish}>
-              Start reading
-            </button>
-          </>
-        ) : (
-          <SignIn account={account} />
-        )}
+        <GuideActions
+          account={account}
+          finish={guide.finish}
+          openSettings={openSettings}
+        />
       </footer>
       {account.error && <p role="alert">{account.error}</p>}
       {!connected && (
@@ -194,8 +220,9 @@ export function SetupGuide({
       )}
       {!connected && account.available && (
         <small>
-          Liner uses its sign-in service once to connect your account. After
-          that, searches go directly to Genius.
+          Sign in on Genius in this device’s browser. Liner’s sign-in service
+          connects your account once. Liner gets notes directly from Genius and
+          saves them on this device for offline reading.
         </small>
       )}
     </dialog>

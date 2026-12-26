@@ -1,3 +1,4 @@
+import { contextEpoch } from "./cacheEvents.ts";
 import {
   autoMatch,
   normalize,
@@ -8,6 +9,8 @@ import {
 
 export type Details = {
   description?: string;
+  duration?: number;
+  cover?: string;
   albumId?: number;
   albumName?: string;
   albumArtist?: string;
@@ -22,14 +25,15 @@ export type SongContext = {
   album?: Details;
   albumId?: number;
 };
+export type AlbumIdentity = Pick<Track, "album" | "artist" | "albumArtist">;
 export type AlbumContext = { id: number; details?: Details; tracks?: Song[] };
 const table = "items";
 const limit = 768;
-let epoch = 0;
 
 function open() {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("liner-genius-context", 1);
+    // Keep the v1 store readable by earlier desktop builds after a downgrade.
+    const request = indexedDB.open("liner-genius-context");
     request.onupgradeneeded = () => {
       const store = request.result.createObjectStore(table);
       store.createIndex("saved", "saved");
@@ -59,11 +63,52 @@ async function transact<T>(
 }
 
 export async function forgetContext() {
-  epoch++;
   await transact("readwrite", (store) => store.clear());
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith("liner:") && key.endsWith(":match"))
+      localStorage.removeItem(key);
+  }
 }
 
-function albumKey(track: Track) {
+// Scan just the song records on offline searches. Keep only the cards in
+// memory, not a second copy of every annotation in the device cache.
+export async function savedSongs(query: string) {
+  const terms = normalize(query).split(" ").filter(Boolean);
+  if (!terms.length) return [];
+  const results: Song[] = [];
+  await transact("readonly", (store) => {
+    const cursor = store.openCursor(
+      IDBKeyRange.bound("song:", "song;", false, true),
+    );
+    cursor.onsuccess = () => {
+      const entry = cursor.result;
+      if (!entry) return;
+      const song = entry.value?.data?.song;
+      if (
+        !Number.isSafeInteger(song?.id) ||
+        typeof song?.artist !== "string" ||
+        typeof song.title !== "string"
+      ) {
+        entry.continue();
+        return;
+      }
+      const { id, artist, title } = song;
+      const name = normalize(artist + " " + title);
+      if (terms.every((term) => name.includes(term)))
+        results.push({
+          id,
+          artist,
+          title,
+          url: "https://genius.com/songs/" + id,
+        });
+      entry.continue();
+    };
+    return cursor;
+  });
+  return results;
+}
+
+function albumKey(track: AlbumIdentity) {
   const artist = normalize(track.albumArtist || track.artist.split(", ")[0]);
   return track.album && artist
     ? JSON.stringify(["album", artist, normalize(track.album)])
@@ -80,8 +125,8 @@ function recordingKey(track: Track) {
 }
 
 export function contextCache(signal: AbortSignal) {
-  const initial = epoch;
-  const active = () => !signal.aborted && initial === epoch;
+  const initial = contextEpoch();
+  const active = () => !signal.aborted && initial === contextEpoch();
   async function get<T>(key: string) {
     try {
       const item = await transact("readonly", (store) => store.get(key));
@@ -111,7 +156,7 @@ export function contextCache(signal: AbortSignal) {
     }
   }
   const song = (id: number) => get<SongContext>("song:" + id);
-  async function album(track: Track) {
+  async function album(track: AlbumIdentity) {
     const key = albumKey(track);
     return key ? get<AlbumContext>(key) : undefined;
   }
@@ -132,7 +177,7 @@ export function contextCache(signal: AbortSignal) {
       const { song, notes, summary, albumId } = row;
       return save("song:" + song.id, { song, notes, summary, albumId });
     },
-    putAlbum: (track: Track, row: AlbumContext) => {
+    putAlbum: (track: AlbumIdentity, row: AlbumContext) => {
       const key = albumKey(track);
       if (key) return save(key, row);
     },

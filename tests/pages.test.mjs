@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium, devices } from "playwright-core";
 import { preview } from "vite";
+import { readFile } from "node:fs/promises";
+
+const { version } = JSON.parse(await readFile("package.json", "utf8"));
 
 async function checkTouch(browser, base) {
   const page = await browser.newPage({
@@ -221,10 +224,21 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
         .getAttribute("href"),
       "https://github.com/pbjorklund/liner/blob/main/LICENSE",
     );
-    assert.equal(
-      await page.locator(".access .cta").getAttribute("href"),
-      "https://github.com/pbjorklund/liner/releases/tag/v0.2.0",
-    );
+    for (const [platform, path] of [
+      ["Desktop", "tag/v" + version],
+      [
+        "Android",
+        "download/v" + version + "/Liner-" + version + "-android-debug.apk",
+      ],
+    ]) {
+      const link = page.getByRole("link", { name: platform + " " + version });
+      assert.equal(
+        await link.getAttribute("href"),
+        "https://github.com/pbjorklund/liner/releases/" + path,
+      );
+      const box = await link.boundingBox();
+      assert.ok(box.width > 0 && box.x >= 0 && box.x + box.width <= width);
+    }
   }
   assert.deepEqual(errors, []);
   await checkTouch(browser, base);

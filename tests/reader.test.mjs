@@ -5,26 +5,6 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
-import { parseLrc, align, autoMatch } from "../src/timing.ts";
-test("offsets, repeated stamps, split passages and word boundaries", () => {
-  const lines = parseLrc(
-    "[offset:+50]\n[00:02.30][00:01.20]One!\n[00:03]two\n[00:04]stone",
-  );
-  assert.deepEqual(
-    lines.map((l) => l.at),
-    [1150, 2250, 2950, 3950],
-  );
-  assert.deepEqual(
-    align(lines, [{ fragment: "one" }, { fragment: "One, two" }]).map(
-      (a) => a.length,
-    ),
-    [1, 2, 1, 0],
-  );
-  const a = { title: "One", artist: "Test" };
-  assert.equal(autoMatch(a, [a, a]), undefined);
-  assert.equal(autoMatch(a, [a]), a);
-  assert.equal(autoMatch({ ...a, title: "One (feat. Guest)" }, [a]), a);
-});
 test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (t) => {
   const server = await preview({
     preview: { host: "127.0.0.1", port: 0, open: false },
@@ -101,6 +81,11 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
             ],
           };
     }
+    function lyrics({ track }) {
+      return window.noLyrics || track.title === "Added"
+        ? null
+        : { syncedLyrics: "[00:00]Auto line" };
+    }
     window.__TAURI_INTERNALS__ = {
       invoke: async (cmd, args) => {
         switch (cmd) {
@@ -119,12 +104,13 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
             window.saved = args.value;
             return;
           case "lrclib":
-            // "Added" has no lyrics anywhere, so it exercises the empty state.
-            return window.noLyrics || args.track.title === "Added"
-              ? null
-              : { syncedLyrics: "[00:00]Auto line" };
+            return lyrics(args);
           case "playback":
-            return structuredClone(window.track);
+            return {
+              ...window.track,
+              player: "org.mpris.MediaPlayer2.io.github.lullabyX.sone",
+              seekKey: "sone-" + window.track.id,
+            };
           case "has_token":
             return true;
           case "open_genius":
@@ -397,7 +383,11 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
   await page.getByText("First marker").click();
   await note("First note");
   assert.deepEqual(await page.evaluate(() => window.seeks), [
-    { player: null, trackId: "1", positionMs: 1000 },
+    {
+      player: "org.mpris.MediaPlayer2.io.github.lullabyX.sone",
+      seekKey: "sone-1",
+      positionMs: 1000,
+    },
   ]);
   assert.equal(await page.locator(".pinned").count(), 0);
   await options.click();
@@ -443,8 +433,8 @@ test("SONE → Genius match, follow, seek, pin, open and switch tracks", async (
   await page.getByText("Library A", { exact: true }).click();
   await current.filter({ hasText: "Library A" }).waitFor();
   assert.deepEqual(await page.evaluate(() => window.seeks.at(-1)), {
-    player: null,
-    trackId: "2",
+    player: "org.mpris.MediaPlayer2.io.github.lullabyX.sone",
+    seekKey: "sone-2",
     positionMs: 900,
   });
   assert.equal(await page.evaluate(() => window.track.playing), false);

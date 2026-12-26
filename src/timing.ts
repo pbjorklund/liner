@@ -1,4 +1,4 @@
-export type Line = { at: number; text: string };
+export type Line = { at?: number; text: string };
 export type Note = {
   id: number;
   fragment: string;
@@ -18,39 +18,67 @@ export type Track = {
   duration: number;
   position: number;
   playing: boolean;
+  speed?: number;
   art?: string;
   albumArtist?: string;
   date?: string;
   /** Name of the player publishing this track, when known. */
   player?: string;
+  /** Transient identity for rechecking the native seek target, not a storage key. */
+  seekKey?: string;
   /** What the player calls itself in the desktop media controls. */
   source?: string;
 };
-export function parseLrc(source: string): Line[] {
-  const offset = Number(source.match(/\[offset:([+-]?\d+)\]/i)?.[1] ?? 0);
-  const timed = source
-    .split(/\r?\n/)
-    .flatMap((row) => {
-      const stamps = [...row.matchAll(/\[(\d+):([0-5]\d(?:\.\d+)?)\]/g)];
-      const text = row
-        .slice((stamps.at(-1)?.index ?? 0) + (stamps.at(-1)?.[0].length ?? 0))
-        .replace(/<\d+:\d+(?:\.\d+)?>/g, "")
-        .trim();
-      return stamps.map(([, min, sec]) => ({
-        at: Math.round((Number(min) * 60 + Number(sec)) * 1000) - offset,
-        text,
-      }));
-    })
-    .sort((a, b) => a.at - b.at);
-  const lines: Line[] = [];
-  for (const row of timed) {
+type Cue = { at: number; text: string; after: Line[] };
+const metadata =
+  /^\[(?:ar|al|ti|au|by|length|offset|re|ve|tool|id|la|encoding):[^\]]*\]$/i;
+const stamp = /\[(\d{1,6}):([0-5]\d(?:[.,]\d+)?)\]/g;
+
+function orderedLines(intro: Line[], cues: Cue[]) {
+  const lines = [...intro];
+  for (const { at, text, after } of cues.sort((a, b) => a.at - b.at)) {
     const prev = lines.at(-1);
-    if (prev?.at === row.at) {
-      if (row.text && row.text !== prev.text)
-        prev.text = [prev.text, row.text].filter(Boolean).join("\n");
-    } else lines.push(row);
+    if (prev?.at === at) {
+      if (text && text !== prev.text)
+        prev.text = [prev.text, text].filter(Boolean).join("\n");
+    } else lines.push({ at, text });
+    for (const line of after) lines.push(line);
   }
   return lines;
+}
+
+// Keep unmarked text next to its cue without inventing timestamps or seek targets.
+export function parseLrc(source: string): Line[] {
+  const offset = Number(source.match(/\[offset:([+-]?\d{1,9})\]/i)?.[1] ?? 0);
+  const intro: Line[] = [],
+    cues: Cue[] = [];
+  let after = intro;
+  for (const raw of source.split(/\r\n?|\n/)) {
+    const row = raw.trim();
+    if (!row || metadata.test(row)) continue;
+    const stamps = [...row.matchAll(stamp)];
+    const text = row
+      .replace(stamp, "")
+      .replace(/<\d+:[0-5]\d(?:[.,]\d+)?>/g, "")
+      .trim();
+    if (!stamps.length) {
+      if (text) after.push({ text });
+      continue;
+    }
+    for (const [, min, sec] of stamps) {
+      const at =
+        Math.round((Number(min) * 60 + Number(sec.replace(",", "."))) * 1000) -
+        offset;
+      after = [];
+      cues.push({ at, text, after });
+    }
+  }
+  return cues.length ? orderedLines(intro, cues) : [];
+}
+
+export function currentLine(lines: Line[], position?: number) {
+  if (position === undefined) return -1;
+  return lines.findLastIndex(({ at }) => at !== undefined && at <= position);
 }
 export const normalize = (text: string) =>
   text
@@ -113,7 +141,7 @@ export function reading(source: string, notes: Note[]) {
   const timed = parseLrc(source);
   const lines =
     source && !timed.length
-      ? source.split(/\r?\n/).map((text) => ({ text, at: 0 }))
+      ? source.split(/\r\n?|\n/).map((text): Line => ({ text }))
       : timed;
   const unique = [...new Map(notes.map((n) => [n.id, n])).values()];
   const aligned = align(lines, unique);
