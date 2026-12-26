@@ -29,42 +29,29 @@ async function checkTouch(browser, base) {
     for (let i = 1; i <= 8; i++) await move("touchMove", 0.85 - i * 0.085);
     await move("touchEnd", 0);
   }
+  const before = await page.evaluate(() => scrollY);
+  // Wait for inertia to stop before deciding where the next swipe will land.
+  // Otherwise the last swipe can move the page before we check the edge.
+  let atEnd = false;
+  for (let i = 0; i < 6 && !atEnd; i++) {
+    await frame.evaluate((el) => {
+      window.scrollSettled = false;
+      el.addEventListener("scrollend", () => (window.scrollSettled = true), {
+        once: true,
+      });
+    });
+    await swipe();
+    await page.waitForFunction(() => window.scrollSettled);
+    atEnd = await frame.evaluate(
+      (el) =>
+        el.scrollTop > 0 &&
+        el.scrollTop + el.clientHeight >= el.scrollHeight - 1,
+    );
+  }
+  assert.ok(atEnd, "swipes did not reach the end of the screenshot");
+  assert.equal(await page.evaluate(() => scrollY), before);
   await swipe();
-  await page.waitForFunction(
-    () => document.querySelector(".phone-frame").scrollTop > 0,
-  );
-  for (let i = 0; i < 5; i++) {
-    if (
-      await frame.evaluate(
-        (el) => el.scrollTop + el.clientHeight >= el.scrollHeight - 1,
-      )
-    )
-      break;
-    await swipe();
-  }
-  await page.waitForFunction(() => {
-    const el = document.querySelector(".phone-frame");
-    return el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
-  });
-  const settle = async () => {
-    let last = -1;
-    for (let i = 0; i < 20; i++) {
-      await page.waitForTimeout(200);
-      const now = await frame.evaluate((el) => el.scrollTop + scrollY * 10000);
-      if (now === last) return;
-      last = now;
-    }
-  };
-  // A swipe that starts at the end of the screenshot moves the page. A swipe
-  // that lands while the previous one is still moving only feeds that scroll.
-  for (let attempt = 0; attempt < 4; attempt++) {
-    await settle();
-    const before = await page.evaluate(() => scrollY);
-    await swipe();
-    await settle();
-    if ((await page.evaluate(() => scrollY)) > before) break;
-    assert.ok(attempt < 3, "swipe at the end did not move the page");
-  }
+  await page.waitForFunction((y) => scrollY > y, before);
   assert.equal(await page.locator("dialog[open]").count(), 0);
   await page.close();
 }

@@ -62,9 +62,15 @@ test("open, zoom, change pressing, page through scans, load a release link and c
   t.after(() => browser.close());
   const page = await browser.newPage();
   page.setDefaultTimeout(4500);
-  await page.route("https://**", (route) =>
-    route.fulfill({ contentType: "image/png", body: pixel }),
-  );
+  const base = server.resolvedUrls.local[0];
+  const images = new Set();
+  await page.route("**/*", (route) => {
+    const url = route.request().url();
+    if (url.startsWith(base)) return route.continue();
+    if (route.request().resourceType() !== "image") return route.abort();
+    images.add(url);
+    return route.fulfill({ contentType: "image/png", body: pixel });
+  });
   await page.addInitScript((id) => {
     localStorage.setItem("liner.guide.seen", "1");
     window.calls = [];
@@ -106,17 +112,18 @@ test("open, zoom, change pressing, page through scans, load a release link and c
       },
     };
   }, id);
-  await page.goto(server.resolvedUrls.local[0]);
+  await page.goto(base);
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
   await page.locator(".show-art").waitFor();
   assert.deepEqual(await page.evaluate(() => window.calls), []);
   await click("View album artwork");
   await page.getByText("Cover Art Archive").waitFor();
-  assert.match(
-    await page.locator(".picture img").getAttribute("src"),
-    /1280x1280/,
-  );
+  const cover = page.locator(".picture img");
+  await cover.evaluate((img) => img.decode());
+  const fullSize = "https://resources.tidal.com/images/one/1280x1280.jpg";
+  assert.ok(images.has(fullSize));
+  assert.equal(await cover.getAttribute("src"), fullSize);
   await click("Actual size");
   await click("Fit to window");
   await page.keyboard.press("ArrowRight");
