@@ -38,7 +38,11 @@ pub fn cancel_sign_in() {
 }
 
 fn origin() -> Option<&'static str> {
-    let value = option_env!("LINER_GENIUS_ORIGIN")?;
+    configured_origin(option_env!("LINER_GENIUS_ORIGIN"))
+}
+
+fn configured_origin(value: Option<&str>) -> Option<&str> {
+    let value = value.unwrap_or_else(|| include_str!("../../genius-origin.txt").trim());
     let url = Url::parse(value).ok()?;
     (url.scheme() == "https" && url.origin().ascii_serialization() == value).then_some(value)
 }
@@ -210,6 +214,25 @@ pub async fn sign_in(client: tauri::State<'_, Client>) -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn normal_builds_offer_browser_sign_in_without_build_secrets() {
+        let default = configured_origin(None).expect("missing sign-in service");
+        assert_eq!(default, "https://liner-genius.pbjorklund.workers.dev");
+        if option_env!("LINER_GENIUS_ORIGIN").is_none() {
+            assert!(sign_in_ready());
+            assert_eq!(origin(), Some(default));
+        }
+        let custom = "https://login.example.test";
+        assert_eq!(configured_origin(Some(custom)), Some(custom));
+        for invalid in [
+            "",
+            "http://login.example.test",
+            "https://login.example.test/callback",
+        ] {
+            assert_eq!(configured_origin(Some(invalid)), None);
+        }
+    }
 
     #[test]
     fn loopback_returns_only_a_receipt_and_closes_after_one_valid_reply() {

@@ -58,7 +58,8 @@ if (serial) {
     if (!/OK \([1-9]\d* tests?\)/.test(report))
       throw Error("Android checks did not pass.");
   }
-  instrument();
+  if (env.LINER_GENIUS_ORIGIN === "") instrument("-e", "linerSignIn", "off");
+  else instrument();
   const webview = shell("pm", "list", "packages", "org.chromium.webview_shell");
   if (webview.trim() === "package:org.chromium.webview_shell") {
     instrument(

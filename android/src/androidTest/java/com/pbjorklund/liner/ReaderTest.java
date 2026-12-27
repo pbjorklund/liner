@@ -11,6 +11,12 @@ import org.junit.Test;
 
 public final class ReaderTest {
   @Test
+  public void browserSignInIsAvailableUnlessDisabledAtBuildTime() {
+    String setting = InstrumentationRegistry.getArguments().getString("linerSignIn");
+    assertEquals(!"off".equals(setting), GeniusLogin.ready());
+  }
+
+  @Test
   public void browserReplyIsBoundToThisLogin() {
     String state = new String(new char[64]).replace('\0', 'a');
     String receipt = state.replace('a', 'b');

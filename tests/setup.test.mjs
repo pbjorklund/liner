@@ -73,6 +73,10 @@ for (const [client, path, preview] of [
         async function command(name) {
           switch (name) {
             case "sign_in_ready":
+              if (sessionStorage.checking)
+                return new Promise((resolve) => {
+                  window.finishCheck = () => resolve(true);
+                });
               return !sessionStorage.unavailable;
             case "connected":
               return sessionStorage.connected === "yes";
@@ -113,6 +117,11 @@ for (const [client, path, preview] of [
       const click = async (name) =>
         guide.getByRole("button", { name, exact: true }).click();
       await guide.waitFor();
+      await guide
+        .getByRole("button", { name: "Sign in with Genius" })
+        .waitFor();
+      await guide.getByText(/searching Genius for "Liner"/).waitFor();
+      assert.equal(await page.evaluate(() => window.starts), 0);
       await guide.locator(".tour-preview img").evaluate((img) => img.decode());
       const url = await guide
         .locator(".tour-preview img")
@@ -136,13 +145,24 @@ for (const [client, path, preview] of [
       await page.keyboard.press("Escape");
       await click("Skip for now");
       await guide.waitFor({ state: "hidden" });
+      await page.evaluate(() => (sessionStorage.checking = "yes"));
       await page.reload();
       const settings = page.getByRole("button", {
         name: "Settings",
         exact: true,
       });
       await settings.click();
+      await page.getByText("Checking browser sign-in…").waitFor();
+      assert.equal(await page.getByText(/sign-in is unavailable/).count(), 0);
+      await page.evaluate(() => {
+        sessionStorage.removeItem("checking");
+        window.finishCheck();
+      });
+      await page.getByRole("button", { name: "Sign in with Genius" }).waitFor();
+      await page.getByText(/Cloudflare exchanges a one-time code/).waitFor();
+      assert.equal(await page.evaluate(() => window.starts), 0);
       await page.getByText("Setup guide", { exact: true }).click();
+      await guide.getByText(/Cloudflare exchanges a one-time code/).waitFor();
       assert.equal(await guide.locator("input").count(), 0);
       await click("Sign in with Genius");
       await click("Cancel sign-in");
@@ -213,6 +233,7 @@ for (const [client, path, preview] of [
           .count(),
         0,
       );
+      assert.equal(await guide.getByText(/Cloudflare/).count(), 0);
       await click("Use an existing token");
       const token = page.getByLabel("Genius client access token");
       await token.waitFor();

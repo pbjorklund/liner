@@ -10,9 +10,9 @@ The screenshots show a source build and a fictional record, *Night Service* by N
 
 To read a local file, choose **Skip for now** in the [setup guide](docs/screenshots/setup.png). On Linux x64 and Windows x64 you can also follow timed lyrics without a Genius account. Reopen the guide in **Settings → Setup guide**.
 
-For Genius notes, the [published downloads](#download-liner) require **Settings → Use an existing token**. Liner keeps an existing connection when you update the app.
+For Genius notes, choose **Sign in with Genius** in the setup guide or Settings. Approve Liner in your browser on the same device, then return to the app. You don't need a developer account or API key. If you cancel or the three-minute window expires, start again in Liner.
 
-If your build has a [sign-in service](docs/genius.md), choose **Sign in with Genius**. Approve access in your usual browser on the same device, then return to Liner. You don't need a developer account or key. If you cancel or the three-minute window expires, start again in Liner. To replace a connection, choose **Reconnect Genius** in Settings.
+Updating keeps your existing connection. Choose **Settings → Reconnect Genius** to switch accounts. If you already have a token, you can still choose **Use an existing token**.
 
 ## Listen on Linux
 
@@ -91,7 +91,7 @@ Notes start expanded. Tap a contributor's name to fold one note or use **Collaps
 
 ## Download Liner
 
-Choose your package from [Liner v0.3.0](https://github.com/pbjorklund/liner/releases/tag/v0.3.0). Check the package's SHA-256 digest against the release's `SHA256SUMS` file before installing.
+Choose your package from [Liner v0.3.1](https://github.com/pbjorklund/liner/releases/tag/v0.3.1). Check the package's SHA-256 digest against the release's `SHA256SUMS` file before installing.
 
 | System | Download | Reader |
 | --- | --- | --- |
@@ -101,15 +101,17 @@ Choose your package from [Liner v0.3.0](https://github.com/pbjorklund/liner/rele
 | macOS | Universal app ZIP for Apple silicon and Intel | Standalone |
 | Android 8 or later | Debug APK for testing only | Live lyrics or standalone |
 
-**Genius browser sign-in is unavailable in v0.3.0.** Existing tokens still work. You can read your own files without a Genius account.
+If you see **Browser sign-in is unavailable in this build** in v0.3.0, update to v0.3.1 and open Settings.
 
-On Android, update through Obtainium or install the APK over v0.2.0, v0.2.1 or v0.2.2. These releases use the same signing key. GitHub Actions builds use temporary keys, so Android may reject an update from one of those builds. Uninstalling Liner removes your settings and local app data.
+On Android, update through Obtainium or install the APK over v0.2.0, v0.2.1, v0.2.2 or v0.3.0. These releases use the same signing key. GitHub Actions builds use temporary keys, so Android may reject an update from one of those builds. Uninstalling Liner removes your settings and local app data.
 
 Windows builds lack a publisher signature. macOS builds use an ad hoc signature without notarization.
 
 Packaging runs only on request. The [build workflow](.github/workflows/build.yml) uses standard GitHub-hosted runners and read-only repository access. The Windows job installs the package and checks that both views open. It doesn't test playback. The macOS job checks both architectures and opens the archived app on an Intel Mac.
 
 ## Build from source
+
+Desktop and Android builds use the public [sign-in service](docs/genius.md) by default. No Genius credentials are needed to build Liner.
 
 ### Linux desktop
 
@@ -156,7 +158,7 @@ The build checks the signature and prints the path to `android/build/outputs/apk
 - **Lyrics.** When you select a recording or playback changes, Liner asks [LRCLIB](https://lrclib.net/) for timed lyrics by title and artist, plus album and duration when available. It skips that lookup for local lyrics. Liner keeps up to 128 downloaded recordings on the device. It checks for updates by recording ID when possible, using the server's ETag or last-modified date if available. A failed check leaves your copy in place.
 - **Annotations.** Searches, song IDs and album IDs go directly to Genius. Liner displays saved notes and summaries first. It saves notes for the songs you open, including those matched during playback. You can reopen them offline after a restart. Liner keeps up to 768 song, match and album entries on this device. Opening one track does not download the rest of the album.
 - **Artwork and links.** The player or Genius can supply a cover image address. Opening the viewer sends the artist and album title to MusicBrainz and requests scans by release ID from Cover Art Archive. **Find album links** sends the same names to MusicBrainz. Only the service you open receives its album ID or your search. Local scans and lyric files stay on the device.
-- **Credentials.** In builds with browser sign-in, a Cloudflare Worker exchanges a short-lived authorization code with Genius. Liner never asks for your Genius password. Linux stores the token in the login keyring, macOS in Keychain and Windows in Credential Manager. Android encrypts it with a key from Android Keystore.
+- **Credentials.** For browser sign-in, a Cloudflare Worker exchanges a one-time code with Genius. Liner checks access by searching Genius for `Liner`. Liner never asks for your Genius password. Linux stores the token in the login keyring, macOS in Keychain and Windows in Credential Manager. Android encrypts it with a key from Android Keystore.
 
 **Settings → Disconnect** removes the token and saved Genius data from this device. Downloaded lyrics and your files stay. **Settings → Clear saved songs** removes downloaded lyrics, matches, notes and album details without disconnecting Genius. Your files, imported library and timing adjustments stay. Choose **Forget library** to remove an imported copy, or **Remove** in Track options to forget a file for one song.
 

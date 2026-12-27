@@ -21,7 +21,7 @@ export function useGeniusAccount(
   changed?: (connected: boolean) => void,
 ) {
   const [revision, setRevision] = useState<number | null>(null);
-  const [available, setAvailable] = useState(false);
+  const [available, setAvailable] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(true);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState("");
@@ -119,6 +119,8 @@ export function SignIn({
         </button>
       </>
     );
+  if (account.available === null)
+    return <span role="status">Checking browser sign-in…</span>;
   if (!account.available)
     return <span>Browser sign-in is unavailable in this build.</span>;
   return (
@@ -133,6 +135,16 @@ export function SignIn({
       {account.revision === null ? "Sign in with Genius" : "Reconnect Genius"}{" "}
       <ArrowUpRight aria-hidden="true" />
     </button>
+  );
+}
+
+export function SignInNotice() {
+  return (
+    <>
+      Sign in to Genius in this device's browser. Liner's sign-in service on
+      Cloudflare exchanges a one-time code for your access token. The app checks
+      access by searching Genius for "Liner".
+    </>
   );
 }
 
@@ -153,6 +165,11 @@ export function GeniusSettings({ account }: { account: Account }) {
       <strong>
         Genius · {revision === null ? "Not connected" : "Connected"}
       </strong>
+      {account.available && (
+        <p>
+          <SignInNotice />
+        </p>
+      )}
       <p>
         Liner sends searches, song IDs and album IDs directly to Genius. It
         saves notes on this device for offline reading. Disconnect to remove

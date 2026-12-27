@@ -275,6 +275,7 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
     const support = page.locator("#get details");
     await support.locator("summary").click();
     assert.ok(await support.getByText(/On macOS/).isVisible());
+    assert.ok(await support.getByText("Sign in with Genius").isVisible());
     await support.locator("summary").click();
     for (const [name, path] of [
       ["View desktop downloads", "tag/v" + version],

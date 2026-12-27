@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AudioLines, ChevronLeft, ChevronRight, ZoomIn } from "lucide-react";
-import { SignIn, type Account } from "./GeniusSettings.tsx";
+import { SignIn, SignInNotice, type Account } from "./GeniusSettings.tsx";
 import "./setup.css";
 const desktop = [
   {
@@ -145,7 +145,7 @@ function GuideActions({
   return (
     <>
       <SignIn account={account} onConnected={finish} />
-      {!account.available && (
+      {account.available === false && (
         <button
           type="button"
           className="show-guide"
@@ -220,9 +220,8 @@ export function SetupGuide({
       )}
       {!connected && account.available && (
         <small>
-          Sign in on Genius in this device’s browser. Liner’s sign-in service
-          connects your account once. Liner gets notes directly from Genius and
-          saves them on this device for offline reading.
+          <SignInNotice /> Liner gets notes directly from Genius and saves them
+          on this device for offline reading.
         </small>
       )}
     </dialog>
