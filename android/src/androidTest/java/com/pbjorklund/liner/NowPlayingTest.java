@@ -119,14 +119,22 @@ public final class NowPlayingTest {
     }
   }
 
-  // Stub online replies and start this WebView in Lyrics without changing
-  // a saved Bars preference. Session reads still use the Android service.
+  // When the reader opens in Bars, let it render before checking inline
+  // notes in Lyrics. Keep the saved layout for the next song or WebView.
+  void showLyrics(MainActivity activity) throws Exception {
+    waitFor(activity, "(() => {const key = 'liner.bars.v1:layout';"
+        + "if (localStorage.getItem(key) !== 'bars') return true;"
+        + "if (!document.querySelector('.bar-word')) return false;"
+        + "const lyrics = [...document.querySelectorAll('.bar-layout button')]"
+        + ".find(button => button.textContent === 'Lyrics');"
+        + "try {lyrics.click();} finally {localStorage.setItem(key, 'bars');}return true;})()");
+  }
+
+  // Replace only the online responses. Reads of the approved media session
+  // still cross the installed app's JavascriptInterface and Android service.
   void connectFixture(MainActivity activity) throws Exception {
     waitFor(activity, "!!document.querySelector('.now-playing nav')");
     waitFor(activity, "(() => {"
-        + "const get = Storage.prototype.getItem;"
-        + "Storage.prototype.getItem = function(key) {"
-        + "return key === 'liner.bars.v1:layout' ? 'lyrics' : get.call(this, key);};"
         + "const native = window.LinerAndroid; window.lookups = [];"
         + "Object.defineProperty(window, 'LinerAndroid', {configurable:true, value:{"
         + "request(id, action, value) {"
@@ -166,6 +174,7 @@ public final class NowPlayingTest {
       publish(session, "Half Past Two", PlaybackState.STATE_PLAYING, 20000);
       test.runOnMainSync(() -> test.callActivityOnResume(reader));
       waitFor(reader, "document.querySelector('.summary p')?.textContent === 'Summary 1'");
+      showLyrics(reader);
       waitFor(reader, "document.querySelector('.line[aria-current]')?.textContent === 'Gate'");
       waitFor(reader, "document.querySelector('.inline-note[aria-current] .body')?.textContent === 'Note 1'");
       waitFor(reader, "document.querySelector('.show-art img')?.naturalWidth > 0");
@@ -235,6 +244,7 @@ public final class NowPlayingTest {
       awaitTrack("Night Desk", true);
       test.runOnMainSync(() -> test.callActivityOnResume(reader));
       waitFor(activity, "window.lookups.join('|') === 'North Loop Night Desk|Night Desk'");
+      showLyrics(activity);
       waitFor(activity, "document.querySelector('.inline-note[aria-current] .body')?.textContent === 'Note 2'");
       waitFor(activity, "window.stored === true || (() => {const db = indexedDB.open('liner-lrclib');"
           + "db.onsuccess = () => {const tx = db.result.transaction('recordings');"
@@ -252,6 +262,7 @@ public final class NowPlayingTest {
       test.runOnMainSync(() -> account.install(web(reopened)));
       waitFor(activity, "!navigator.onLine && document.querySelector('.song-heading h1')?.textContent === 'Night Desk'");
       waitFor(activity, "document.querySelector('.summary p')?.textContent === 'Summary 2'");
+      showLyrics(activity);
       waitFor(activity, "document.querySelector('.line')?.textContent === 'Start' && !document.querySelector('.time')");
       waitFor(activity, "document.querySelector('.inline-note .body')?.textContent === 'Note 2'");
       assertFalse(account.unexpected);
