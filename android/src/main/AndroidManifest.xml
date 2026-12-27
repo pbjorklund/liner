@@ -1,10 +1,20 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
  <uses-permission android:name="android.permission.INTERNET" />
  <queries><package android:name="com.google.android.projection.gearhead"/></queries>
- <application android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar" android:label="Liner" android:icon="@drawable/liner">
+ <!-- The media browser has no playable items. A play-from-search filter would
+      direct voice commands away from the listener's actual player. -->
+ <application android:allowBackup="false" android:fullBackupContent="false"
+    android:dataExtractionRules="@xml/data_extraction_rules"
+    android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar"
+    android:label="Liner" android:icon="@drawable/liner"
+    tools:ignore="MissingIntentFilterForMediaSearch">
   <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc"/>
   <meta-data android:name="androidx.car.app.TintableAttributionIcon" android:resource="@drawable/auto_lyrics"/>
-  <service android:name=".AutoService" android:exported="true" android:label="Liner">
+  <!-- Android Auto binds across UIDs. AutoService.onGetRoot checks the host's
+       package, UID and signing certificate before granting browser access. -->
+  <service android:name=".AutoService" android:exported="true" android:label="Liner"
+     tools:ignore="ExportedService">
    <intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter>
   </service>
   <service android:name=".Listening" android:exported="true" android:label="Liner now playing" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">

@@ -6,11 +6,13 @@ import android.net.Uri;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Android Auto draws the list. Keep the current line in a fixed row, not a scrolling transcript. */
+/** Android Auto controls the layout. Reserve the first two rows for lyrics. */
 final class AutoScreen {
-  static final String ROOT = "liner", LIVE = "lyrics", SONG = "song", NOTE = "note";
+  static final String ROOT = "liner", LIVE = "lyrics", SONG = "song", CONTEXT = "context", NOTE = "note";
+  private final List<String> lyrics = new ArrayList<>(4);
   private final String title, artist, album, line, note, credit;
   private final boolean paused;
 
@@ -18,10 +20,10 @@ final class AutoScreen {
     title = text(data, "title");
     artist = text(data, "artist");
     album = text(data, "album");
-    line = text(data, "line");
     note = text(data, "note");
     credit = text(data, "credit");
     paused = data.optBoolean("paused");
+    line = readLyrics(data);
   }
 
   AutoScreen(String message, String hint) {
@@ -31,8 +33,22 @@ final class AutoScreen {
     paused = false;
   }
 
+  private String readLyrics(JSONObject data) {
+    JSONArray lines = data.optJSONArray("lyrics");
+    if (lines == null) return text(data, "status");
+    int current = data.optInt("current", -1);
+    if (lines.length() > 4 || current < 0 || current >= lines.length()) return "Lyrics unavailable";
+    for (int i = 0; i < lines.length(); i++) lyrics.add(clean(lines.optString(i, "")));
+    String cue = lyrics.get(current);
+    lyrics.set(current, (paused ? "Paused · " : "Now · ") + cue);
+    return cue;
+  }
+
   private static String text(JSONObject obj, String key) {
-    String value = obj.optString(key, "");
+    return clean(obj.optString(key, ""));
+  }
+
+  private static String clean(String value) {
     return value.replaceAll("[\\p{Cntrl}\\s]+", " ").trim();
   }
 
@@ -54,21 +70,34 @@ final class AutoScreen {
   }
 
   static boolean page(String id) {
-    return LIVE.equals(id) || SONG.equals(id) || NOTE.equals(id);
+    return LIVE.equals(id) || SONG.equals(id) || CONTEXT.equals(id) || NOTE.equals(id);
   }
 
   private String track() {
     return (paused ? "Paused · " : "") + title + (artist.isEmpty() ? "" : " · " + artist);
   }
 
+  private MediaItem pair(String id, int start) {
+    String second = start + 1 < lyrics.size() ? lyrics.get(start + 1) : "";
+    return row(id, lyrics.get(start), second, true);
+  }
+
+  private List<MediaItem> liveRows() {
+    if (lyrics.isEmpty()) return Collections.singletonList(row(SONG, line, track(), true));
+    List<MediaItem> rows = new ArrayList<>();
+    // Distinct IDs let both pairs open the song without advertising a seek action.
+    rows.add(pair(SONG, 0));
+    if (lyrics.size() > 2) rows.add(pair(CONTEXT, 2));
+    if (!note.isEmpty()) rows.add(row(NOTE, note, credit, true));
+    return rows;
+  }
+
   List<MediaItem> rows(String page) {
     if (!page(page)) return Collections.emptyList();
     if (title.isEmpty()) return Collections.singletonList(row("status", line, credit, false));
+    if (LIVE.equals(page)) return liveRows();
     List<MediaItem> rows = new ArrayList<>();
-    if (LIVE.equals(page)) {
-      rows.add(row(SONG, line, track(), true));
-      if (!note.isEmpty()) rows.add(row(NOTE, note, credit, true));
-    } else if (SONG.equals(page)) {
+    if (SONG.equals(page) || CONTEXT.equals(page)) {
       rows.add(row("track", title, artist, false));
       rows.add(row("record", paused ? "Paused" : "Playing", album, false));
       rows.add(row("line", line, "Lyrics", false));

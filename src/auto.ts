@@ -12,6 +12,7 @@ import { searchSong } from "./songSearch.ts";
 import {
   autoMatch,
   currentLine,
+  type Line,
   type Note,
   normalize,
   reading,
@@ -43,8 +44,27 @@ function short(value: string) {
   return chars.length > 72 ? `${chars.slice(0, 71).join("")}…` : text;
 }
 
-function notice(line: string, credit = "") {
-  return { line, credit };
+function notice(status: string, credit = "") {
+  return { status, credit };
+}
+
+// Two title/subtitle pairs. Keep one line above the cue, then use spare
+// slots at either end of the song for the nearest remaining lyrics.
+function lyricWindow(lines: Line[], index: number) {
+  const before: string[] = [];
+  const after: string[] = [];
+  for (let i = index - 1; i >= 0 && before.length < 3; i--) {
+    if (lines[i].text) before.unshift(lines[i].text);
+  }
+  const ahead = before.length ? 2 : 3;
+  for (let i = index + 1; i < lines.length && after.length < ahead; i++) {
+    if (lines[i].text) after.push(lines[i].text);
+  }
+  const lyrics = [...before, lines[index]?.text || "♪", ...after].slice(-4);
+  return {
+    lyrics: lyrics.map(short),
+    current: lyrics.length - after.length - 1,
+  };
 }
 
 function passage(model: ReturnType<typeof reading>, track: Playing) {
@@ -52,12 +72,11 @@ function passage(model: ReturnType<typeof reading>, track: Playing) {
   if (track.positionKnown === false)
     return notice("Playback position unavailable");
   const index = currentLine(model.lines, track.position);
-  const line = model.lines[index]?.text;
-  if (!line) return notice("♪");
+  const excerpt = lyricWindow(model.lines, index);
   const note = model.aligned[index]?.[0];
-  if (!note) return notice(short(line));
+  if (!note) return excerpt;
   return {
-    line: short(line),
+    ...excerpt,
     note: short(note.body),
     credit: short(
       `Genius · Note ${model.numbers.get(note.id)} · ${note.author || "Community"}`,

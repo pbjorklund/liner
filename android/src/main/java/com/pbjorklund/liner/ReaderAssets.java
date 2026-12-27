@@ -1,5 +1,6 @@
 package com.pbjorklund.liner;
 
+import android.annotation.SuppressLint;
 import android.net.Uri;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -7,6 +8,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.IOException;
+import java.util.Collections;
 
 /** Both readers use the same local origin and saved songs. Only the phone loads images. */
 class ReaderAssets extends WebViewClient {
@@ -21,13 +23,17 @@ class ReaderAssets extends WebViewClient {
     attach(view, new ReaderAssets(entry));
   }
 
+  // Both readers run packaged JavaScript. Their CSP permits only local scripts,
+  // and the client below rejects other documents before they can use the bridge.
+  @SuppressLint("SetJavaScriptEnabled")
   static void attach(WebView view, ReaderAssets client) {
+    view.setWebViewClient(client);
     WebSettings settings = view.getSettings();
     settings.setAllowFileAccess(false);
     settings.setAllowContentAccess(false);
-    settings.setJavaScriptEnabled(true);
+    settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
     settings.setDomStorageEnabled(true);
-    view.setWebViewClient(client);
+    settings.setJavaScriptEnabled(true);
   }
 
   @Override
@@ -38,18 +44,30 @@ class ReaderAssets extends WebViewClient {
   @Override
   public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
     Uri uri = request.getUrl();
-    if (entry.equals("/phone.html") && Artwork.allowed(uri)) return null;
-    String path = uri.getPath();
-    if ("https".equals(uri.getScheme()) && "appassets.androidplatform.net".equals(uri.getEncodedAuthority())
-        && path != null && (path.equals(entry) || path.matches("/assets/[a-zA-Z0-9_-]+[.](css|js|png)"))) {
-      String type = path.endsWith(".png") ? "image/png" : path.endsWith(".js") ? "application/javascript"
-          : path.endsWith(".css") ? "text/css" : "text/html";
-      try {
-        return new WebResourceResponse(type, "UTF-8", view.getContext().getAssets().open(path.substring(1)));
-      } catch (IOException ignored) {
-        // Never fall through to the network for missing packaged files.
-      }
+    if (!"GET".equals(request.getMethod())) return blocked();
+    if (request.isForMainFrame()) {
+      if (!(ORIGIN + entry).equals(uri.toString())) return blocked();
+      return packaged(view, entry, "text/html");
     }
-    return new WebResourceResponse("text/plain", "UTF-8", null);
+    if (entry.equals("/phone.html") && Artwork.allowed(uri)) return null;
+    String path = uri.getEncodedPath();
+    if (path == null || !(ORIGIN + path).equals(uri.toString())
+        || !path.matches("/assets/[a-zA-Z0-9_-]+[.](css|js|png)")) return blocked();
+    String type = path.endsWith(".png") ? "image/png" : path.endsWith(".js") ? "application/javascript" : "text/css";
+    return packaged(view, path, type);
+  }
+
+  private static WebResourceResponse packaged(WebView view, String path, String type) {
+    try {
+      return new WebResourceResponse(type, "UTF-8", 200, "OK",
+          Collections.singletonMap("X-Content-Type-Options", "nosniff"),
+          view.getContext().getAssets().open(path.substring(1)));
+    } catch (IOException missing) {
+      return blocked();
+    }
+  }
+
+  private static WebResourceResponse blocked() {
+    return new WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", Collections.emptyMap(), null);
   }
 }

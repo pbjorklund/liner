@@ -20,4 +20,19 @@
             </group>
         </vector>
     </foreground>
+    <monochrome>
+        <vector android:width="108dp" android:height="108dp"
+            android:viewportWidth="108" android:viewportHeight="108">
+            <!-- Cut the grooves and spindle out of the launcher's single tint. -->
+            <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+                android:pathData="M23 54a31 31 0 1 1 62 0a31 31 0 1 1 -62 0Z
+                    M29 54A25 25 0 0 1 54 29V32A22 22 0 0 0 32 54Z
+                    M36 54A18 18 0 0 1 54 36V39A15 15 0 0 0 39 54Z
+                    M79 54A25 25 0 0 1 54 79V76A22 22 0 0 0 76 54Z
+                    M72 54A18 18 0 0 1 54 72V69A15 15 0 0 0 69 54Z
+                    M43 54a11 11 0 1 1 22 0a11 11 0 1 1 -22 0Z
+                    M46 54a8 8 0 1 1 16 0a8 8 0 1 1 -16 0Z
+                    M51 54a3 3 0 1 1 6 0a3 3 0 1 1 -6 0Z" />
+        </vector>
+    </monochrome>
 </adaptive-icon>

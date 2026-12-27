@@ -13,7 +13,7 @@ import {
 } from "./playing-fixture.mjs";
 
 // The service supplies a sample on the native clock, independent of the
-// visibility of the phone's Activity. Only the returned frame goes to the car.
+// visibility of the phone's Activity. Android formats the frame as media rows.
 const frame = (page, input = {}) =>
   page.evaluate((data) => window.linerAuto(data), {
     track,
@@ -25,7 +25,8 @@ async function until(page, line, input = {}, note) {
   const handle = await page.waitForFunction(
     ({ data, line, note }) => {
       const value = window.linerAuto(data);
-      if (value.line === line && (!note || value.note === note)) return value;
+      const cue = value.lyrics?.[value.current] ?? value.status;
+      if (cue === line && (!note || value.note === note)) return value;
     },
     { data: { track, connected: true, access: true, ...input }, line, note },
   );
@@ -34,6 +35,14 @@ async function until(page, line, input = {}, note) {
 const open = (t, options) => reader(t, options, "auto.html");
 const calls = (page) => page.evaluate(() => window.state.calls);
 const shared = (page) => page.evaluate(() => window.state.shared);
+const markers = (song, ...lines) => lines.map((n) => `Marker ${n} ${song}`);
+const key = JSON.stringify([
+  track.player,
+  track.id,
+  track.artist,
+  track.title,
+  track.album,
+]);
 const control = (page) =>
   page.getByRole("switch", { name: "Show lyrics on Android Auto" });
 
@@ -46,7 +55,7 @@ async function local(page, text) {
   await page.waitForFunction(() => !!window.state.shared);
 }
 
-test("Android Auto shows just the current line, credit and song, and follows pause, seek and skip", async (t) => {
+test("Android Auto follows the current line and its note within a four-line window", async (t) => {
   const page = await open(t, {
     answers: { "North Loop Half Past Two": [], "Half Past Two": [songs[0]] },
   });
@@ -55,7 +64,8 @@ test("Android Auto shows just the current line, credit and song, and follows pau
     title: track.title,
     artist: track.artist,
     album: track.album,
-    line: "Marker 4 1",
+    lyrics: ["Marker 3 1", "Marker 4 1", "Marker 5 1", "Marker 6 1"],
+    current: 1,
     credit: "Genius · Note 1 · Community",
     note: "Note 1",
     paused: false,
@@ -74,19 +84,37 @@ test("Android Auto shows just the current line, credit and song, and follows pau
       },
     },
   ]);
+  const at = (position) => frame(page, { track: { ...track, position } });
+  const earlier = await at(39999);
+  assert.deepEqual(earlier.lyrics, markers(1, 2, 3, 4, 5));
+  assert.equal(
+    earlier.note,
+    undefined,
+    "An upcoming lyric must not own the live note",
+  );
+  assert.deepEqual(await at(40000), value);
+  const end = await at(90000);
+  assert.deepEqual(end.lyrics, markers(1, 6, 7, 8, 9));
+  assert.equal(end.current, 3);
+  assert.equal(end.note, undefined);
   const paused = { track: { ...track, position: 100, playing: false } };
   const stopped = await frame(page, paused);
   assert.equal(stopped.paused, true);
-  assert.equal(stopped.line, "Marker 0 1");
+  assert.deepEqual(stopped.lyrics, markers(1, 0, 1, 2, 3));
+  assert.equal(stopped.current, 0);
   assert.equal(stopped.note, undefined);
   assert.deepEqual(await frame(page, paused), stopped);
-  assert.equal(
-    (await frame(page, { track: { ...track, positionKnown: false } })).line,
-    "Playback position unavailable",
-  );
+  const unknown = await frame(page, {
+    track: { ...track, positionKnown: false },
+  });
+  assert.equal(unknown.status, "Playback position unavailable");
+  assert.equal(unknown.lyrics, undefined);
   assert.deepEqual(await frame(page), value);
-  assert.equal((await frame(page, { track: next })).note, undefined);
-  await until(page, "Marker 0 2", { track: next });
+  const skipping = await frame(page, { track: next });
+  assert.equal(skipping.note, undefined);
+  assert.equal(skipping.lyrics, undefined);
+  const other = await until(page, "Marker 0 2", { track: next });
+  assert.deepEqual(other.lyrics, markers(2, 0, 1, 2, 3));
   assert.deepEqual((await calls(page)).sort(), [
     "lyrics",
     "lyrics",
@@ -100,23 +128,64 @@ test("Android Auto shows just the current line, credit and song, and follows pau
   await saved(page, 0);
 });
 
+test("Intros and breaks preview nearby words without marking a future lyric as current", async (t) => {
+  const page = await open(t);
+  const source =
+    "[00:05]First\n[00:10]\n[00:12]\n[00:15]Second\n[00:20]Third\n[00:25]Fourth";
+  const at = (position, source) =>
+    frame(page, {
+      track: { ...track, position },
+      connected: false,
+      selection: source && JSON.stringify({ key, source }),
+    });
+  const intro = await at(0, source);
+  assert.deepEqual(intro.lyrics, ["♪", "First", "Second", "Third"]);
+  assert.equal(intro.current, 0);
+  assert.deepEqual((await at(5000)).lyrics, [
+    "First",
+    "Second",
+    "Third",
+    "Fourth",
+  ]);
+  const breakTime = await at(12000);
+  assert.deepEqual(breakTime.lyrics, ["First", "♪", "Second", "Third"]);
+  assert.equal(breakTime.current, 1);
+  assert.equal(breakTime.note, undefined);
+  const resumed = await at(15000);
+  assert.deepEqual(resumed.lyrics, ["First", "Second", "Third", "Fourth"]);
+  assert.equal(resumed.current, 1);
+  const repeated = await at(
+    20000,
+    "[00:05][00:20]Repeat\n[00:10]Middle\n[00:30]End",
+  );
+  assert.deepEqual(repeated.lyrics, ["Repeat", "Middle", "Repeat", "End"]);
+  assert.equal(repeated.current, 2);
+  const plain = await at(15000, "No clock\nNo active line");
+  assert.equal(plain.status, "No timed lyrics");
+  assert.equal(plain.lyrics, undefined);
+  assert.deepEqual(await calls(page), []);
+});
+
 test("Opening Android Auto never reveals idle history or starts a lookup without access, playback and an account", async (t) => {
   const page = await open(t);
   assert.equal(
-    (await frame(page, { access: false })).line,
+    (await frame(page, { access: false })).status,
     "Notification access is off",
   );
-  assert.equal((await frame(page, { track: null })).line, "Waiting for music");
+  assert.equal(
+    (await frame(page, { track: null })).status,
+    "Waiting for music",
+  );
   const stopped = { track: { ...track, playing: false } };
   await page.clock.install();
   await frame(page, stopped);
   await page.clock.fastForward(2000);
   assert.deepEqual(await frame(page, stopped), {
-    line: "Resume music in your player",
+    status: "Resume music in your player",
     credit: "",
   });
   assert.equal(
-    (await frame(page, { connected: false })).line,
+    (await frame(page, { connected: false })).status,
     "Connect Genius in Liner when parked",
   );
   await until(page, "Missing title or artist", {
@@ -173,22 +242,23 @@ test("The Android Auto switch defaults off, persists, and passes a local file on
   await page.evaluate(() => window.dispatchEvent(new Event("liner-pause")));
   assert.equal(await shared(page), selection);
   const car = await open(t);
+  const localFrame = await frame(car, { selection, connected: false });
+  assert.deepEqual(localFrame.lyrics, ["Private start", "Local cue"]);
+  assert.equal(localFrame.current, 1);
   assert.equal(
-    (await frame(car, { selection, connected: false })).line,
-    "Local cue",
-  );
-  assert.equal(
-    (await frame(car, { connected: false, track: next })).line,
+    (await frame(car, { connected: false, track: next })).status,
     "Connect Genius in Liner when parked",
   );
   assert.deepEqual(await calls(car), []);
-  assert.equal(
-    (await frame(car, { connected: false, selection })).line,
-    "Local cue",
+  assert.deepEqual(
+    await frame(car, { connected: false, selection }),
+    localFrame,
   );
-  assert.equal((await frame(car, { access: false })).title, undefined);
+  const denied = await frame(car, { access: false });
+  assert.equal(denied.title, undefined);
+  assert.equal(denied.lyrics, undefined);
   assert.equal(
-    (await frame(car, { connected: false })).line,
+    (await frame(car, { connected: false })).status,
     "Connect Genius in Liner when parked",
   );
   await button(page, "Settings").click();
@@ -231,7 +301,9 @@ test("A phone selection resolves ambiguity; a local file beats LRCLIB and a long
   });
   await until(page, "Choose a recording on your phone when parked");
   assert.deepEqual(await calls(page), ["search"]);
-  assert.equal((await frame(page, { selection })).line, "Platform");
+  const chosen = await frame(page, { selection });
+  assert.deepEqual(chosen.lyrics, ["Mine", "Platform"]);
+  assert.equal(chosen.current, 1);
   await page.waitForFunction(
     (track) =>
       !!window.linerAuto({ track, connected: true, access: true }).note,
@@ -248,7 +320,8 @@ test("A phone selection resolves ambiguity; a local file beats LRCLIB and a long
     selection: "",
   });
   assert.equal(disconnected.note, undefined);
-  assert.equal(disconnected.line, "Connect Genius in Liner when parked");
+  assert.equal(disconnected.lyrics, undefined);
+  assert.equal(disconnected.status, "Connect Genius in Liner when parked");
 });
 
 test("Android Auto can read the phone's saved copy offline; clearing songs retires it", async (t) => {
@@ -263,10 +336,15 @@ test("Android Auto can read the phone's saved copy offline; clearing songs retir
   });
   await page.goto(new URL("auto.html", page.url()).href);
   const input = { track: { ...track, album: "Alternate" } };
-  assert.equal((await frame(page, { track: null })).line, "Waiting for music");
-  await until(page, "Marker 4 1", input, "Note 1");
+  assert.equal(
+    (await frame(page, { track: null })).status,
+    "Waiting for music",
+  );
+  const offline = await until(page, "Marker 4 1", input, "Note 1");
+  assert.deepEqual(offline.lyrics, markers(1, 3, 4, 5, 6));
   const cleared = await frame(page, { ...input, cleared: true });
-  assert.match(cleared.line, /Waiting for the next song/);
+  assert.match(cleared.status, /Waiting for the next song/);
+  assert.equal(cleared.lyrics, undefined);
   assert.equal(cleared.note, undefined);
   await until(page, "No saved match · Offline", { track: next });
   assert.deepEqual(await calls(page), []);
@@ -308,6 +386,7 @@ test("Clearing saved songs on the phone removes both parts from an open car read
     input,
   );
   assert.equal(cleared.note, undefined);
+  assert.equal(cleared.lyrics, undefined);
   assert.deepEqual(await page.evaluate(() => window.requests), []);
   await page.reload();
   await until(page, "No saved match · Offline", input);
@@ -343,22 +422,17 @@ test("A rejected Genius connection is different from an empty search or missing 
 
 test("A local file keeps its place through offline recovery and ignores late notes after an account switch", async (t) => {
   const page = await open(t, { offline: true, hold: "notes" });
-  const key = JSON.stringify([
-    track.player,
-    track.id,
-    track.artist,
-    track.title,
-    track.album,
-  ]);
   const selection = JSON.stringify({
     key,
     source: "[00:30]Marker 4",
     song: songs[0],
   });
   await page.clock.install();
-  assert.equal((await frame(page, { selection })).line, "Marker 4");
+  const first = await frame(page, { selection });
+  assert.deepEqual(first.lyrics, ["Marker 4"]);
+  assert.equal(first.current, 0);
   await page.clock.fastForward(1000);
-  assert.equal((await frame(page)).line, "Marker 4");
+  assert.deepEqual(await frame(page), first);
   assert.deepEqual(await calls(page), []);
   await change(page, { offline: false });
   await page.waitForFunction((track) => {
@@ -372,7 +446,8 @@ test("A local file keeps its place through offline recovery and ignores late not
   await page.evaluate(() => window.state.held.shift()());
   await page.clock.fastForward(2000);
   const screen = await frame(page);
-  assert.match(screen.line, /Waiting for the next song/);
+  assert.match(screen.status, /Waiting for the next song/);
+  assert.equal(screen.lyrics, undefined);
   assert.equal(screen.note, undefined);
   assert.deepEqual(await calls(page), ["notes"]);
 });
@@ -394,7 +469,7 @@ test("An old search cannot replace the next song or make more requests after a r
   await page.evaluate(() => window.state.held.shift()());
   const screen = await frame(page, { track: next });
   assert.equal(screen.title, next.title);
-  assert.equal(screen.line, "Genius rate limit · Try later");
+  assert.equal(screen.status, "Genius rate limit · Try later");
   assert.deepEqual(await searches(page), [
     "North Loop Half Past Two",
     "North Loop Gate",

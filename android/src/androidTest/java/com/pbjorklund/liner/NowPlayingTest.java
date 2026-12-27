@@ -148,7 +148,8 @@ public final class NowPlayingTest {
         + "return reply([{id:window.lookups.length, title, artist:'North Loop',url:'https://genius.com/'}]);}"
         + "if (action === 'song') return reply({description:'Summary ' + value});"
         + "if (action === 'notes') return reply([{id:Number(value),fragment:'Gate',body:'Note ' + value}]);"
-        + "if (action === 'lyrics') return reply({id:42,syncedLyrics:'[00:00]Start\\n[00:15]Gate\\n[00:40]End'});"
+        + "if (action === 'lyrics') return reply({id:42,"
+        + "syncedLyrics:'[00:00]Start\\n[00:15]Gate\\n[00:35]Tunnel\\n[00:40]End'});"
         + "return reply(null);}}});"
         + "document.querySelector('.setup header button')?.click();"
         + "document.querySelector('button[aria-label=Settings]').click();return true;})()");

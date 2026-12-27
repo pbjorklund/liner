@@ -37,8 +37,6 @@ public final class AutoService extends MediaBrowserService {
   @Override
   public void onCreate() {
     super.onCreate();
-    settings = AutoLink.settings(this);
-    settings.registerOnSharedPreferenceChangeListener(settingsChanged);
     // Browsers require a token even for browsing only. Never activate this session,
     // publish a fake playing state, or forward commands to another player.
     session = new MediaSession(this, "Liner reader");
@@ -74,6 +72,11 @@ public final class AutoService extends MediaBrowserService {
   public BrowserRoot onGetRoot(String caller, int uid, Bundle hints) {
     if (!allowed(this, caller, uid)) return null;
     if (special(hints)) return new BrowserRoot("empty", null);
+    // An explicit service start or a rejected browser must not open even the sharing settings.
+    if (settings == null) {
+      settings = AutoLink.settings(this);
+      settings.registerOnSharedPreferenceChangeListener(settingsChanged);
+    }
     Bundle extras = new Bundle();
     extras.putInt("android.media.browse.CONTENT_STYLE_BROWSABLE_HINT", 1);
     return new BrowserRoot(AutoScreen.ROOT, extras);
@@ -86,7 +89,7 @@ public final class AutoService extends MediaBrowserService {
 
   @Override
   public void onLoadChildren(String parent, Result<List<MediaItem>> result) {
-    if (special(getBrowserRootHints())) {
+    if (settings == null || special(getBrowserRootHints())) {
       result.sendResult(Collections.emptyList());
       return;
     }
@@ -118,6 +121,7 @@ public final class AutoService extends MediaBrowserService {
   private void refresh() {
     notifyChildrenChanged(AutoScreen.LIVE);
     notifyChildrenChanged(AutoScreen.SONG);
+    notifyChildrenChanged(AutoScreen.CONTEXT);
     notifyChildrenChanged(AutoScreen.NOTE);
   }
 
@@ -154,7 +158,7 @@ public final class AutoService extends MediaBrowserService {
 
   @Override
   public void onDestroy() {
-    settings.unregisterOnSharedPreferenceChangeListener(settingsChanged);
+    if (settings != null) settings.unregisterOnSharedPreferenceChangeListener(settingsChanged);
     close();
     session.release();
     super.onDestroy();

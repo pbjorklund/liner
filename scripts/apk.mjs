@@ -12,10 +12,10 @@ env.ANDROID_HOME ??= env.ANDROID_SDK_ROOT ?? home + "/.local/share/android-sdk";
 env.PATH = env.JAVA_HOME + "/bin:" + env.PATH;
 const gradle =
   env.GRADLE_BIN ??
-  globSync(
-    home +
-      "/.gradle/wrapper/dists/gradle-8.11.1-bin/*/gradle-8.11.1/bin/gradle",
-  )[0] ??
+  globSync([
+    home + "/.gradle/wrapper/dists/gradle-9.9.4-bin/*/gradle-9.9.4/bin/gradle",
+    home + "/.local/share/mise/installs/gradle/9.9.4/gradle-9.9.4/bin/gradle",
+  ])[0] ??
   "gradle";
 const run = (bin, args) => execFileSync(bin, args, { env, stdio: "inherit" });
 run("tsc", ["--noEmit"]);
@@ -25,11 +25,13 @@ run(gradle, [
   "-p",
   "android",
   ...(env.GRADLE_OFFLINE ? ["--offline"] : []),
+  "lintDebug",
   "assembleDebug",
   ...(serial ? ["assembleDebugAndroidTest"] : []),
 ]);
 const file = "android/build/outputs/apk/debug/Liner-debug.apk";
-run(env.ANDROID_HOME + "/build-tools/35.0.0/apksigner", ["verify", file]);
+const signer = env.ANDROID_HOME + "/build-tools/37.0.0/apksigner";
+run(signer, ["verify", file]);
 console.log("Verified " + file);
 if (serial) {
   const adb = env.ANDROID_HOME + "/platform-tools/adb";
@@ -44,7 +46,7 @@ if (serial) {
     throw Error("Select a disposable Android emulator.");
   const tests =
     "android/build/outputs/apk/androidTest/debug/Liner-debug-androidTest.apk";
-  run(env.ANDROID_HOME + "/build-tools/35.0.0/apksigner", ["verify", tests]);
+  run(signer, ["verify", tests]);
   for (const apk of [file, tests]) run(adb, [...device, "install", "-r", apk]);
   function instrument(...options) {
     const report = shell(

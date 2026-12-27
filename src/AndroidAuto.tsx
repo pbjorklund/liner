@@ -69,9 +69,9 @@ export function AndroidAuto({
     <section className="card">
       <strong>Android Auto · Experimental</strong>
       <p id="car-privacy">
-        Read only while parked. If Android Auto lists Liner, open Lyrics to see
-        the song, current line and a short note. Anyone in the car can see them,
-        including lines from your local file.
+        Read only while parked. Open Lyrics to follow up to four lines at a
+        time. Tap either lyric row for song details. Anyone in the car can see
+        the lyrics and notes, including lines from your local file.
       </p>
       <p id="car-access">
         With notification access, Liner can follow your player while the phone

@@ -6,6 +6,8 @@ import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
+import android.view.WindowInsets;
 import android.webkit.*;
 import android.widget.FrameLayout;
 import java.io.IOException;
@@ -25,6 +27,22 @@ public final class MainActivity extends Activity {
   private WebView web;
   private ValueCallback<Uri[]> pending;
 
+  private static WindowInsets fitReader(View view, WindowInsets insets) {
+    if (Build.VERSION.SDK_INT >= 30) {
+      android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.systemBars()
+          | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+      view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+    } else fitLegacyReader(view, insets);
+    return insets;
+  }
+
+  // Android 8 through 10 expose the keyboard and system bars as one inset.
+  @SuppressWarnings("deprecation")
+  private static void fitLegacyReader(View view, WindowInsets insets) {
+    view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+  }
+
   @Override
   public void onCreate(Bundle state) {
     super.onCreate(state);
@@ -33,11 +51,7 @@ public final class MainActivity extends Activity {
     FrameLayout root = new FrameLayout(this);
     root.setBackgroundColor(0xff1f1f28);
     root.addView(web);
-    root.setOnApplyWindowInsetsListener((view, insets) -> {
-      view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-          insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-      return insets;
-    });
+    root.setOnApplyWindowInsetsListener(MainActivity::fitReader);
     WebSettings settings = web.getSettings();
     settings.setTextZoom(Math.round(100 * getResources().getConfiguration().fontScale));
     ReaderAssets.attach(web, "phone.html");

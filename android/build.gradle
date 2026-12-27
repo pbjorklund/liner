@@ -1,23 +1,25 @@
-plugins { id 'com.android.application' version '8.9.1' }
+plugins { id 'com.android.application' version '9.5.3' }
 def geniusOrigin = System.getenv('LINER_GENIUS_ORIGIN')
 if (geniusOrigin == null) geniusOrigin = file('../genius-origin.txt').getText('UTF-8').trim()
 android {
-    namespace 'com.pbjorklund.liner'
-    compileSdk 36
-    buildToolsVersion '35.0.0'
-    buildFeatures { buildConfig true }
+    namespace = 'com.pbjorklund.liner'
+    compileSdk = 37
+    buildToolsVersion = '37.0.0'
+    enableKotlin = false
+    buildFeatures { buildConfig = true }
+    lint { warningsAsErrors = true }
     defaultConfig {
         buildConfigField 'String', 'GENIUS_ORIGIN', groovy.json.JsonOutput.toJson(geniusOrigin)
-        applicationId 'com.pbjorklund.liner'
-        minSdk 26
-        targetSdk 35
-        versionCode 8
-        versionName '0.4.0'
-        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        applicationId = 'com.pbjorklund.liner'
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 9
+        versionName = '0.4.1'
+        testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
     }
     sourceSets.main.assets.srcDir 'build/web'
 }
 dependencies {
-    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test:runner:1.7.0'
     androidTestImplementation 'junit:junit:4.13.2'
 }
