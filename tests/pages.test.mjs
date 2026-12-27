@@ -22,7 +22,7 @@ async function checkTouch(browser, base) {
   await note.locator("summary").tap();
   assert.equal(await note.evaluate((el) => el.open), false);
   await note.locator("summary").tap();
-  await phone.getByRole("button", { name: "Play", exact: true }).tap();
+  await phone.getByRole("button", { name: "Run demo", exact: true }).tap();
   await frame.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const box = await frame.boundingBox();
   const session = await page.context().newCDPSession(page);
@@ -55,7 +55,9 @@ async function checkTouch(browser, base) {
       .frames()
       .find((f) => new URL(f.url()).pathname.endsWith("/android.html"))
       .waitForFunction(() => window.scrollSettled);
-    await phone.getByRole("button", { name: "Play", exact: true }).waitFor();
+    await phone
+      .getByRole("button", { name: "Run demo", exact: true })
+      .waitFor();
     atEnd = await frame.evaluate(
       (el) =>
         el.scrollTop > 0 &&
@@ -93,23 +95,24 @@ async function verifyDisplays(page) {
 async function verifyPhone(page) {
   const phone = page.frameLocator(".reader-frame");
   const pane = phone.getByRole("region", { name: "Song excerpt" });
-  const play = phone.getByRole("button", { name: "Play", exact: true });
-  const pause = phone.getByRole("button", { name: "Pause" });
-  await play.waitFor(); // Reduced motion starts paused.
+  const run = phone.getByRole("button", { name: "Run demo", exact: true });
+  const pause = phone.getByRole("button", { name: "Pause demo" });
+  await run.waitFor(); // Reduced motion starts paused.
   assert.ok(await page.locator(".intro .reader-frame").isVisible());
+  assert.ok(await phone.getByText(/No audio/).isVisible());
   assert.equal(await phone.locator("details[open]").count(), 6);
   await phone.getByText("Collapse all").click();
   assert.equal(await phone.locator("details[open]").count(), 0);
   await phone.getByText("Expand all").click();
   await phone.locator(".line").nth(1).click();
   assert.equal(await phone.locator(".row.live").getAttribute("data-line"), "1");
-  const slider = phone.getByRole("slider");
-  await slider.press("End");
+  await phone.locator(".line").last().click();
   await phone.locator('.row.live[data-line="17"]').waitFor();
   assert.ok(await pane.evaluate((el) => el.scrollTop > 0));
-  await play.click();
-  await phone.locator('.row.live[data-line="0"]').waitFor();
+  await run.click();
   await pause.click();
+  await run.waitFor();
+  await phone.locator(".line").first().click();
   await pane.press("End");
   await pane.evaluate(
     (el) =>
@@ -258,12 +261,12 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
         );
         await frame.getByRole("button", { name: "Next" }).click();
         await frame.getByText("Resume live").click();
-        await frame.getByRole("slider").press("ArrowRight");
-        assert.ok(Number(await frame.getByRole("slider").inputValue()) > 0);
+        await frame.getByRole("button", { name: "Run demo" }).click();
+        await frame.getByRole("button", { name: "Pause demo" }).click();
       } else {
         await frame.getByText("Collapse all").click();
         assert.equal(await frame.locator("details[open]").count(), 0);
-        assert.equal(await frame.getByRole("slider").count(), 0);
+        assert.equal(await frame.locator(".demo-heading").count(), 0);
         await frame.getByText("Expand all").click();
       }
       await section.getByRole("link").click();
@@ -274,6 +277,20 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
       );
       await image.evaluate((el) => el.decode());
       await page.keyboard.press("Escape");
+    }
+    for (const frame of page.frames()) {
+      assert.equal(
+        await frame
+          .locator(
+            'audio, video, input[type="range"], .lucide-play, .lucide-pause',
+          )
+          .count(),
+        0,
+      );
+      assert.equal(
+        await frame.getByRole("button", { name: /^play\b/i }).count(),
+        0,
+      );
     }
     await page.locator('nav a[href="#get"]').click();
     assert.equal(new URL(page.url()).hash, "#get");
@@ -328,7 +345,7 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
   await local.goto(new URL("../site/index.html", import.meta.url).href);
   await local.evaluate(() => document.fonts.ready);
   const live = local.frameLocator(".reader-frame");
-  await live.getByRole("button", { name: "Pause" }).waitFor();
+  await live.getByRole("button", { name: "Pause demo" }).waitFor();
   await live.locator('.row.live[data-line="1"]').waitFor({ timeout: 8000 });
   assert.deepEqual(
     await local.evaluate(() =>

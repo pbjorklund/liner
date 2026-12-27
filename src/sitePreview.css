@@ -34,43 +34,26 @@ main.phone.preview {
   max-width: 397px;
   border-radius: 26px;
 }
-.transport {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
+.demo-heading {
+  display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 0 12px;
-  padding: 14px 16px 0;
+  gap: 8px;
+  padding: 10px 16px;
   background: var(--surface);
   font-size: 12px;
+  color: var(--lyric-near);
 }
-.transport button {
-  width: 42px;
-  height: 42px;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--lyric-live);
-  color: var(--surface);
-}
-.transport svg {
-  width: 20px;
-  height: 20px;
-  fill: currentColor;
-}
-.transport h1 {
+.demo-heading h1 {
   font-size: 18px;
+  color: var(--fg);
   white-space: normal;
 }
-.transport span {
-  font-variant-numeric: tabular-nums;
-}
-.preview input[type="range"] {
-  grid-column: 1 / -1;
-  accent-color: var(--lyric-live);
-  cursor: pointer;
-  margin: 0;
-  padding: 0;
-  height: 32px;
-  width: 100%;
+.demo-heading button {
+  color: var(--lyric-live);
+  font-size: 14px;
+  min-height: 44px;
+  flex-shrink: 0;
 }
 .excerpt {
   padding-inline: 16px;
@@ -135,15 +118,11 @@ main.preview:not(.phone) {
   box-shadow: none;
 }
 @media (max-height: 390px) {
-  .preview:not(.phone) .transport {
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
-    padding: 6px 12px;
+  .preview:not(.phone) .demo-heading {
+    padding: 4px 12px;
   }
-  .preview:not(.phone) .transport h1 {
+  .preview:not(.phone) .demo-heading h1 {
     font-size: 15px;
-  }
-  .preview:not(.phone) .transport input {
-    grid-area: 1 / 3;
   }
   .preview .tv-stage {
     padding: 10px;

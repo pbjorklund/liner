@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Pause, Play } from "lucide-react";
 import "./style.css";
 import { MobileReader } from "./MobileReader.tsx";
 import {
@@ -33,14 +32,6 @@ const sheet = reading(
 const [, pinned, live] = passages(sheet.aligned);
 // Loop just the timed excerpt, leaving one phrase for the last line.
 const duration = sheet.lines.at(-1)!.at! + 4000;
-function time(ms: number) {
-  return (
-    Math.floor(ms / 60000) +
-    ":" +
-    String(Math.floor(ms / 1000) % 60).padStart(2, "0")
-  );
-}
-
 function Preview() {
   const pane = useRef<HTMLDivElement>(null);
   const [elapsed, setElapsed] = useState(
@@ -79,12 +70,9 @@ function Preview() {
   }, [playing, visible]);
 
   async function jump(at: number) {
-    seek(at);
-    return true;
-  }
-  function seek(ms: number) {
     setBrowsing(false);
-    setElapsed(ms);
+    setElapsed(at);
+    return true;
   }
   if (mode === "reader")
     return (
@@ -103,33 +91,19 @@ function Preview() {
     );
   return (
     <main className={!mode ? "phone preview" : "preview"}>
-      <header className="transport">
+      <header className="demo-heading">
+        <div>
+          <h1>{song.title}</h1>
+          {song.artist} · No audio
+        </div>
         <button
-          aria-label={playing ? "Pause" : "Play"}
           onClick={() => {
             setBrowsing(false);
             setPlaying(!playing);
           }}
         >
-          {playing ? <Pause /> : <Play />}
+          {playing ? "Pause demo" : "Run demo"}
         </button>
-        <div>
-          <h1>{song.title}</h1>
-          {song.artist}
-        </div>
-        <span>
-          {time(elapsed)} / {time(duration)}
-        </span>
-        <input
-          aria-label="Preview position"
-          type="range"
-          min={0}
-          max={duration - 1}
-          step="any"
-          value={elapsed}
-          aria-valuetext={time(elapsed)}
-          onChange={(event) => seek(event.currentTarget.valueAsNumber)}
-        />
       </header>
       {mode === "follow" || mode === "pin" ? (
         <LiveLayout persist={false}>
