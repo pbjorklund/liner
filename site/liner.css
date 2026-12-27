@@ -216,87 +216,53 @@ h1 strong {
   background: var(--blue);
   transform: translateY(-2px);
 }
-.reader {
-  padding-block: 0 clamp(56px, 6vw, 96px);
-}
-.reader h2 {
-  border-top: 2px solid #2a2a2d;
-  padding-top: clamp(28px, 4vw, 60px);
-}
-.tour {
-  display: grid;
-  grid-template-columns: 30% minmax(0, 1fr);
-  gap: 6%;
-  margin-top: clamp(24px, 3vw, 48px);
-}
 h2 {
   font-size: clamp(46px, 5.2vw, 74px);
   line-height: 1.06;
 }
-.modes button {
-  width: 100%;
-  padding: 15px 0;
-  display: flex;
-  gap: 18px;
-  align-items: center;
-  font-size: clamp(17px, 1.55vw, 24px);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  color: #9a978d;
-  border-bottom: 1px solid #2a2a2d;
+.actions {
+  flex-wrap: wrap;
 }
-.modes small {
-  font: 14px var(--mono);
-  letter-spacing: 0;
-}
-.modes button[aria-pressed="true"] {
+.actions a:not(.cta) {
   color: var(--blue);
 }
-.modes button[aria-pressed="true"]:after {
-  content: "→";
-  margin-left: auto;
-}
-.modes button:hover {
-  color: var(--blue);
-}
-[hidden] {
-  display: none !important;
-}
-figure {
-  min-width: 0;
-}
-.reader-frame {
+.reader-frame,
+.mode iframe {
   display: block;
   width: 100%;
-  height: clamp(490px, 71svh, 720px);
+  height: clamp(440px, 62svh, 620px);
   border: none;
 }
-.screen {
-  position: relative;
+.reader-frame {
+  max-width: 400px;
+  margin-inline: auto;
+  height: clamp(480px, 69svh, 690px);
+}
+.mode {
   display: grid;
-  place-items: center;
-  aspect-ratio: 1.6;
-  background: #1f1f28;
-  cursor: zoom-in;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
+  gap: 6%;
+  align-items: center;
+  padding-block: clamp(52px, 6vw, 92px);
+  border-top: 2px solid #2a2a2d;
 }
-.screen img {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+.mode:nth-child(even) {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
 }
-.screen span {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  background: var(--paper);
-  color: var(--ink);
-  width: 38px;
-  line-height: 38px;
-  text-align: center;
-  font-size: 22px;
+.mode:nth-child(even) > div {
+  grid-column: 2;
+  grid-row: 1;
 }
-figcaption,
+.mode h2 {
+  font-size: clamp(40px, 4.7vw, 68px);
+  text-wrap: balance;
+}
+.mode p {
+  margin-top: 1em;
+}
+#reader > small {
+  padding-bottom: 32px;
+}
 .access p {
   font-size: clamp(18px, 1.5vw, 22px);
   letter-spacing: -0.02em;
@@ -304,7 +270,7 @@ figcaption,
   max-width: 49ch;
   margin: 22px 0 9px;
 }
-figure small,
+#reader > small,
 .access small {
   font-size: 13px;
   color: #9a978d;

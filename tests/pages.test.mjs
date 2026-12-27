@@ -84,27 +84,6 @@ async function verifyPhone(page) {
   await phone.locator(".line").nth(1).click();
   assert.equal(await phone.locator(".row.live").getAttribute("data-line"), "1");
   const slider = phone.getByRole("slider");
-  const layout = phone.getByRole("group", { name: "Preview layout" });
-  await layout.getByText("Desktop").click();
-  assert.equal(
-    await phone.locator(".spread .row.live").getAttribute("data-line"),
-    "1",
-  );
-  await phone.getByRole("button", { name: "Footnote 1", exact: true }).click();
-  await phone.locator(".note.pinned").waitFor();
-  await phone.getByText("Resume live").click();
-  await layout.getByText("TV").click();
-  assert.equal(await slider.inputValue(), "4000");
-  await phone.getByRole("button", { name: "Next" }).click();
-  await phone.getByText("Resume live").click();
-  await slider.press("ArrowRight");
-  assert.ok(Number(await slider.inputValue()) > 4000);
-  await layout.getByText("Android").click();
-  assert.equal(
-    await phone.locator(".excerpt .row.live").getAttribute("data-line"),
-    "1",
-  );
-  await play.waitFor();
   await slider.press("End");
   await phone.locator('.row.live[data-line="17"]').waitFor();
   assert.ok(await pane.evaluate((el) => el.scrollTop > 0));
@@ -213,6 +192,8 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
   }
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 860 });
+    // Start each viewport with the second preview's example note pinned.
+    if (width === 390) await page.reload();
     await verifyPhone(page);
     await page.getByRole("link", { name: "See the artwork viewer" }).click();
     assert.equal(
@@ -229,28 +210,43 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
     );
     await page.keyboard.press("Enter");
     assert.equal(await flip.getAttribute("aria-pressed"), "false");
-    await page.getByText("Browse screenshots").click();
+    await page.getByText("Explore the modes").click();
     assert.equal(new URL(page.url()).hash, "#reader");
+    assert.equal(await page.locator("#reader section").count(), 4);
     for (const name of ["follow", "pin", "tv", "reader"]) {
-      const tab = page.locator(`[data-view="${name}"]`);
-      await tab.click();
-      assert.equal(await tab.getAttribute("aria-pressed"), "true");
+      const section = page.locator("#mode-" + name);
+      await section.scrollIntoViewIfNeeded();
+      const frame = section.frameLocator("iframe");
+      if (name === "follow") {
+        await frame
+          .getByRole("button", { name: "Footnote 1", exact: true })
+          .click();
+        await frame.locator(".note.pinned").waitFor();
+        await frame.getByText("Resume live").click();
+      } else if (name === "pin") {
+        await frame.locator(".note.pinned").waitFor();
+        await frame.getByText("Resume live").click();
+        await frame.locator(".note.pinned").waitFor({ state: "detached" });
+      } else if (name === "tv") {
+        await frame.getByRole("button", { name: "Next" }).click();
+        await frame.getByText("Resume live").click();
+        await frame.getByRole("slider").press("ArrowRight");
+        assert.ok(Number(await frame.getByRole("slider").inputValue()) > 0);
+      } else {
+        await frame.getByText("Collapse all").click();
+        assert.equal(await frame.locator("details[open]").count(), 0);
+        assert.equal(await frame.getByRole("slider").count(), 0);
+        await frame.getByText("Expand all").click();
+      }
+      await section.getByRole("link").click();
+      const image = page.locator("dialog[open] img");
       assert.equal(
-        await page.locator(".screen img").getAttribute("src"),
-        `screens/${name}.webp`,
+        await image.getAttribute("src"),
+        base + "screens/" + name + ".webp",
       );
-      await page.locator(".screen img").evaluate((image) => image.decode());
-      await page.locator(".screen").click();
-      await page.getByRole("dialog").waitFor();
+      await image.evaluate((el) => el.decode());
       await page.keyboard.press("Escape");
-      await page.getByRole("dialog").waitFor({ state: "hidden" });
     }
-    await page.locator("[data-view=reader]").focus();
-    await page.keyboard.press("ArrowRight");
-    assert.equal(
-      await page.locator("[data-view=follow]").getAttribute("aria-pressed"),
-      "true",
-    );
     await page.locator('nav a[href="#get"]').click();
     assert.equal(new URL(page.url()).hash, "#get");
     assert.equal(

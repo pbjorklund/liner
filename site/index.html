@@ -28,7 +28,7 @@
         ><img src="art/disc.svg" width="40" height="40" alt="" />Liner</a
       >
       <nav aria-label="Main">
-        <a href="#reader">Screenshots</a><a href="#get">Get Liner</a>
+        <a href="#reader">How it works</a><a href="#get">Get Liner</a>
       </nav>
     </header>
     <main id="main">
@@ -38,65 +38,113 @@
             Lyrics <span>with</span><br /><strong>footnotes</strong>
           </h1>
           <p class="lead">
-            What did that line mean? Liner follows the song and shows you the
-            Genius note for the line you just heard. On desktop, pin a note to
-            keep reading as the lyrics scroll by.
+            Liner follows the song and brings up the Genius note for the line
+            you just heard. Catch the sample, the wordplay or the story behind a
+            verse without pausing.
           </p>
           <div class="actions">
-            <a class="cta" href="#reader">Browse screenshots</a>
+            <a class="cta" href="#get">Get Liner</a>
+            <a href="#reader">Explore the modes</a>
           </div>
         </div>
         <iframe
           class="reader-frame"
           src="android.html"
-          title="Interactive Liner preview"
+          title="Interactive Android reader"
         ></iframe>
       </section>
-      <section class="reader" id="reader" aria-labelledby="reader-title">
-        <div class="wrap">
-          <h2 id="reader-title">What Liner does</h2>
-          <div class="tour">
-            <div class="tracklist">
-              <div class="modes" aria-label="Reader views" role="group">
-                <button data-view="follow" aria-pressed="true">
-                  <small>01</small>Follow playback
-                </button>
-                <button data-view="pin" aria-pressed="false">
-                  <small>02</small>Pin a note
-                </button>
-                <button data-view="tv" aria-pressed="false">
-                  <small>03</small>TV mode
-                </button>
-                <button data-view="reader" aria-pressed="false">
-                  <small>04</small>Standalone reader
-                </button>
-              </div>
-            </div>
-            <figure>
-              <a
-                class="screen"
-                href="screens/follow.webp"
-                aria-label="Enlarge screenshot"
-                ><img
-                  src="screens/follow.webp"
-                  width="1440"
-                  height="900"
-                  alt="The current line of Half Past Two appears in gold beside its numbered note and vote score."
-                /><span aria-hidden="true">↗</span></a
-              >
-              <figcaption id="reader-caption" aria-live="polite">
-                Gold marks the current line. Click a line to jump to it in the
-                player. The score beside a contributor's name shows how readers
-                voted.
-              </figcaption>
-              <small
-                >The screenshots show a source build with a fictional album,
-                Night Service. The comments and votes are examples.</small
-              >
-            </figure>
+      <div id="reader" class="wrap">
+        <section class="mode" id="mode-follow" aria-labelledby="follow-heading">
+          <div>
+            <h2 id="follow-heading">Follow playback</h2>
+            <p class="lead">
+              As the song plays, the current line lights up beside its Genius
+              annotation. Click a lyric to jump to that point in the song.
+            </p>
+            <a
+              class="artwork-link"
+              href="screens/follow.webp"
+              data-description="The current lyric beside its numbered Genius note."
+              aria-label="View Follow playback screenshot"
+              >View screenshot</a
+            >
           </div>
-        </div>
-      </section>
+          <iframe
+            loading="lazy"
+            src="android.html#follow"
+            title="Follow playback preview"
+          ></iframe>
+        </section>
+        <section class="mode" id="mode-pin" aria-labelledby="pin-heading">
+          <div>
+            <h2 id="pin-heading">Pin a note</h2>
+            <p class="lead">
+              Some stories take longer than a verse. Click a footnote number to
+              keep its explanation in view. Choose Resume live when you want to
+              catch up.
+            </p>
+            <a
+              class="artwork-link"
+              href="screens/pin.webp"
+              data-description="A pinned note beside the passage it explains."
+              aria-label="View Pin a note screenshot"
+              >View screenshot</a
+            >
+          </div>
+          <iframe
+            loading="lazy"
+            src="android.html#pin"
+            title="Pin a note preview"
+          ></iframe>
+        </section>
+        <section class="mode" id="mode-tv" aria-labelledby="tv-heading">
+          <div>
+            <h2 id="tv-heading">TV mode</h2>
+            <p class="lead">
+              Read across the room. TV mode shows one note at a time in large
+              type. Browse with the left and right arrow keys without skipping
+              through the song.
+            </p>
+            <a
+              class="artwork-link"
+              href="screens/tv.webp"
+              data-description="TV mode with a large lyric and one annotation."
+              aria-label="View TV mode screenshot"
+              >View screenshot</a
+            >
+          </div>
+          <iframe
+            loading="lazy"
+            src="android.html#tv"
+            title="TV mode preview"
+          ></iframe>
+        </section>
+        <section class="mode" id="mode-reader" aria-labelledby="reader-heading">
+          <div>
+            <h2 id="reader-heading">Standalone reader</h2>
+            <p class="lead">
+              Read at your own pace, even when nothing is playing. Open a lyrics
+              file and expand the notes that interest you.
+            </p>
+            <a
+              class="artwork-link"
+              href="screens/reader.webp"
+              data-description="The standalone reader with notes below each passage."
+              aria-label="View Standalone reader screenshot"
+              >View screenshot</a
+            >
+          </div>
+          <iframe
+            loading="lazy"
+            src="android.html#reader"
+            title="Standalone reader preview"
+          ></iframe>
+        </section>
+        <small
+          >The previews use a fictional song, <i>Half Past Two</i>. The notes
+          and votes are examples.</small
+        >
+      </div>
       <section class="album wrap" aria-labelledby="album-title">
         <div>
           <h2 id="album-title">Inside the sleeve</h2>
@@ -109,7 +157,10 @@
             Liner finds editions on MusicBrainz and scans in the Cover Art
             Archive. You can also add your own scans.
           </p>
-          <a class="artwork-link" href="screens/artwork.webp"
+          <a
+            class="artwork-link"
+            data-description="The Night Service sleeve with a vinyl pressing selected."
+            href="screens/artwork.webp"
             >See the artwork viewer</a
           >
         </div>

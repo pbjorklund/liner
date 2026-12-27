@@ -15,23 +15,10 @@
   .lead {
     max-width: 20em;
   }
-  .tour {
-    grid-template-columns: 32% 1fr;
-    gap: 4%;
-  }
-  .modes button {
-    padding: 11px 0;
-  }
-  .tracklist h2 {
-    font-size: 4.9vw;
-  }
 }
 @media (max-width: 740px) {
   .wrap {
     width: 88%;
-  }
-  .reader .wrap {
-    width: calc(100% - 28px);
   }
   .brand {
     font-size: 32px;
@@ -72,45 +59,19 @@
     margin: 52px auto 0;
     translate: -1% 0;
   }
-  .tour,
+  .mode,
+  .mode:nth-child(even),
   .get {
     display: block;
   }
-  .tour {
-    margin-top: 28px;
+  .mode {
+    padding-block: 40px;
   }
-  .reader h2 {
-    font-size: clamp(39px, 10vw, 56px);
+  .mode h2 {
+    font-size: clamp(38px, 10vw, 56px);
   }
-  .modes {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 4vw;
-  }
-  .modes button {
-    min-height: 44px;
-    gap: 7px;
-    font-size: clamp(14px, 3.8vw, 18px);
-  }
-  .modes button:focus-visible {
-    outline-offset: -2px;
-  }
-  .modes button[aria-pressed="true"]:after {
-    display: none;
-  }
-  .modes button[aria-pressed="true"] {
-    border-bottom-color: currentColor;
-    box-shadow: 0 1px currentColor;
-  }
-  .modes small {
-    font-size: 11px;
-  }
-  .screen {
-    margin-top: 12px;
-  }
-  .screen span {
-    width: 32px;
-    line-height: 32px;
+  .mode iframe {
+    margin-top: 24px;
   }
   .reader-frame {
     margin-top: 24px;
@@ -152,9 +113,7 @@
   }
   .actions {
     gap: 18px;
-  }
-  .modes button {
-    font-size: 13px;
+    font-size: 14px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

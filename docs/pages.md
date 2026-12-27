@@ -1,10 +1,10 @@
 # Liner website
 
-Run `npm ci` and `npm run build:site`, then open `site/index.html` for a local preview. The page uses relative paths and local fonts, so it works at a domain root or under `/liner/`. The preview uses the app's Android, desktop and TV readers with a shared silent clock. Run `npm run build:site` again after changing the reader or the example song. The manual Pages workflow builds the preview before uploading `site/`.
+Run `npm ci` and `npm run build:site`, then open `site/index.html` for a local preview. The page uses relative paths and local fonts, so it works at a domain root or under `/liner/`. The homepage opens with the Android reader. Each mode has its own interactive preview. Playback is simulated and silent. Run `npm run build:site` again after changing the reader or the example song. The manual Pages workflow builds the preview before uploading `site/`.
 
 ## Check the page
 
-With the repository's npm dependencies installed, run `node --test tests/pages.test.mjs`. Set `CHROMIUM` to the browser executable if needed. The test serves `site/` under `/liner/`, checks seven viewport widths and exercises the sleeve, screenshot selector, keyboard controls and image viewer.
+With the repository's npm dependencies installed, run `node --test tests/pages.test.mjs`. Set `CHROMIUM` to the browser executable if needed. The test serves `site/` under `/liner/`, checks seven viewport widths and exercises the sleeve, reader modes, keyboard controls and image viewer.
 
 ## Publish with GitHub Pages
 

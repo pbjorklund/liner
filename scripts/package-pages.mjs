@@ -11,8 +11,8 @@ export async function packagePages(directory, revision) {
     const path = join(directory, name);
     const html = await readFile(path, "utf8");
     const versioned = html.replace(
-      /((?:src|href)="[\w./-]+\.(?:js|css|html))"/g,
-      "$1?v=" + revision + '"',
+      /((?:src|href)="[\w./-]+\.(?:js|css|html))(#[\w-]+)?"/g,
+      "$1?v=" + revision + '$2"',
     );
     await writeFile(path, versioned);
   }

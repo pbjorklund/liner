@@ -145,9 +145,9 @@ function PassageMarks({
     );
   });
 }
-function usePassages(aligned: Note[][], current: number) {
+function usePassages(aligned: Note[][], current: number, initialPin?: Passage) {
   const spans = useMemo(() => passages(aligned), [aligned]);
-  const [selection, setLocked] = useState<Passage | null>(null);
+  const [selection, setLocked] = useState<Passage | null>(initialPin ?? null);
   const locked = selection
     ? (spans.find(
         (p) => p.note.id === selection.note.id && p.start === selection.start,
@@ -188,7 +188,9 @@ export function DesktopReader({
   position,
   children,
   allNotes,
+  initialPin,
 }: {
+  initialPin?: Passage;
   seek: (at: number) => Promise<boolean>;
   offset: number;
   allNotes: boolean;
@@ -199,7 +201,7 @@ export function DesktopReader({
   const { lines, aligned, ordered, numbers } = reading;
   const current = currentLine(lines, position);
   const { spans, locked, setLocked, active, linkedSpans, selected } =
-    usePassages(aligned, current);
+    usePassages(aligned, current, initialPin);
   const liveNotes = notesFor(aligned, current);
   const pinned = locked !== null;
   const panes = useLivePanes(reading, active, pinned, allNotes);
