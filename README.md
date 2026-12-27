@@ -117,7 +117,7 @@ Notes start expanded. Tap a contributor's name to fold one note or use **Collaps
 
 ### Android Auto (experimental)
 
-On Android 9 or later, v0.3.2 includes an experimental, read-only **Lyrics** tab. Sharing is off by default. We tested the song, lyrics and notes with Android's media browser, not on a car display. Google designed the [Android Auto media interface](https://developer.android.com/training/cars/media) for audio players. Liner doesn't play music, so Android Auto may not list it or show all the rows. Android Auto can also hide [apps installed outside trusted stores](https://developer.android.com/training/cars/testing#unknown-sources), including APKs from Obtainium.
+On Android 9 or later, Liner includes an experimental, read-only **Lyrics** tab. Sharing is off by default. We tested the song, lyrics and notes with Android's media browser, not on a car display. Google designed the [Android Auto media interface](https://developer.android.com/training/cars/media) for audio players. Liner doesn't play music, so Android Auto may not list it or show all the rows. Android Auto can also hide [apps installed outside trusted stores](https://developer.android.com/training/cars/testing#unknown-sources), including APKs from Obtainium.
 
 While parked, grant notification access and turn on **Settings → Show lyrics on Android Auto** on your phone. Start a song in your music app. If Liner appears on the car display, open **Liner → Lyrics**. Instead of scrolling the full TV view, Liner sends the current line, song details and a short excerpt from the matching Genius note. Keep using your music app for playback. Liner doesn't check whether the car is moving. Read only while parked.
 
@@ -125,7 +125,7 @@ Anyone in the car can see those details, including lines from a timed file you o
 
 ## Download Liner
 
-Choose your package from [Liner v0.3.2](https://github.com/pbjorklund/liner/releases/tag/v0.3.2). Check the package's SHA-256 digest against the release's `SHA256SUMS` file before installing.
+Choose your package from [Liner v0.4.0](https://github.com/pbjorklund/liner/releases/tag/v0.4.0). Check the package's SHA-256 digest against the release's `SHA256SUMS` file before installing.
 
 | System | Download | Reader |
 | --- | --- | --- |
@@ -135,9 +135,9 @@ Choose your package from [Liner v0.3.2](https://github.com/pbjorklund/liner/rele
 | macOS | Universal app ZIP for Apple silicon and Intel | Standalone |
 | Android 8 or later | Debug APK for testing only | Live lyrics or standalone |
 
-If you see **Browser sign-in is unavailable in this build** in v0.3.0, update to v0.3.2 and open Settings.
+If you see **Browser sign-in is unavailable in this build** in v0.3.0, update to v0.4.0 and open Settings.
 
-On Android, update through Obtainium or install the APK over v0.2.0, v0.2.1, v0.2.2, v0.3.0 or v0.3.1. These releases use the same signing key. GitHub Actions builds use temporary keys, so Android may reject an update from one of those builds. Uninstalling Liner removes your settings and local app data.
+On Android, update through Obtainium or install the APK over v0.2.0, v0.2.1, v0.2.2, v0.3.0, v0.3.1 or v0.3.2. These releases use the same signing key. GitHub Actions builds use temporary keys, so Android may reject an update from one of those builds. Uninstalling Liner removes your settings and local app data.
 
 Windows builds lack a publisher signature. macOS builds use an ad hoc signature without notarization.
 
