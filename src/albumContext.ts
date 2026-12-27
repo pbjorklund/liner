@@ -59,6 +59,7 @@ function validNote(note: Note) {
     Number.isSafeInteger(note.id) &&
     typeof note.fragment === "string" &&
     typeof note.body === "string" &&
+    (note.author == null || typeof note.author === "string") &&
     note.body.trim()
   );
 }
@@ -236,14 +237,36 @@ async function updateTracks(
   await fillAlbum(cache, tracks, current, album.id, call);
 }
 
+// A damaged cache entry must not break every launch of the reader. Keep
+// valid notes and lyrics even when another part of the saved page is missing.
+function savedDetails(details?: Details) {
+  if (!details || typeof details !== "object" || Array.isArray(details)) return;
+  return Object.fromEntries(
+    Object.entries(details).filter(([field, value]) =>
+      field === "albumId" || field === "duration"
+        ? typeof value === "number" && Number.isSafeInteger(value) && value > 0
+        : typeof value === "string",
+    ),
+  );
+}
+
 export async function cachedContext(
   track: Track | undefined,
   cache: ContextCache,
   song: Song,
 ): Promise<SongContext> {
-  const row = await cache.song(song.id);
-  const album = row && (await cache.album(identity(track, row)));
-  const id = row?.summary?.albumId ?? row?.albumId;
-  const details = id && album?.id === id ? album.details : undefined;
-  return { ...row, song, album: details };
+  const saved = await cache.song(song.id);
+  if (saved?.song?.id !== song.id) return { song };
+  const row: SongContext = {
+    song,
+    summary: savedDetails(saved.summary),
+    notes: Array.isArray(saved.notes)
+      ? saved.notes.filter(validNote)
+      : undefined,
+    albumId: Number.isSafeInteger(saved.albumId) ? saved.albumId : undefined,
+  };
+  const album = await cache.album(identity(track, row));
+  const id = row.summary?.albumId ?? row.albumId;
+  if (id && album?.id === id) row.album = savedDetails(album.details);
+  return row;
 }

@@ -1,6 +1,6 @@
 import { build } from "vite";
 
-// The APK and browser checks use the same WebView entry point and CSP.
+// Build both packaged WebView pages for the APK and the browser checks.
 export function buildAndroidWeb(outDir) {
   return build({
     logLevel: "warn",
@@ -11,7 +11,7 @@ export function buildAndroidWeb(outDir) {
       target: "chrome96",
       outDir,
       emptyOutDir: true,
-      rollupOptions: { input: "phone.html" },
+      rollupOptions: { input: ["phone.html", "auto.html"] },
     },
   });
 }

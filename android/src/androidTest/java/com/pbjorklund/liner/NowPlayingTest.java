@@ -12,6 +12,7 @@ import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -24,7 +25,7 @@ public final class NowPlayingTest {
   private final Instrumentation test = InstrumentationRegistry.getInstrumentation();
   private final Context context = test.getTargetContext();
 
-  private void access(boolean grant) throws Exception {
+  void access(boolean grant) throws Exception {
     String component = new ComponentName(context, Listening.class).flattenToString();
     String command = "cmd notification " + (grant ? "allow_listener " : "disallow_listener ") + component;
     try (ParcelFileDescriptor.AutoCloseInputStream out = new ParcelFileDescriptor.AutoCloseInputStream(
@@ -35,7 +36,7 @@ public final class NowPlayingTest {
     assertEquals(grant, NowPlaying.enabled(context));
   }
 
-  private static void publish(MediaSession session, String title, int state, long position) {
+  static void publish(MediaSession session, String title, int state, long position) {
     session.setMetadata(new MediaMetadata.Builder()
         .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, title)
         .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, "North Loop")
@@ -57,14 +58,15 @@ public final class NowPlayingTest {
     throw new AssertionError("Synthetic session did not reach Liner");
   }
 
-  private void waitFor(MainActivity activity, String expression) throws Exception {
+  private static WebView web(MainActivity activity) {
+    FrameLayout content = activity.findViewById(android.R.id.content);
+    return (WebView) ((FrameLayout) content.getChildAt(0)).getChildAt(0);
+  }
+
+  void waitFor(MainActivity activity, String expression) throws Exception {
     for (int i = 0; i < 60; i++) {
       CompletableFuture<String> result = new CompletableFuture<>();
-      test.runOnMainSync(() -> {
-        FrameLayout content = activity.findViewById(android.R.id.content);
-        WebView web = (WebView) ((FrameLayout) content.getChildAt(0)).getChildAt(0);
-        web.evaluateJavascript(expression, result::complete);
-      });
+      test.runOnMainSync(() -> web(activity).evaluateJavascript(expression, result::complete));
       if ("true".equals(result.get(2, TimeUnit.SECONDS))) return;
       SystemClock.sleep(100);
     }
@@ -119,7 +121,7 @@ public final class NowPlayingTest {
 
   // Replace only the online responses. Reads of the approved media session
   // still cross the installed app's JavascriptInterface and Android service.
-  private void connectFixture(MainActivity activity) throws Exception {
+  void connectFixture(MainActivity activity) throws Exception {
     waitFor(activity, "!!document.querySelector('.now-playing nav')");
     waitFor(activity, "(() => {"
         + "const native = window.LinerAndroid; window.lookups = [];"
@@ -130,6 +132,7 @@ public final class NowPlayingTest {
         + "const reply = result => queueMicrotask(() => window.linerReply(id, result));"
         + "if (action === 'save') return reply(true);"
         + "if (action === 'search') {window.lookups.push(value);"
+        + "if (value === 'North Loop Night Desk') return reply([]);"
         + "const title = value.replace(/^North Loop /, '');"
         + "return reply([{id:window.lookups.length, title, artist:'North Loop',url:'https://genius.com/'}]);}"
         + "if (action === 'song') return reply({description:'Summary ' + value});"
@@ -180,6 +183,75 @@ public final class NowPlayingTest {
       waitFor(reader, "window.lookups.join('|') === 'North Loop Half Past Two|North Loop Gate|North Loop Westbound'");
       access(false);
       waitFor(reader, "!!document.querySelector('.now-playing nav') && !document.querySelector('.summary')");
+    } finally {
+      session.release();
+      if (activity != null) test.runOnMainSync(activity::finish);
+      access(original);
+    }
+  }
+
+  // A fresh WebView reads the installed app's cache. Simulate a connected
+  // account without storing a token or allowing requests to reach a provider.
+  private static final class OfflineAccount {
+    private WebView web;
+    volatile boolean unexpected;
+
+    void install(WebView view) {
+      web = view;
+      view.removeJavascriptInterface("LinerAndroid");
+      view.addJavascriptInterface(this, "LinerAndroid");
+      view.setNetworkAvailable(false);
+      view.reload();
+    }
+
+    @JavascriptInterface
+    public void request(int id, String action, String value) {
+      boolean connected = action.equals("connected");
+      if (!connected && !action.equals("sign_in_ready") && !action.equals("now_playing_enabled"))
+        unexpected = true;
+      web.post(() -> web.evaluateJavascript("window.linerReply(" + id + "," + connected + ")", null));
+    }
+  }
+
+  @Test(timeout = 45000)
+  public void titleFallbackSurvivesClosingTheReaderAndReopeningOffline() throws Exception {
+    boolean original = NowPlaying.enabled(context);
+    MediaSession session = new MediaSession(context, "Liner restart fixture");
+    MainActivity activity = null;
+    try {
+      access(false);
+      Intent launch = new Intent(context, MainActivity.class)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+      activity = (MainActivity) test.startActivitySync(launch);
+      connectFixture(activity);
+      // Returning from Android Settings restarts the permission check.
+      MainActivity reader = activity;
+      test.runOnMainSync(() -> test.callActivityOnPause(reader));
+      access(true);
+      publish(session, "Night Desk", PlaybackState.STATE_PLAYING, 20000);
+      awaitTrack("Night Desk", true);
+      test.runOnMainSync(() -> test.callActivityOnResume(reader));
+      waitFor(activity, "window.lookups.join('|') === 'North Loop Night Desk|Night Desk'");
+      waitFor(activity, "document.querySelector('.inline-note[aria-current] .body')?.textContent === 'Note 2'");
+      waitFor(activity, "window.stored === true || (() => {const db = indexedDB.open('liner-lrclib');"
+          + "db.onsuccess = () => {const tx = db.result.transaction('recordings');"
+          + "const read = tx.objectStore('recordings').getAllKeys();"
+          + "read.onsuccess = () => {window.stored = read.result.some(key => JSON.parse(key)[3] === 'Night Desk');};"
+          + "db.result.close();};return false;})()");
+      session.setActive(false);
+      access(false);
+      test.runOnMainSync(activity::finish);
+      test.waitForIdleSync();
+      activity = (MainActivity) test.startActivitySync(launch);
+      waitFor(activity, "!!document.querySelector('.now-playing nav')");
+      MainActivity reopened = activity;
+      OfflineAccount account = new OfflineAccount();
+      test.runOnMainSync(() -> account.install(web(reopened)));
+      waitFor(activity, "!navigator.onLine && document.querySelector('.song-heading h1')?.textContent === 'Night Desk'");
+      waitFor(activity, "document.querySelector('.summary p')?.textContent === 'Summary 2'");
+      waitFor(activity, "document.querySelector('.line')?.textContent === 'Start' && !document.querySelector('.time')");
+      waitFor(activity, "document.querySelector('.inline-note .body')?.textContent === 'Note 2'");
+      assertFalse(account.unexpected);
     } finally {
       session.release();
       if (activity != null) test.runOnMainSync(activity::finish);

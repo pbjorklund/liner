@@ -80,6 +80,8 @@ Choose **Allow** and grant notification access to **Liner now playing** in Andro
 
 With Genius connected, start a song in your music app and open Liner. It opens a clear match automatically and switches songs as you listen. If you leave Liner, it picks up the current song when you return. If the match is uncertain, choose a recording from the results. **Search results** lets you browse without reopening the same song. Liner follows the next track automatically.
 
+If nothing is playing when you reopen Liner, it shows the last song you opened with saved lyrics or notes. Liner reads that copy from your device without sending the song or your previous search to a service. Choose **Refresh song** to check Genius and LRCLIB for updates, or **Search results** to choose another song. Clearing saved songs or disconnecting Genius removes the bookmark.
+
 When the player shares its position, Liner highlights the current line in timed lyrics. Scroll to read at your own pace and tap **Resume live** to catch up. Without Genius, you can still see the current song and open a local file.
 
 <p>
@@ -89,9 +91,17 @@ When the player shares its position, Liner highlights the current line in timed 
 
 Notes start expanded. Tap a contributor's name to fold one note or use **Collapse all** and **Expand all**. The song summary scrolls away with the page. A narrow desktop window uses the same layout and still lets you click lyrics to seek.
 
+### Android Auto (experimental)
+
+On Android 9 or later, v0.3.2 includes an experimental, read-only **Lyrics** tab. Sharing is off by default. We tested the song, lyrics and notes with Android's media browser, not on a car display. Google designed the [Android Auto media interface](https://developer.android.com/training/cars/media) for audio players. Liner doesn't play music, so Android Auto may not list it or show all the rows. Android Auto can also hide [apps installed outside trusted stores](https://developer.android.com/training/cars/testing#unknown-sources), including APKs from Obtainium.
+
+While parked, grant notification access and turn on **Settings → Show lyrics on Android Auto** on your phone. Start a song in your music app. If Liner appears on the car display, open **Liner → Lyrics**. Instead of scrolling the full TV view, Liner sends the current line, song details and a short excerpt from the matching Genius note. Keep using your music app for playback. Liner doesn't check whether the car is moving. Read only while parked.
+
+Anyone in the car can see those details, including lines from a timed file you open for that song. Keep the phone reader open in the background to use a local file. With Genius connected, the car reader can also use songs saved on your phone and look up missing lyrics and notes, even with the phone reader closed. It doesn't save new songs or change your bookmark. Turn the setting off to stop sharing.
+
 ## Download Liner
 
-Choose your package from [Liner v0.3.1](https://github.com/pbjorklund/liner/releases/tag/v0.3.1). Check the package's SHA-256 digest against the release's `SHA256SUMS` file before installing.
+Choose your package from [Liner v0.3.2](https://github.com/pbjorklund/liner/releases/tag/v0.3.2). Check the package's SHA-256 digest against the release's `SHA256SUMS` file before installing.
 
 | System | Download | Reader |
 | --- | --- | --- |
@@ -101,9 +111,9 @@ Choose your package from [Liner v0.3.1](https://github.com/pbjorklund/liner/rele
 | macOS | Universal app ZIP for Apple silicon and Intel | Standalone |
 | Android 8 or later | Debug APK for testing only | Live lyrics or standalone |
 
-If you see **Browser sign-in is unavailable in this build** in v0.3.0, update to v0.3.1 and open Settings.
+If you see **Browser sign-in is unavailable in this build** in v0.3.0, update to v0.3.2 and open Settings.
 
-On Android, update through Obtainium or install the APK over v0.2.0, v0.2.1, v0.2.2 or v0.3.0. These releases use the same signing key. GitHub Actions builds use temporary keys, so Android may reject an update from one of those builds. Uninstalling Liner removes your settings and local app data.
+On Android, update through Obtainium or install the APK over v0.2.0, v0.2.1, v0.2.2, v0.3.0 or v0.3.1. These releases use the same signing key. GitHub Actions builds use temporary keys, so Android may reject an update from one of those builds. Uninstalling Liner removes your settings and local app data.
 
 Windows builds lack a publisher signature. macOS builds use an ad hoc signature without notarization.
 
@@ -167,6 +177,8 @@ The build checks the signature and prints the path to `android/build/outputs/apk
 [Check Liner](.github/workflows/checks.yml) runs TypeScript, browser tests, Rust formatting, Clippy and Rust tests on pull requests and pushes to `main`. It uses a standard Linux runner and skips private repositories. It does not package or publish the app.
 
 Run `npm run build` before `npm test`. Set `CHROMIUM` to your Chrome or Chromium executable if it is not at `/usr/sbin/chromium`. For Android checks, pass the serial of a disposable emulator to `npm run apk -- --test-emulator emulator-5554`. This installs the debug build and its test APK on that emulator. It checks annotation metadata and Android Keystore with synthetic values. Set `LINER_TEST_APK=1` when running `npm test` to test recovery against the packaged web files.
+
+The Android Auto tests use a synthetic player and Android's media browser on the emulator. They check the rows Liner supplies. To check whether Android Auto lists Liner and updates the display, you need an Android Auto host connected to the [Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu) or a parked car. Android lint reports `MissingIntentFilterForMediaSearch` because Google requires [voice playback](https://developer.android.com/training/cars/media/voice-actions) for media apps. Liner leaves those commands to your player.
 
 For Rust tests, use an isolated session bus:
 

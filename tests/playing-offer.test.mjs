@@ -1,139 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chromium } from "playwright-core";
-import { readerServer } from "./reader-server.mjs";
-
-const track = {
-  id: "track-1",
-  title: "Half Past Two",
-  artist: "North Loop",
-  album: "Night Service",
-  app: "Player",
-  player: "test.player",
-  playing: true,
-  position: 40000,
-  duration: 203000,
-};
-const next = { ...track, id: "track-2", title: "Gate", position: 100 };
-const songs = [track, next, { ...track, title: "Westbound" }].map(
-  ({ title, artist }, index) => ({
-    id: index + 1,
-    title,
-    artist,
-    url: `https://genius.com/songs/${index + 1}`,
-  }),
-);
-
-async function reader(t, initial = {}) {
-  const server = await readerServer(t, true);
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM || "/usr/sbin/chromium",
-  });
-  t.after(() => browser.close());
-  const page = await browser.newPage({
-    viewport: { width: 375, height: 760 },
-    hasTouch: true,
-    isMobile: true,
-    reducedMotion: "reduce",
-  });
-  page.setDefaultTimeout(6000);
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  t.after(() => assert.deepEqual(errors, []));
-  await page.addInitScript(
-    ({ track, songs, initial }) => {
-      localStorage.setItem("liner.guide.seen", "1");
-      const state = (window.state = {
-        connected: sessionStorage.disconnected !== "yes",
-        access: true,
-        track,
-        calls: [],
-        searches: [],
-        lyrics: [],
-        settings: 0,
-        held: [],
-        ...initial,
-      });
-      function response(action, value) {
-        switch (action) {
-          case "sign_in_ready":
-            return false;
-          case "connected":
-            return state.connected;
-          case "save":
-            sessionStorage.disconnected = value ? "no" : "yes";
-            return (state.connected = Boolean(value));
-          case "now_playing_enabled":
-            return state.access;
-          case "now_playing":
-            return state.track;
-          case "search":
-            state.searches.push(value);
-            return state.hits ?? songs.filter((s) => value.includes(s.title));
-          case "song":
-            return { description: `Summary ${value}`, albumName: "Alternate" };
-          case "notes":
-            return [
-              {
-                id: Number(value),
-                fragment: "Marker 4",
-                body: `Note ${value}`,
-              },
-            ];
-          case "lyrics": {
-            const payload = JSON.parse(value);
-            state.lyrics.push(payload);
-            const id = songs.find((s) => s.title === payload.track.title)?.id;
-            const lines = Array.from(
-              { length: 10 },
-              (_, n) => `[0${Math.floor(n / 6)}:${n % 6}0]Marker ${n} ${id}`,
-            );
-            return { id, syncedLyrics: lines.join("\n") };
-          }
-          default:
-            throw Error("Unexpected request: " + action);
-        }
-      }
-      window.LinerAndroid = {
-        listenerSettings: () => (state.settings += 1),
-        request(id, action, value) {
-          state.calls.push(action);
-          const result = structuredClone(response(action, value));
-          const reply = () => window.linerReply(id, result);
-          if (state.hold === action) state.held.push(reply);
-          else queueMicrotask(reply);
-        },
-      };
-    },
-    { track, songs, initial },
-  );
-  await page.goto(server.resolvedUrls.local[0] + "phone.html");
-  return page;
-}
-
-const button = (page, name) => page.getByRole("button", { name, exact: true });
-const summary = (page, id) => page.getByText(`Summary ${id}`, { exact: true });
-const current = (page) => page.locator(".line[aria-current]");
-const searches = (page) => page.evaluate(() => window.state.searches);
-async function change(page, values, event) {
-  await page.evaluate(
-    ([values, event]) => {
-      Object.assign(window.state, values);
-      if (event) window.dispatchEvent(new Event(event));
-    },
-    [values, event],
-  );
-}
-async function polls(page, count = 2) {
-  const before = await page.evaluate(
-    () => window.state.calls.filter((a) => a === "now_playing").length,
-  );
-  await page.waitForFunction(
-    (target) =>
-      window.state.calls.filter((a) => a === "now_playing").length >= target,
-    before + count,
-  );
-}
+import {
+  track,
+  next,
+  songs,
+  reader,
+  button,
+  summary,
+  current,
+  searches,
+  change,
+  polls,
+} from "./playing-fixture.mjs";
 
 function atReadingLine(page) {
   return page.waitForFunction(() => {
@@ -204,6 +82,9 @@ test("Android opens the playing song on grant and follows skips, pause, seek and
   await change(page, { access: false });
   await button(page, "Not now").tap();
   await page.reload();
+  await summary(page, 1).waitFor();
+  assert.equal(await current(page).count(), 0);
+  await button(page, "← Search results").tap();
   await page.getByRole("searchbox").waitFor();
   assert.equal(await page.locator(".now-playing").count(), 0);
   assert.deepEqual(await searches(page), []);
@@ -241,9 +122,9 @@ test("Android resumes at the latest song and ignores old searches and notes", as
     "liner-resume",
   );
   await summary(page, 3).waitFor();
-  await page.evaluate(() =>
-    window.state.held.splice(0).forEach((reply) => reply()),
-  );
+  await page.evaluate(() => {
+    for (const reply of window.state.held.splice(0)) reply();
+  });
   await polls(page);
   assert.deepEqual(await searches(page), [
     "North Loop Half Past Two",
@@ -306,7 +187,9 @@ test("Paused startup waits for playback, and a late permission or search reply c
   await page.waitForFunction(() => window.state.held.length === 2);
   await change(page, { access: false });
   await button(page, "Allow").waitFor();
-  await page.evaluate(() => window.state.held.splice(0).forEach((fn) => fn()));
+  await page.evaluate(() => {
+    for (const reply of window.state.held.splice(0)) reply();
+  });
   await page.getByRole("searchbox").fill("Westbound");
   await change(page, { hold: null });
   await page.getByRole("searchbox").press("Enter");

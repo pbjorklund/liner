@@ -323,7 +323,13 @@ for (const client of ["Android", "standalone desktop"]) {
             },
           };
       }, android);
-      const select = async () => {
+      const select = async (reopening = false) => {
+        if (reopening && android) {
+          await page.getByText("Gate", { exact: true }).waitFor();
+          await page.getByText("A note", { exact: true }).waitFor();
+          assert.equal(await page.evaluate(() => window.requests.length), 0);
+          await page.getByRole("button", { name: "← Search results" }).click();
+        }
         await page.getByRole("searchbox").fill("Stations");
         await page.getByRole("button", { name: "Search", exact: true }).click();
         await page.getByRole("button", { name: "Stations · Fixture" }).click();
@@ -354,7 +360,7 @@ for (const client of ["Android", "standalone desktop"]) {
         .waitFor();
       const saved = await waitForSaved(page, original.syncedLyrics);
       await page.reload();
-      await select();
+      await select(true);
       await requested();
       await page.evaluate(() =>
         window.requests
@@ -371,7 +377,7 @@ for (const client of ["Android", "standalone desktop"]) {
         sessionStorage.offline = "yes";
       });
       await page.reload();
-      await select();
+      await select(true);
       await page.getByText("Gate", { exact: true }).waitFor();
       assert.equal(await page.evaluate(() => window.requests.length), 0);
       await page.evaluate(() => window.releaseDetails());

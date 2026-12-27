@@ -7,6 +7,7 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import java.io.*;
 import java.net.*;
+import java.util.function.BooleanSupplier;
 import org.json.*;
 
 final class Genius {
@@ -22,6 +23,9 @@ final class Genius {
     get(token, "search?q=Liner").getJSONArray("hits");
   }
   static Object call(Context context, String action, String value) throws Exception {
+    return call(context, action, value, () -> true);
+  }
+  static Object call(Context context, String action, String value, BooleanSupplier active) throws Exception {
     SharedPreferences prefs = context.getSharedPreferences("genius", Context.MODE_PRIVATE);
     if (action.equals("save")) {
       if (!value.isEmpty()) verify(value);
@@ -33,10 +37,12 @@ final class Genius {
       return !token.isEmpty();
     if (token.isEmpty())
       throw new UserError("Connect Genius first.");
-    if (action.equals("search"))
+    if (action.equals("search")) {
+      if (!active.getAsBoolean()) throw new InterruptedException();
       return search(token, value);
+    }
     long id = Long.parseLong(value);
-    if (action.equals("notes")) return notes(prefs, token, id);
+    if (action.equals("notes")) return notes(prefs, token, id, active);
     if (action.equals("tracks")) return ALBUM_PREFETCH ? tracks(context, token, id) : null;
     if (!action.equals("album") && !action.equals("song"))
       throw new UserError("Unknown request.");
@@ -108,10 +114,12 @@ final class Genius {
     }
     return results;
   }
-  private static JSONArray notes(SharedPreferences prefs, String token, long id) throws Exception {
+  private static JSONArray notes(SharedPreferences prefs, String token, long id, BooleanSupplier active)
+      throws Exception {
     JSONArray results = new JSONArray();
     for (int page = 1; page <= 20; page++) {
-      if (Thread.currentThread().isInterrupted() || (page > 1 && !token.equals(Token.read(prefs))))
+      if (Thread.currentThread().isInterrupted() || (page > 1 && !token.equals(Token.read(prefs)))
+          || !active.getAsBoolean())
         throw new UserError("Genius connection changed.");
       JSONArray rows =
           get(token, "referents?song_id=" + id + "&text_format=plain&per_page=50&page=" + page)

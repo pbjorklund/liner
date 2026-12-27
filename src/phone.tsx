@@ -1,3 +1,4 @@
+import { AndroidAuto, useAutoLink } from "./AndroidAuto.tsx";
 import { SavedSongs } from "./SavedSongs.tsx";
 import { Cover } from "./Cover.tsx";
 import { useGuide, SetupGuide } from "./SetupGuide.tsx";
@@ -10,7 +11,7 @@ import { call, open, loadArt } from "./readerBridge.ts";
 import { ReaderAlbum } from "./ReaderAlbum.tsx";
 import { ReleaseDate } from "./ReleaseDate.tsx";
 import { useState } from "react";
-import { useReaderContext } from "./useReaderContext.ts";
+import { useReaderContext, useReaderBookmark } from "./useReaderContext.ts";
 import type { Details } from "./contextCache.ts";
 import { createRoot } from "react-dom/client";
 import { Mast } from "./Mast.tsx";
@@ -51,7 +52,7 @@ function Album({
   info?: Details;
   details?: Details;
   pending: boolean;
-  retry: () => void;
+  retry?: () => void;
 }) {
   const data = albumData(song, track, info);
   return (
@@ -63,13 +64,15 @@ function SongHeader({
   track,
   info,
   position,
+  savedOnly,
 }: {
   song: Song;
   track?: Playing;
   info?: Details;
   position?: number;
+  savedOnly: boolean;
 }) {
-  const cover = track?.art || info?.cover;
+  const cover = track?.art || (!savedOnly && info?.cover);
   const { artist, title } = albumData(song, track, info);
   return (
     <div className="song-heading" data-following={Boolean(track)}>
@@ -92,8 +95,9 @@ function SongHeader({
     </div>
   );
 }
-function lyricsMode(source: string, online: boolean) {
+function lyricsMode(source: string, online: boolean, savedOnly: boolean) {
   if (source) return "off";
+  if (savedOnly) return "saved";
   return online ? "search" : "cache";
 }
 function useSongLyrics(
@@ -102,6 +106,7 @@ function useSongLyrics(
   source: string,
   track: Playing | undefined,
   active: boolean,
+  savedOnly: boolean,
 ) {
   const result = useTimedLyrics(
     JSON.stringify(["genius", song.id, song.artist, song.title]),
@@ -111,7 +116,7 @@ function useSongLyrics(
       album: track?.album || info?.albumName || "",
       duration: track?.duration || info?.duration || 0,
     },
-    lyricsMode(source, active),
+    lyricsMode(source, active, savedOnly),
     window.LinerAndroid ? androidLyrics : undefined,
   );
   return { ...result, source: source || result.source || "" };
@@ -129,8 +134,57 @@ function LyricsStatus({
         : lyrics.message ||
           "No timed lyrics found. Open your own LRC or TXT file."}
       {lyrics.state === "error" && (
-        <button onClick={lyrics.retry}>Retry lyrics</button>
+        <button type="button" onClick={lyrics.retry}>
+          Retry lyrics
+        </button>
       )}
+    </p>
+  );
+}
+function SavedCopy({ refresh }: { refresh: () => void }) {
+  const [offline, setOffline] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          if (navigator.onLine) refresh();
+          else setOffline(true);
+        }}
+      >
+        Refresh song
+      </button>
+      <small role="status">
+        {offline
+          ? "You are offline. Connect to refresh this song."
+          : "Saved copy. Refresh checks Genius and LRCLIB for updates."}
+      </small>
+    </>
+  );
+}
+function AnnotationStatus({
+  busy,
+  error,
+  retry,
+  savedOnly,
+  context,
+}: ReturnType<typeof useReaderContext>) {
+  if (busy) return <p role="status">Loading annotations…</p>;
+  if (error)
+    return (
+      <p role="alert">
+        {error}{" "}
+        <button type="button" onClick={retry}>
+          Retry
+        </button>
+      </p>
+    );
+  if (context.notes?.length) return null;
+  return (
+    <p>
+      {savedOnly
+        ? "No saved annotations for this song."
+        : "No Genius annotations for this song."}
     </p>
   );
 }
@@ -138,35 +192,49 @@ function SongPage({
   song,
   track,
   active,
+  restored,
   source,
   update,
 }: {
   song: Song;
   track?: Playing;
   active: boolean;
+  restored: boolean;
   source: string;
   update: (text: string) => void;
 }) {
-  const { context, busy, error, ready, retry, albumPending } = useReaderContext(
-    song,
-    track,
-    active,
-  );
+  const reader = useReaderContext(song, track, active, restored);
+  const { context, ready, retry, albumPending, savedOnly } = reader;
   const { notes = [], summary: info } = context;
   const [fileError, setFileError] = useState("");
-  const lyrics = useSongLyrics(song, info, source, track, ready && active);
+  const lyrics = useSongLyrics(
+    song,
+    info,
+    source,
+    track,
+    ready && active,
+    savedOnly,
+  );
+  useReaderBookmark(context, lyrics.state === "ok", savedOnly);
   const position = usePosition(active ? track : undefined);
   return (
     <>
-      <SongHeader info={info} song={song} track={track} position={position} />
+      <SongHeader
+        info={info}
+        song={song}
+        track={track}
+        position={position}
+        savedOnly={savedOnly}
+      />
       <nav>
+        {savedOnly && <SavedCopy refresh={retry} />}
         <Album
           song={song}
           track={track}
           info={info}
           details={context.album}
           pending={albumPending}
-          retry={retry}
+          retry={savedOnly ? undefined : retry}
         />
       </nav>
       {info?.description && info.description !== "?" && (
@@ -180,15 +248,7 @@ function SongPage({
       <LyricsStatus lyrics={lyrics} />
       <LocalFile source={source} update={update} error={setFileError} />
       {fileError && <p role="alert">{fileError}</p>}
-      {busy && <p role="status">Loading annotations…</p>}
-      {error && (
-        <p role="alert">
-          {error} <button onClick={retry}>Retry</button>
-        </p>
-      )}
-      {!busy && !error && !notes.length && (
-        <p>No Genius annotations for this song.</p>
-      )}
+      <AnnotationStatus {...reader} />
       <PhoneReader source={lyrics.source} notes={notes} position={position} />
     </>
   );
@@ -229,7 +289,11 @@ function LocalFile({
           }}
         />
       </label>
-      {source && <button onClick={() => update("")}>Remove</button>}
+      {source && (
+        <button type="button" onClick={() => update("")}>
+          Remove
+        </button>
+      )}
     </nav>
   );
 }
@@ -268,6 +332,7 @@ function Phone() {
   const { song, error } = search;
   const live = song && search.live;
   const file = useLocalFile(search, playback.track);
+  const car = useAutoLink(search, playback.track, file.source);
   return (
     <main className="phone">
       <SetupGuide
@@ -321,6 +386,7 @@ function Phone() {
             Liner sends the title, artist, album and duration to LRCLIB for
             timed lyrics. Your files stay on this device.
           </p>
+          <AndroidAuto settings={car} />
           <SavedSongs />
         </form>
       )}
@@ -328,12 +394,15 @@ function Phone() {
       {!settings && account.error && <p role="alert">{account.error}</p>}
       {song ? (
         <>
-          <button onClick={search.browse}>← Search results</button>
+          <button type="button" onClick={search.browse}>
+            ← Search results
+          </button>
           <SongPage
             key={JSON.stringify([song.id, search.key])}
             song={song}
             track={live}
             active={playback.ready && !suspended}
+            restored={!!search.restored}
             {...file}
           />
         </>
@@ -389,7 +458,10 @@ function SearchPage({
         source={source}
         update={(text) => {
           update(text);
-          if (text) setSettings(false);
+          if (text) {
+            search.openedFile();
+            setSettings(false);
+          }
         }}
         error={setError}
       />

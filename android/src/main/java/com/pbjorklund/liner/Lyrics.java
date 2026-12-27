@@ -5,6 +5,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import android.net.Uri;
 import android.os.SystemClock;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BooleanSupplier;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -83,10 +84,16 @@ final class Lyrics {
     return item;
   }
 
-  static synchronized Object request(String value) throws Exception {
+  static Object request(String value) throws Exception {
+    return request(value, () -> true);
+  }
+
+  static synchronized Object request(String value, BooleanSupplier active) throws Exception {
     long now = SystemClock.elapsedRealtime();
     if (cooldown > now) throw waitMessage(cooldown - now);
     if (available > now) Thread.sleep(available - now);
+    // The car may have disconnected while the phone held the request lock.
+    if (!active.getAsBoolean()) throw new InterruptedException();
     JSONObject payload = new JSONObject(value);
     JSONObject previous = payload.optJSONObject("revision");
     long id = previous == null ? 0 : previous.optLong("id");

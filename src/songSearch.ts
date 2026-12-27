@@ -44,13 +44,14 @@ export async function searchSong(
     primary &&
     title &&
     !queries.has(title) &&
-    ![...results.values()].some(sameArtist)
+    ![...results.values()].some((hit) => autoMatch(track, [hit]))
   ) {
     const candidates = (await search(title)).filter(sameArtist);
-    const found = [...candidates, ...results.values()];
+    const combined = [...candidates, ...results.values()];
+    const found = [...new Map(combined.map((hit) => [hit.id, hit])).values()];
     const match = saved
-      ? candidates.find((hit) => String(hit.id) === saved)
-      : autoMatch(track, candidates);
+      ? found.find((hit) => String(hit.id) === saved)
+      : autoMatch(track, found);
     return { found, match };
   }
   // Never silently replace a user's saved choice with a different recording.

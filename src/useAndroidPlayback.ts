@@ -15,7 +15,7 @@ export type Playback = {
   ready: boolean;
 };
 
-function sample(current: Session, previous?: Playing): Playing {
+export function sample(current: Session, previous?: Playing): Playing {
   const { player, app, id, artist = "", title, album = "" } = current;
   const key = JSON.stringify([player || app, id, artist, title, album]);
   return {

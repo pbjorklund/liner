@@ -108,6 +108,30 @@ export async function savedSongs(query: string) {
   return results;
 }
 
+// Older Android builds have no bookmark. Skip background album downloads
+// when looking for the most recent song the listener opened.
+async function latestOpenedSong() {
+  let id: number | undefined;
+  await transact("readonly", (store) => {
+    const cursor = store.index("saved").openCursor(null, "prev");
+    cursor.onsuccess = () => {
+      const row = cursor.result;
+      if (!row) return;
+      const data = row.value?.data;
+      const candidate = data?.song?.id;
+      if (
+        Number.isSafeInteger(candidate) &&
+        row.primaryKey === `song:${candidate}` &&
+        !data.albumId
+      )
+        id = candidate;
+      else row.continue();
+    };
+    return cursor;
+  });
+  return id;
+}
+
 function albumKey(track: AlbumIdentity) {
   const artist = normalize(track.albumArtist || track.artist.split(", ")[0]);
   return track.album && artist
@@ -172,6 +196,11 @@ export function contextCache(signal: AbortSignal) {
     find,
     song,
     album,
+    // Keep one ID in the same store as the notes so clearing or changing
+    // accounts removes it too. Never retain a query or a player's session ID.
+    rememberReader: (id: number) => save("reader", id),
+    lastReaderId: async () =>
+      (await get<number>("reader")) ?? latestOpenedSong(),
     remember: (track: Track, item: Song) => save(recordingKey(track), item),
     putSong: (row: SongContext) => {
       const { song, notes, summary, albumId } = row;

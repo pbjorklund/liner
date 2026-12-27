@@ -129,10 +129,7 @@ function savedSong(key: IDBValidKey): Song | undefined {
   }
 }
 
-// A fresh app launch offline should still let the listener find cached songs.
-export async function cachedSongs(query: string) {
-  const terms = normalize(query).split(" ").filter(Boolean);
-  if (!terms.length) return [];
+async function songCards() {
   const db = await openCache();
   try {
     const keys = await new Promise<IDBValidKey[]>((resolve, reject) => {
@@ -144,14 +141,24 @@ export async function cachedSongs(query: string) {
     return keys
       .reverse()
       .map(savedSong)
-      .filter((song): song is Song => {
-        if (!song) return false;
-        const name = normalize(song.artist + " " + song.title);
-        return terms.every((term) => name.includes(term));
-      });
+      .filter((song) => song !== undefined);
   } finally {
     db.close();
   }
+}
+
+// Lyrics may have downloaded even if the request for Genius notes failed.
+export async function cachedSong(id: number) {
+  return (await songCards()).find((song) => song.id === id);
+}
+
+export async function cachedSongs(query: string) {
+  const terms = normalize(query).split(" ").filter(Boolean);
+  if (!terms.length) return [];
+  return (await songCards()).filter((song) => {
+    const name = normalize(song.artist + " " + song.title);
+    return terms.every((term) => name.includes(term));
+  });
 }
 
 export async function forgetLyrics() {

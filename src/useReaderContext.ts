@@ -14,12 +14,29 @@ function rememberMatch(track: Track, row: SongContext) {
   );
 }
 
+// Record the open page, not the last background download. Opening a saved
+// song offline can change the bookmark without writing new lyrics or notes.
+export function useReaderBookmark(
+  { song, notes, summary }: SongContext,
+  hasLyrics: boolean,
+  savedOnly: boolean,
+) {
+  const hasCopy = !!(notes || summary || hasLyrics);
+  useEffect(() => {
+    if (!window.LinerAndroid || !hasCopy || savedOnly) return;
+    const controller = new AbortController();
+    void contextCache(controller.signal).rememberReader(song.id);
+    return () => controller.abort();
+  }, [song.id, hasCopy, savedOnly]);
+}
+
 // The page stays mounted when a manual selection starts playing. Keep its file,
 // open notes and active requests rather than loading the same song twice.
 export function useReaderContext(
   song: Song,
   live: Track | undefined,
   active: boolean,
+  restored: boolean,
 ) {
   // Player media IDs can include URLs. A remembered match needs only the
   // public recording details, never a package, session ID or page address.
@@ -28,12 +45,14 @@ export function useReaderContext(
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [attempt, retry] = useState(0);
+  const savedOnly = restored && !live && attempt === 0;
   const [ready, setReady] = useState(false);
   const [albumPending, setAlbumPending] = useState(true);
   useEffect(() => {
     const controller = new AbortController();
     const cache = contextCache(controller.signal);
     if (!active) return;
+    if (attempt) setError("");
     setAlbumPending(true);
     // Song details improve matching, but Genius must not block LRCLIB.
     const timer = window.setTimeout(() => setReady(true), 800);
@@ -59,10 +78,10 @@ export function useReaderContext(
       publish(saved);
       setBusy(!saved.notes);
       if (track?.album && track.duration) setReady(true);
-      if (!navigator.onLine) {
+      if (savedOnly || !navigator.onLine) {
         setBusy(false);
         setReady(true);
-        if (!saved.notes)
+        if (!savedOnly && !saved.notes)
           setError("No saved notes for this song. You are offline.");
         return;
       }
@@ -89,9 +108,10 @@ export function useReaderContext(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [song, track, attempt, active]);
+  }, [song, track, attempt, active, savedOnly]);
   return {
     context: row,
+    savedOnly,
     busy,
     error,
     ready,

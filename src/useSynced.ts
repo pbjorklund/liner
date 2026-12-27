@@ -32,11 +32,11 @@ type View = {
 export function useTimedLyrics(
   key: string,
   { title, artist, album, duration }: Recording,
-  mode: "off" | "cache" | "search",
+  mode: "off" | "cache" | "saved" | "search",
   lookup: Lookup = desktop,
 ) {
   const [view, set] = useState<View>({ key, state: "loading" });
-  const [attempt, retry] = useState(0);
+  const [attempt, retry] = useState<{ key: string }>();
   // Use metadata available at dispatch. A late Genius summary must not restart
   // an in-flight lyrics request for the same recording.
   const recording = useEffectEvent(() => ({ title, artist, album, duration }));
@@ -77,8 +77,10 @@ export function useTimedLyrics(
       const saved = await readCached(key).catch(() => undefined);
       if (!active()) return;
       if (saved) show(saved);
+      else if (mode === "saved")
+        set({ key, state: "miss", message: "No saved lyrics for this song." });
       else set({ key, state: "loading" });
-      if (mode === "cache" || (saved && !navigator.onLine)) return;
+      if (mode !== "search" || (saved && !navigator.onLine)) return;
       if (!navigator.onLine) {
         return set({
           key,
@@ -86,8 +88,9 @@ export function useTimedLyrics(
           message: "No saved lyrics. You are offline.",
         });
       }
-      // Avoid lookups for transient tracks while the listener is skipping.
-      timer = window.setTimeout(() => void refresh(saved), saved ? 0 : 600);
+      // Debounce skips, not an explicit retry of this recording.
+      const delay = saved || attempt?.key === key ? 0 : 600;
+      timer = window.setTimeout(() => void refresh(saved), delay);
     }
     void load();
     return () => {
@@ -100,7 +103,7 @@ export function useTimedLyrics(
     source: current?.source,
     message: current?.message,
     state: current?.state ?? (mode === "off" ? "off" : "loading"),
-    retry: () => retry((n) => n + 1),
+    retry: () => retry({ key }),
   };
 }
 

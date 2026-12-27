@@ -5,6 +5,7 @@ declare global {
   interface Window {
     LinerAndroid: {
       request: (id: number, action: string, value: string) => void;
+      cancel?: () => void;
       listenerSettings: () => void;
       open: (url: string) => void;
     };
@@ -17,6 +18,13 @@ window.linerReply = (id, result) => {
   replies.get(id)?.(result);
   replies.delete(id);
 };
+// The car has its own WebView. A cancelled request may never leave its
+// native queue, so settle the promises here instead of retaining old tracks.
+export function cancelReaderRequests() {
+  window.LinerAndroid.cancel?.();
+  for (const reply of replies.values()) reply("Cancelled");
+  replies.clear();
+}
 async function desktop<T>(action: string, value: string | number): Promise<T> {
   switch (action) {
     case "artwork":
