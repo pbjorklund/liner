@@ -9,6 +9,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useBrowseAnchor } from "./browseAnchor.ts";
+import { BarsProvider, PhoneLayout, useBarSource } from "./Bars.tsx";
+import type { Playback } from "./barSettings.ts";
 import { useFollow } from "./useFollow.ts";
 import {
   currentLine,
@@ -128,17 +130,25 @@ export function PhoneReader({
   source,
   notes = noNotes,
   position,
+  clock,
+  file,
+  recording,
 }: {
   source: string;
+  clock: Playback;
+  file?: string;
+  recording: string;
   notes?: Note[];
   position?: number;
 }) {
+  const compact = useCompact();
   const reading = useMemo(() => buildReading(source, notes), [source, notes]);
+  const barInput = useBarSource(source, file, recording);
   const other = useMemo(() => {
     const unique = new Map(notes.map((n) => [n.id, n]));
     return [...unique.values()].filter((n) => !reading.numbers.has(n.id));
   }, [notes, reading]);
-  return (
+  const normal = (
     <>
       <MobileReader
         reading={reading}
@@ -148,6 +158,18 @@ export function PhoneReader({
         <OtherNotes key={other.map((n) => n.id).join(":")} notes={other} />
       )}
     </>
+  );
+  if (!source) return normal;
+  return (
+    <BarsProvider
+      key={barInput.key}
+      source={source}
+      file={file}
+      clock={clock}
+      recording={recording}
+    >
+      <PhoneLayout fit={compact || !!window.LinerAndroid}>{normal}</PhoneLayout>
+    </BarsProvider>
   );
 }
 function OtherNotes({ notes }: { notes: Note[] }) {

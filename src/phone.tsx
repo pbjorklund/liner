@@ -16,12 +16,16 @@ import type { Details } from "./contextCache.ts";
 import { createRoot } from "react-dom/client";
 import { Mast } from "./Mast.tsx";
 import "./style.css";
+import { BarsLoading, ClearBars } from "./Bars.tsx";
+import { preference } from "./barSettings.ts";
 import { PhoneReader } from "./MobileReader.tsx";
 import { useTimedLyrics, type Lookup } from "./useSynced.ts";
 import { normalize, type Song } from "./timing.ts";
 import { PlaybackTime, PlayingOffer, SearchForm } from "./PlayingOffer.tsx";
 import {
   useAndroidPlayback,
+  songBars,
+  barClock,
   usePosition,
   type Playing,
   type Playback,
@@ -127,6 +131,7 @@ function LyricsStatus({
   lyrics: ReturnType<typeof useSongLyrics>;
 }) {
   if (lyrics.source) return null;
+  if (lyrics.state === "loading" && preference()) return <BarsLoading />;
   return (
     <p role="status">
       {lyrics.state === "loading"
@@ -249,7 +254,13 @@ function SongPage({
       <LocalFile source={source} update={update} error={setFileError} />
       {fileError && <p role="alert">{fileError}</p>}
       <AnnotationStatus {...reader} />
-      <PhoneReader source={lyrics.source} notes={notes} position={position} />
+      <PhoneReader
+        source={lyrics.source}
+        file={lyrics.lyricsfile}
+        notes={notes}
+        position={position}
+        {...songBars(song, active, track, info)}
+      />
     </>
   );
 }
@@ -379,6 +390,7 @@ function Phone() {
               Manage notification access
             </button>
           )}
+          <ClearBars />
           <GeniusSettings account={account} />
           <p>
             {android &&
@@ -468,6 +480,12 @@ function SearchPage({
       {error && <p role="alert">{error}</p>}
       <PhoneReader
         key={playback.track?.key}
+        recording={
+          playback.track
+            ? JSON.stringify([playback.track.key, playback.track.duration])
+            : ""
+        }
+        clock={barClock(playback.ready && !settings, playback.track)}
         source={source}
         position={position}
       />

@@ -175,6 +175,7 @@ public final class AutoServiceTest {
         + "const file = new File(['[00:00]Opening\\n[00:15]Station\\n[00:40]End'], 'private.lrc');"
         + "const dt = new DataTransfer();dt.items.add(file);const input = document.querySelector('input[type=file]');"
         + "input.files=dt.files;input.dispatchEvent(new Event('change', {bubbles:true}));return true;})()");
+    player.showLyrics(phone);
     player.waitFor(phone, "document.querySelector('.line[aria-current]')?.textContent === 'Station'");
     return phone;
   }
@@ -265,6 +266,7 @@ public final class AutoServiceTest {
       player.access(true);
       NowPlayingTest.publish(session, "Shuttle", STATE_PLAYING, 20000);
       test.runOnMainSync(() -> test.callActivityOnResume(phone));
+      player.showLyrics(phone);
       player.waitFor(phone, "document.querySelector('.inline-note[aria-current] .body')?.textContent === 'Note 1'");
       player.waitFor(phone, "(() => {if (window.savedForCar) return true;"
           + "const db = indexedDB.open('liner-lrclib');db.onsuccess = () => {"

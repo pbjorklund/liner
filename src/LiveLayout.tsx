@@ -13,6 +13,7 @@ import {
   useBrowseAnchor,
   type Place,
 } from "./browseAnchor.ts";
+import { BarButtons, useBars } from "./Bars.tsx";
 import { useCompact } from "./MobileReader.tsx";
 import { scrollHandlers, useFollow } from "./useFollow.ts";
 import type { Reading } from "./timing.ts";
@@ -61,22 +62,36 @@ export function LiveLayout({
 }
 
 export function LayoutChoice() {
-  const { layout, change } = useContext(LayoutContext)!;
-  if (useCompact()) return null;
+  const { layout, change, remember } = useContext(LayoutContext)!;
+  const bars = useBars();
+  const compact = useCompact();
+  function restore(next: Layout) {
+    bars.select(false);
+    change(next);
+  }
   return (
     <nav className="tabs" aria-label="Live layout">
-      <button
-        aria-pressed={layout === "inline"}
-        onClick={() => change("inline")}
-      >
-        Inline
-      </button>
-      <button
-        aria-pressed={layout === "columns"}
-        onClick={() => change("columns")}
-      >
-        Two columns
-      </button>
+      {compact ? (
+        <button aria-pressed={!bars.active} onClick={() => bars.select(false)}>
+          Lyrics
+        </button>
+      ) : (
+        <>
+          <button
+            aria-pressed={!bars.active && layout === "inline"}
+            onClick={() => restore("inline")}
+          >
+            Inline
+          </button>
+          <button
+            aria-pressed={!bars.active && layout === "columns"}
+            onClick={() => restore("columns")}
+          >
+            Two columns
+          </button>
+        </>
+      )}
+      <BarButtons remember={() => remember.current?.()} />
     </nav>
   );
 }
@@ -103,16 +118,28 @@ function restorePlace(
   if (id !== undefined) restore(notes, credit, place.note ? place.fraction : 0);
 }
 
+function paneModes(
+  layout: Layout,
+  allNotes: boolean,
+  reading: Reading,
+  enabled: boolean,
+) {
+  const bars = enabled && !allNotes && reading.lines.length > 0;
+  const inline = layout === "inline" && !allNotes && reading.lines.length > 0;
+  const split = !inline && !allNotes && reading.ordered.length > 0;
+  return { bars, inline, split };
+}
 type Pane = "lyrics" | "notes" | "document";
 export function useLivePanes(
   reading: Reading,
   active: number,
   pinned: boolean,
   allNotes: boolean,
+  enabled: boolean,
 ) {
   const { layout, remember } = useContext(LayoutContext)!;
-  const inline = layout === "inline" && !allNotes && reading.lines.length > 0;
-  const split = !inline && !allNotes && reading.ordered.length > 0;
+  const { bars, inline, split } = paneModes(layout, allNotes, reading, enabled);
+
   const container = useRef<HTMLElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const doc = useRef<HTMLDivElement>(null);
@@ -135,7 +162,7 @@ export function useLivePanes(
   }
   useLayoutEffect(() => {
     remember.current = () => {
-      if (!browsing) return;
+      if (bars || !browsing) return;
       const pane = readingPane();
       pending.current = pane ? anchor(pane) : undefined;
       if (pending.current) {
@@ -146,19 +173,19 @@ export function useLivePanes(
     return () => {
       remember.current = null;
     };
-  }, [browsing, inline, remember]);
+  }, [browsing, inline, remember, bars]);
   useFollow(
     container,
     pinned ? ".passage-mark.pinned" : ".active",
     active,
-    held.lyrics || allNotes || inline,
+    held.lyrics || allNotes || inline || bars,
     reading.aligned,
   );
   useFollow(
     rail,
     pinned ? ".note.pinned header" : ".note[aria-current] header",
     active,
-    held.notes || !split,
+    held.notes || !split || bars,
     reading.aligned,
     container,
   );
@@ -166,11 +193,11 @@ export function useLivePanes(
     doc,
     '.row[data-line="' + active + '"]',
     active,
-    browsing || !inline,
+    browsing || !inline || bars,
     reading.aligned,
   );
   useLayoutEffect(() => {
-    if (!pending.current) return;
+    if (bars || !pending.current) return;
     restorePlace(
       pending.current,
       doc.current,
@@ -179,7 +206,7 @@ export function useLivePanes(
       reading,
     );
     pending.current = undefined;
-  }, [inline, reading]);
+  }, [inline, reading, bars]);
   return {
     container,
     rail,
@@ -187,12 +214,24 @@ export function useLivePanes(
     inline,
     split,
     browsing,
+    bars,
+    initialLine: pending.current?.line,
+    browseBar(line: number) {
+      if (pinned || pending.current?.note) return;
+      pending.current = { line, fraction: 0.5 };
+      setHeld((old) =>
+        old.lyrics && old.notes ? old : { lyrics: true, notes: true },
+      );
+    },
     linesEvents: scrollHandlers(() => hold("lyrics")),
     notesEvents: scrollHandlers(() => {
       if (split) hold("notes");
     }),
     documentEvents: scrollHandlers(() => hold("document")),
-    resume: () => setHeld({ lyrics: false, notes: false }),
+    resume: () => {
+      pending.current = undefined;
+      setHeld({ lyrics: false, notes: false });
+    },
     reveal: () => setHeld((old) => ({ ...old, lyrics: false })),
   };
 }

@@ -63,7 +63,11 @@ final class Lyrics {
     if (id <= 0 || (expectedId > 0 && expectedId != id) || row.optBoolean("instrumental")
         || !(row.opt("syncedLyrics") instanceof String)) return JSONObject.NULL;
     JSONObject item = new JSONObject().put("id", id).put("syncedLyrics", row.getString("syncedLyrics"));
-    if (row.opt("plainLyrics") instanceof String) item.put("plainLyrics", row.getString("plainLyrics"));
+    for (String field : new String[]{"lyricsfile", "plainLyrics"}) {
+      Object value = row.opt(field);
+      if (value instanceof String && ((String) value).getBytes(UTF_8).length <= 500000) item.put(field, value);
+    }
+    if (row.opt("hasWordSync") instanceof Boolean) item.put("hasWordSync", row.getBoolean("hasWordSync"));
     return item;
   }
 

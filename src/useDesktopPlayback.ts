@@ -15,6 +15,7 @@ type Selection = { player: Choice; session?: string };
 type View = {
   track?: DesktopTrack;
   position?: number;
+  clock?: PlaybackClock;
   status: string;
   alternate?: string;
 };
@@ -51,7 +52,7 @@ function subscription({ player, session }: Selection) {
     }
     const now = performance.now();
     clock.update(track, now);
-    return { track, position: clock.read(now), status: "" };
+    return { track, clock, position: clock.read(now), status: "" };
   };
 }
 

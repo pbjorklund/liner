@@ -91,6 +91,24 @@ test("old caches check the same recording once without validators to recover mis
   assert.equal(revised(legacy.key, complete, original, 4), complete);
 });
 
+test("upgrade line-only validators once and keep fine timing through a partial refresh", () => {
+  const base = revised("fixture", undefined, original, 1);
+  const legacy = { ...base, checkedWords: undefined };
+  assert.deepEqual(validators(legacy), { id: original.id });
+  const fine = { ...original, lyricsfile: "version: '1.0'", hasWordSync: true };
+  const row = revised("fixture", legacy, fine, 2);
+  assert.equal(row.lyricsfile, fine.lyricsfile);
+  assert.deepEqual(validators(row), base.revision);
+  assert.equal(
+    revised("fixture", row, original, 3).lyricsfile,
+    fine.lyricsfile,
+  );
+  assert.equal(
+    revised("fixture", row, { ...original, hasWordSync: false }, 4).lyricsfile,
+    undefined,
+  );
+});
+
 async function stored(page) {
   return page.evaluate(async () => {
     const db = await new Promise((ok, fail) => {

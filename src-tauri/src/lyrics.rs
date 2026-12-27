@@ -142,10 +142,11 @@ async fn fetch(
 }
 
 fn result(row: &Value) -> Option<Value> {
-    Some(
-        json!({"syncedLyrics":synced(row)?, "plainLyrics":row["plainLyrics"].as_str(), "id":row["id"].as_u64(),
-        "etag":row["etag"].as_str(),"modified":row["modified"].as_str()}),
-    )
+    Some(json!({"syncedLyrics":synced(row)?, "id":row["id"].as_u64(),
+        "lyricsfile":row["lyricsfile"].as_str().filter(|s| s.len() <= 500_000),
+        "hasWordSync":row["hasWordSync"].as_bool(),
+        "plainLyrics":row["plainLyrics"].as_str().filter(|s| s.len() <= 500_000),
+        "etag":row["etag"].as_str(),"modified":row["modified"].as_str()}))
 }
 
 fn synced(row: &Value) -> Option<&str> {
@@ -272,6 +273,16 @@ mod tests {
         assert_eq!(item["plainLyrics"], "Gate\nPlatform");
         assert!(item.get("artistName").is_none());
         assert!(result(&json!({"instrumental":true, "syncedLyrics":"[00:02]Gate"})).is_none());
+    }
+    #[test]
+    fn fine_timing_is_optional_and_bounded() {
+        let mut row =
+            json!({"syncedLyrics":"[00:00]Fog","hasWordSync":true,"lyricsfile":"version: '1.0'"});
+        let reply = result(&row).unwrap();
+        assert_eq!(reply["hasWordSync"], true);
+        assert_eq!(reply["lyricsfile"], row["lyricsfile"]);
+        row["lyricsfile"] = json!("X".repeat(500_001));
+        assert!(result(&row).unwrap()["lyricsfile"].is_null());
     }
 
     #[test]
