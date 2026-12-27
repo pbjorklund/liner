@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useEffectEvent, useState } from "react";
 import type { Track } from "./timing.ts";
-import { lyricsEpoch } from "./cacheEvents.ts";
+import { lyricsEpoch, onCacheChange } from "./cacheEvents.ts";
 import {
   readCached,
   revised,
@@ -24,6 +24,7 @@ type View = {
   key: string;
   state: "off" | "loading" | "ok" | "miss" | "error";
   source?: string;
+  lyricsfile?: string;
   message?: string;
 };
 
@@ -51,7 +52,13 @@ export function useTimedLyrics(
     let timer: number;
     const active = () => !signal.aborted && generation === lyricsEpoch();
     function show(row: CachedLyrics) {
-      if (!signal.aborted) set({ key, state: "ok", source: row.source });
+      if (!signal.aborted)
+        set({
+          key,
+          state: "ok",
+          source: row.source,
+          lyricsfile: row.lyricsfile,
+        });
     }
     async function refresh(saved?: CachedLyrics) {
       if (!active()) return;
@@ -68,7 +75,8 @@ export function useTimedLyrics(
     function accept(row?: CachedLyrics, saved?: CachedLyrics) {
       if (!row) return set({ key, state: "miss" });
       if (row === saved) return;
-      if (row.source !== saved?.source) show(row);
+      if (row.source !== saved?.source || row.lyricsfile !== saved?.lyricsfile)
+        show(row);
       void writeCached(row, generation).catch(() => {
         // Storage may be full or disabled. The current copy is still readable.
       });
@@ -92,8 +100,17 @@ export function useTimedLyrics(
       const delay = saved || attempt?.key === key ? 0 : 600;
       timer = window.setTimeout(() => void refresh(saved), delay);
     }
+    function clear() {
+      controller.abort();
+      window.clearTimeout(timer);
+      set({ key, state: "miss" });
+    }
+    const unsubscribe = onCacheChange((change) => {
+      if (change === "lyrics" || change === "songs") clear();
+    });
     void load();
     return () => {
+      unsubscribe();
       controller.abort();
       window.clearTimeout(timer);
     };
@@ -101,6 +118,7 @@ export function useTimedLyrics(
   const current = view.key === key && mode !== "off" ? view : undefined;
   return {
     source: current?.source,
+    lyricsfile: current?.lyricsfile,
     message: current?.message,
     state: current?.state ?? (mode === "off" ? "off" : "loading"),
     retry: () => retry({ key }),

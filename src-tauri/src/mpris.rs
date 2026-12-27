@@ -110,6 +110,10 @@ impl Recording {
             .and_then(|v| i64::try_from(v).ok())
             .unwrap_or_default()
             .max(0);
+        let bpm = fields
+            .remove("xesam:audioBPM")
+            .and_then(|v| i32::try_from(v).ok())
+            .filter(|n| (30..=300).contains(n));
         let art = text(&fields, "mpris:artUrl");
         // Both Chromium and Firefox accept SetPosition without checking that
         // the supplied path still denotes the recording the listener clicked.
@@ -117,7 +121,7 @@ impl Recording {
         let track = json!({
             "title": title, "artist": artist, "album": album, "id": id,
             "albumArtist": artists(&mut fields, "xesam:albumArtist"),
-            "date": text(&fields, "xesam:contentCreated"),
+            "date": text(&fields, "xesam:contentCreated"), "bpm": bpm,
             "art": if art.starts_with("https://") { &art } else { "" },
             "duration": length / 1000, "session": session, "seekKey": seek_key,
         });

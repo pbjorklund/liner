@@ -5,14 +5,19 @@ import { lyricsEpoch } from "./cacheEvents.ts";
 export type Revision = { id?: number; etag?: string; modified?: string };
 export type LookupResult = Revision & {
   syncedLyrics?: string;
+  lyricsfile?: string;
+  hasWordSync?: boolean;
   plainLyrics?: string;
   unchanged?: boolean;
 };
 export type CachedLyrics = {
   key: string;
   source: string;
+  lyricsfile?: string;
+  hasWordSync?: boolean;
   revision: Revision;
   checkedPlain?: boolean;
+  checkedWords?: boolean;
   saved: number;
 };
 const limit = 128;
@@ -208,10 +213,10 @@ export async function writeCached(row: CachedLyrics, generation: number) {
   }
 }
 
-// Older builds saved only the timed field. A 304 would keep a truncated
-// version forever, even when the original response had a complete plain field.
+// Older builds saved only line timing. Fetch the full record once before
+// accepting a 304, or a cache hit can hide word timing indefinitely.
 export function validators(row?: CachedLyrics): Revision | undefined {
-  if (!row || row.checkedPlain) return row?.revision;
+  if (!row || (row.checkedPlain && row.checkedWords)) return row?.revision;
   return row.revision.id ? { id: row.revision.id } : undefined;
 }
 
@@ -224,6 +229,39 @@ function outdated(previous: Revision, result: Revision) {
   );
 }
 
+function sameTiming(row: CachedLyrics, result: LookupResult, file?: string) {
+  return (
+    row.checkedWords &&
+    row.lyricsfile === file &&
+    row.hasWordSync === result.hasWordSync
+  );
+}
+// Don't let a partial response for the same recording and transcription
+// discard fine timing (and thereby change the listener's edit revision).
+function partial(
+  row: CachedLyrics,
+  result: LookupResult,
+  source: string,
+  file?: string,
+) {
+  if (losesCoverage(row.source, source)) return true;
+  return (
+    row.source === source &&
+    !!row.revision.id &&
+    row.revision.id === result.id &&
+    row.lyricsfile &&
+    !file &&
+    result.hasWordSync !== false
+  );
+}
+function timedFile(result: LookupResult) {
+  const value = result.lyricsfile;
+  return typeof value === "string" &&
+    value.length <= 500000 &&
+    new TextEncoder().encode(value).length <= 500000
+    ? value
+    : undefined;
+}
 export function revised(
   key: string,
   cached: CachedLyrics | undefined,
@@ -234,12 +272,14 @@ export function revised(
   if (!validLrc(result.syncedLyrics))
     throw Error("No readable timed lyrics for this track.");
   const { id, etag, modified } = result;
+  const lyricsfile = timedFile(result);
   if (cached && outdated(cached.revision, result)) return cached;
   const source = withContinuation(result.syncedLyrics, result.plainLyrics);
-  if (cached && losesCoverage(cached.source, source)) return cached;
+  if (cached && partial(cached, result, source, lyricsfile)) return cached;
   if (
     cached?.checkedPlain &&
     cached.source === source &&
+    sameTiming(cached, result, lyricsfile) &&
     cached.revision.etag === etag &&
     cached.revision.modified === modified &&
     cached.revision.id === id
@@ -248,8 +288,11 @@ export function revised(
   return {
     key,
     source,
+    lyricsfile,
+    hasWordSync: result.hasWordSync,
     revision: { id, etag, modified },
     checkedPlain: true,
+    checkedWords: true,
     saved: started,
   };
 }

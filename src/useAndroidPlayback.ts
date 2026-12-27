@@ -122,6 +122,27 @@ export function useAndroidPlayback(call?: Call) {
   return state;
 }
 
+export function songBars(
+  song: { id: number },
+  active: boolean,
+  track?: Playing,
+  info?: { duration?: number },
+) {
+  return {
+    recording: JSON.stringify([song.id, track?.key, track?.duration]),
+    clock: barClock(active, track, info?.duration),
+  };
+}
+export function barClock(active: boolean, track?: Playing, duration = 0) {
+  return {
+    offset: 0,
+    duration: track?.duration || duration,
+    bpm: active ? track?.bpm : undefined,
+    playing: active && !!track?.playing && track.positionKnown !== false,
+    read: (now: number) => androidTime(active ? track : undefined, now),
+  };
+}
+
 export function usePosition(track?: Playing) {
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
@@ -129,6 +150,9 @@ export function usePosition(track?: Playing) {
     const timer = window.setInterval(() => setNow(performance.now()), 150);
     return () => clearInterval(timer);
   }, [track?.playing, track?.positionKnown]);
+  return androidTime(track, now);
+}
+export function androidTime(track: Playing | undefined, now: number) {
   if (!track || track.positionKnown === false) return;
   const elapsed = track.playing
     ? Math.min(1250, Math.max(0, now - track.sampled))

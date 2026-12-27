@@ -16,6 +16,7 @@ import { useTheme } from "./useTheme.ts";
 import { PlayerSetting } from "./PlayerSetting.tsx";
 import { useDesktopPlayback, type DesktopTrack } from "./useDesktopPlayback.ts";
 import { resolve } from "./library.ts";
+import { barPlayback, type PlaybackClock } from "./playbackClock.ts";
 import { useEffect, useState, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
@@ -28,6 +29,7 @@ import { songQuery } from "./songSearch.ts";
 import { useSongContext } from "./useSongContext.ts";
 import { Reader } from "./Reader.tsx";
 import { LiveLayout } from "./LiveLayout.tsx";
+import { BarsProvider, ClearBars, useBarSource } from "./Bars.tsx";
 import "./style.css";
 import { TvProvider, TvSetting, TvDisplay } from "./TvMode.tsx";
 function App() {
@@ -39,6 +41,7 @@ function App() {
     track,
     status,
     followTab,
+    clock,
     position,
     saveError,
   } = useDesktopPlayback();
@@ -105,6 +108,7 @@ function App() {
             <PlayerSetting choice={player} onChange={choosePlayer} />
             {saveError && <p role="alert">{saveError}</p>}
             <LibrarySettings {...library} />
+            <ClearBars />
             <GeniusSettings account={account} />
             <SavedSongs />
           </form>
@@ -116,6 +120,7 @@ function App() {
           track={track}
           library={library.available}
           lookupReady={guide.introduced && library.ready}
+          clock={clock}
           position={position}
           revision={account.revision}
           connect={() => setSettings(true)}
@@ -232,6 +237,7 @@ function Session({
   track,
   library,
   lookupReady,
+  clock,
   position,
   revision,
   connect,
@@ -241,6 +247,7 @@ function Session({
   track: DesktopTrack;
   library: Library;
   lookupReady: boolean;
+  clock?: PlaybackClock;
   position?: number;
   revision: number | null;
   connect: () => void;
@@ -262,6 +269,15 @@ function Session({
   );
   const synced = useSynced(track, matchFile, !!manual || cleared, lookupReady);
   const source = manual || synced.source;
+  const playback = barPlayback(track, clock);
+  const recording = JSON.stringify([
+    track.id,
+    track.artist,
+    track.title,
+    track.album,
+    track.duration,
+  ]);
+  const barInput = useBarSource(source, synced.lyricsfile, recording);
   const [offset, setOffset] = useState(
     () => Number(localStorage.getItem(key + ":offset")) || 0,
   );
@@ -314,89 +330,98 @@ function Session({
   }
   return (
     <LiveLayout>
-      <Mast
-        status={`${track.playing ? "Playing" : "Paused"} · ${track.source || player.label}`}
-        playing={track.playing}
-        settings={connect}
-        genius={() =>
-          open(
-            song?.url ||
-              "https://genius.com/search?q=" + encodeURIComponent(query),
-          )
-        }
-        linkTitle={song ? "Open song on Genius" : "Search Genius"}
-      />
-      <header className="track-header">
-        <Insights
-          position={position}
-          key={song?.id}
-          context={context}
-          revision={revision}
-          track={track}
-        />
-        <TrackOptions>
-          <SongActions
-            source={source}
-            attach={attach}
-            connected={revision !== null}
-            connect={connect}
-            choices={choices}
-            remove={
-              manual
-                ? () => {
-                    localStorage.removeItem(key);
-                    setSource("");
-                    adjust(0);
-                  }
-                : undefined
-            }
-          />
-          <ReadingControls
-            source={source}
-            manual={manual}
-            notesCount={model.ordered.length}
-            mode={mode}
-            setMode={setMode}
-            filename={matchFile?.name}
-            origin={synced.origin}
-            offset={offset}
-            adjust={adjust}
-          />
-        </TrackOptions>
-      </header>
-      <ReaderNotices
-        problem={problem}
-        message={message}
-        retry={retry}
-        cleared={cleared}
-        reload={() => setCleared(false)}
-      />
-      <TvDisplay
-        player={track.source || player.label}
-        key={"tv:" + source}
-        track={track}
-        model={model}
-        position={position}
-        offset={offset}
-        message={message}
-      />
-      <Reader
-        key={source || "empty"}
-        reading={model}
-        allNotes={model.ordered.length > 0 && (!source || mode === "all")}
-        position={position === undefined ? undefined : position - offset}
-        seek={seek}
-        offset={offset}
+      <BarsProvider
+        key={barInput.key}
+        recording={recording}
+        source={barInput.source}
+        loading={synced.state === "loading"}
+        file={barInput.file}
+        clock={{ ...playback, offset, seek }}
       >
-        {lyricsPlaceholder({
-          synced,
-          track,
-          revision,
-          connect,
-          hasLyrics: !!source,
-          hasNotes: !!notes.length,
-        })}
-      </Reader>
+        <Mast
+          status={`${track.playing ? "Playing" : "Paused"} · ${track.source || player.label}`}
+          playing={track.playing}
+          settings={connect}
+          genius={() =>
+            open(
+              song?.url ||
+                "https://genius.com/search?q=" + encodeURIComponent(query),
+            )
+          }
+          linkTitle={song ? "Open song on Genius" : "Search Genius"}
+        />
+        <header className="track-header">
+          <Insights
+            position={position}
+            key={song?.id}
+            context={context}
+            revision={revision}
+            track={track}
+          />
+          <TrackOptions>
+            <SongActions
+              source={source}
+              attach={attach}
+              connected={revision !== null}
+              connect={connect}
+              choices={choices}
+              remove={
+                manual
+                  ? () => {
+                      localStorage.removeItem(key);
+                      setSource("");
+                      adjust(0);
+                    }
+                  : undefined
+              }
+            />
+            <ReadingControls
+              source={source}
+              manual={manual}
+              notesCount={model.ordered.length}
+              mode={mode}
+              setMode={setMode}
+              filename={matchFile?.name}
+              origin={synced.origin}
+              offset={offset}
+              adjust={adjust}
+            />
+          </TrackOptions>
+        </header>
+        <ReaderNotices
+          problem={problem}
+          message={message}
+          retry={retry}
+          cleared={cleared}
+          reload={() => setCleared(false)}
+        />
+        <TvDisplay
+          player={track.source || player.label}
+          key={"tv:" + source}
+          track={track}
+          model={model}
+          position={position}
+          offset={offset}
+          message={message}
+        />
+        <Reader
+          key={source || "empty"}
+          reading={model}
+          allNotes={model.ordered.length > 0 && (!source || mode === "all")}
+          position={position === undefined ? undefined : position - offset}
+          seek={seek}
+          offset={offset}
+        >
+          {lyricsPlaceholder({
+            synced,
+            track,
+            revision,
+            connect,
+            hasLyrics: !!source,
+            hasNotes: !!notes.length,
+          })}
+        </Reader>
+      </BarsProvider>
     </LiveLayout>
   );
 }

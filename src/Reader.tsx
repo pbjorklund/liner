@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { MobileReader, useCompact } from "./MobileReader.tsx";
 import { FootnoteLink } from "./FootnoteLink.tsx";
 import { LocateFixed, Pin, AudioLines } from "lucide-react";
+import { BarsLoading, BarsView, useBars } from "./Bars.tsx";
 import {
   currentLine,
   type Reading,
@@ -178,10 +179,20 @@ function nearestPassages(spans: Passage[], current: number, split: boolean) {
 }
 export function Reader(props: React.ComponentProps<typeof DesktopReader>) {
   const compact = useCompact();
-  if (compact && !props.children) return <MobileReader {...props} />;
-  return <DesktopReader {...props} />;
+  const bars = useBars();
+  if (bars.pending) return <BarsLoading />;
+  if (compact && !props.children)
+    return bars.active && !props.allNotes ? (
+      <BarsView fit />
+    ) : (
+      <MobileReader {...props} />
+    );
+  return (
+    <DesktopReader {...props} renderBars={bars.active ? BarsView : undefined} />
+  );
 }
 export function DesktopReader({
+  renderBars: RenderBars,
   seek,
   offset,
   reading,
@@ -194,6 +205,7 @@ export function DesktopReader({
   seek: (at: number) => Promise<boolean>;
   offset: number;
   allNotes: boolean;
+  renderBars?: typeof BarsView;
   reading: Reading;
   position?: number;
   children?: React.ReactNode;
@@ -204,7 +216,7 @@ export function DesktopReader({
     usePassages(aligned, current, initialPin);
   const liveNotes = notesFor(aligned, current);
   const pinned = locked !== null;
-  const panes = useLivePanes(reading, active, pinned, allNotes);
+  const panes = useLivePanes(reading, active, pinned, allNotes, !!RenderBars);
   const { split, container, rail } = panes;
   function resume() {
     setLocked(null);
@@ -238,6 +250,14 @@ export function DesktopReader({
       return ok;
     });
   }
+  if (panes.bars && RenderBars)
+    return (
+      <RenderBars
+        initialLine={locked?.start ?? panes.initialLine}
+        resume={resume}
+        browse={panes.browseBar}
+      />
+    );
   const status = (
     <ReadingStatus
       pinnedAt={locked === null ? null : lines[locked.start].at}

@@ -77,10 +77,10 @@ test("1 Hz position, duplicate polls, pause, resume, seek, stale sample and trac
   update(2100, { position: 2000 });
   assert.equal(clock.read(2250), frozen + 150);
   update(2250, { position: 26000 });
-  assert.equal(clock.read(2250), 26075);
+  assert.equal(clock.read(2250), 26000);
   update(2400, { position: 0 });
-  assert.equal(clock.read(2400), 75);
-  assert.equal(clock.read(6000), 1325);
+  assert.equal(clock.read(2400), 0);
+  assert.equal(clock.read(6000), 1250);
   update(6050, { id: "2", position: 0 });
   assert.equal(clock.read(6050), 0);
 });
@@ -102,6 +102,38 @@ test("the same song on a different player or browser tab gets its own clock", ()
   clock.update({ ...first, player: "browser", seekKey: "second" }, 1300);
   assert.equal(clock.read(1300), 1000);
 });
+test("fresh player samples never gain half a poll, including after a seek or speed change", () => {
+  const clock = new PlaybackClock();
+  for (const speed of [1, 0.75, 2]) {
+    for (const now of [0, 150, 305, 465, 615, 765]) {
+      const position = 14000 + speed * now;
+      clock.update({ ...track, speed, position }, now);
+      assert.equal(clock.read(now), position);
+      assert.equal(clock.read(now + 50), position + 50 * speed);
+    }
+  }
+  clock.update({ ...track, position: 400 }, 900);
+  assert.equal(clock.read(900), 400);
+  clock.update({ ...track, position: 450, playing: false }, 1050);
+  assert.equal(clock.read(8000), 450);
+});
+
+test("sparse position reports constrain the clock rather than nudging it ahead on each update", () => {
+  for (const phase of [0, 40, 120, 350, 910]) {
+    const clock = new PlaybackClock();
+    let last = 0;
+    for (let t = 0; t <= 30000; t += 150) {
+      const position = 10000 + Math.floor((t + phase) / 1000) * 1000;
+      clock.update({ ...track, position }, t);
+      const value = clock.read(t + 10);
+      assert.ok(value >= last);
+      if (t >= 3000)
+        assert.ok(Math.abs(value - (10000 + t + phase + 10)) <= 50);
+      last = value;
+    }
+  }
+});
+
 test("library refuses ambiguity or duration mismatch, accepts tags, filenames and exact TIDAL IDs", () => {
   const line = "[00:01]a";
   const a = entry("foo.lrc", "[ar:Fixture]\n[ti:Test]\n" + line),

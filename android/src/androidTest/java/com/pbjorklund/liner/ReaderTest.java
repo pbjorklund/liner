@@ -120,6 +120,10 @@ public final class ReaderTest {
     assertEquals("[00:02]Bridge", ((JSONObject) Lyrics.result(row, 12)).getString("syncedLyrics"));
     row.put("plainLyrics", "Bridge\nExit");
     assertEquals("Bridge\nExit", ((JSONObject) Lyrics.result(row, 12)).getString("plainLyrics"));
+    row.put("lyricsfile", "version: '1.0'").put("hasWordSync", true);
+    JSONObject timed = (JSONObject) Lyrics.result(row, 12);
+    assertTrue(timed.getBoolean("hasWordSync"));
+    assertEquals("version: '1.0'", timed.getString("lyricsfile"));
     assertSame(JSONObject.NULL, Lyrics.result(row, 21));
     assertSame(JSONObject.NULL, Lyrics.result(row.put("instrumental", true), 12));
   }

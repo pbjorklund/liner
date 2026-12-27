@@ -48,6 +48,7 @@ impl Browser {
             ("xesam:artist", Field::from(vec!["North Loop"])),
             ("xesam:album", Field::from("Night Service")),
             ("mpris:length", Field::from(100_000_000i64)),
+            ("xesam:audioBPM", Field::from(96i32)),
             ("mpris:artUrl", Field::from("file:///private/cover.png")),
         ]);
         if let Some(path) = song.path {
@@ -107,6 +108,7 @@ fn chromium_seeks_without_a_url_and_rejects_stale_clicks() {
         assert_eq!(song["title"], "Half Past Two");
         assert_eq!(song["album"], "Night Service");
         assert_eq!(song["duration"], 100_000);
+        assert_eq!(song["bpm"], 96);
         assert_eq!(song["position"], 4567);
         assert_eq!(song["positionKnown"], true);
         assert_eq!(song["playing"], true);

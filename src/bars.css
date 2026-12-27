@@ -1,0 +1,284 @@
+main:has(.bar-scroll) .song-about > .summary,
+main:has(.bar-scroll) > .summary,
+main:has(.bar-scroll) > .bar:not(:has(button)) {
+  display: none;
+}
+main:has(.bar-scroll) .song {
+  grid-column: 1/-1;
+}
+main:has(.bar-scroll) .track-header {
+  width: min(100%, 1020px);
+  margin-inline: auto;
+}
+.bar-loading {
+  margin: 3rem auto;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--rule);
+  border-top-color: var(--lyric-live);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bar-loading {
+    animation: bar-spin 0.8s linear infinite;
+  }
+}
+@keyframes bar-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.bar-scroll {
+  flex: 1;
+  min-height: 0;
+  width: min(100%, 1020px);
+  margin: 0 auto;
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+  padding: 2px;
+  --coral: #ff9988;
+  --sky: #83caff;
+  --mint: #78e1be;
+  --gold: #f6cc73;
+  --lilac: #c4a4ff;
+  --rose: #ff97cf;
+  --aqua: #6de0e9;
+  --lime: #c4de83;
+}
+:root[data-theme="light"] .bar-scroll {
+  --coral: #a13824;
+  --sky: #005aa0;
+  --mint: #00684c;
+  --gold: #825300;
+  --lilac: #7633a9;
+  --rose: #a42268;
+  --aqua: #006271;
+  --lime: #506700;
+}
+.phone .bar-scroll {
+  height: min(75dvh, 780px);
+  margin-top: 12px;
+}
+.bar-sheet,
+.measure {
+  position: relative;
+  font-family: "Noto Sans", system-ui, sans-serif;
+  font-weight: 600;
+}
+.measure {
+  position: absolute;
+  width: 100%;
+  display: grid;
+  border-bottom: 1px solid var(--rule);
+}
+.bar-hold {
+  position: absolute;
+  inset-block: 0;
+  background: color-mix(in srgb, var(--lyric-live) 9%, transparent);
+  pointer-events: none;
+}
+.bar-estimate {
+  display: block;
+  font-size: 12px;
+  color: var(--quiet);
+  padding: 6px 0;
+  width: min(100%, 1020px);
+  margin-inline: auto;
+}
+.bar-cell {
+  position: relative;
+}
+.measure:not([data-empty]) .bar-cell + .bar-cell {
+  border-left: 1px solid color-mix(in srgb, var(--fg) 24%, var(--bg));
+}
+.measure[aria-current] {
+  box-shadow: inset 2px 0 var(--lyric-live);
+  background-color: color-mix(in srgb, var(--lyric-live) 5%, transparent);
+}
+.bar-hit {
+  position: absolute;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.bar-hit[data-continues] .bar-word::after {
+  content: "‐";
+  opacity: 0.72;
+}
+.bar-hit .bar-word:last-child {
+  white-space: normal;
+}
+.bar-hit .bar-word {
+  min-height: 0;
+  font: inherit;
+  padding: 0;
+  display: inline;
+  text-align: start;
+  max-width: 100%;
+  vertical-align: top;
+  text-decoration: none;
+  color: var(--quiet);
+  white-space: inherit;
+  overflow-wrap: inherit;
+  outline-offset: 3px;
+}
+.bar-font {
+  position: absolute;
+  visibility: hidden;
+  line-height: 1;
+  height: 1lh;
+}
+/* A transform reduces the painted width, but the original box would
+   otherwise still add horizontal scroll range to the sheet. */
+.bar-sheet[data-fit] {
+  overflow-x: clip;
+}
+.bar-sheet[data-fit] .bar-hit {
+  display: flex;
+  width: max-content;
+  transform-origin: left center;
+}
+.bar-sheet[data-fit] .bar-word {
+  flex: none;
+  white-space: nowrap;
+}
+.bar-word[data-tone="coral"] {
+  color: var(--coral);
+}
+.bar-word[data-tone="sky"] {
+  color: var(--sky);
+}
+.bar-word[data-tone="mint"] {
+  color: var(--mint);
+}
+.bar-word[data-tone="gold"] {
+  color: var(--gold);
+}
+.bar-word[data-tone="lilac"] {
+  color: var(--lilac);
+}
+.bar-word[data-tone="rose"] {
+  color: var(--rose);
+}
+.bar-word[data-tone="aqua"] {
+  color: var(--aqua);
+}
+.bar-word[data-tone="lime"] {
+  color: var(--lime);
+}
+.bar-word[data-muted] {
+  color: var(--lyric-rest);
+  opacity: 0.65;
+}
+.bar-hit[data-live] .bar-word:not([data-muted]),
+.bar-word[aria-pressed="true"],
+.bar-word:hover {
+  text-shadow:
+    0 0 0.025em currentColor,
+    0 0 0.65em color-mix(in srgb, currentColor 32%, transparent);
+  filter: brightness(1.23);
+}
+:root[data-theme="light"] .bar-hit[data-live] .bar-word,
+:root[data-theme="light"] .bar-word[aria-pressed="true"] {
+  filter: brightness(0.7);
+}
+.bar-layout button[aria-pressed="true"],
+.bar-editor button[aria-pressed="true"] {
+  color: var(--lyric-live);
+}
+.bar-editor {
+  width: min(94vw, 540px);
+  max-height: 90dvh;
+  padding: 0;
+  border-radius: 12px;
+  overscroll-behavior: contain;
+}
+.bar-editor form,
+.phone .bar-editor form {
+  padding: 20px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.bar-editor p {
+  color: var(--quiet);
+  margin: 0;
+}
+.bar-editor footer,
+.bar-editor nav,
+.bar-fields {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bar-editor footer {
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+  justify-content: end;
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+}
+.bar-editor label {
+  display: grid;
+  max-width: 100%;
+  cursor: default;
+  padding: 0;
+  gap: 4px;
+  position: static;
+}
+.bar-editor label input[type="number"],
+.bar-editor label select {
+  opacity: 1;
+  position: static;
+  inset: auto;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  font-size: 15px;
+  min-height: 38px;
+  border: 1px solid var(--rule);
+  padding: 6px 9px;
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--fg);
+}
+.bar-editor label input[type="number"] {
+  width: 8em;
+}
+.bar-editor button {
+  border-radius: 6px;
+  padding: 8px 10px;
+  min-height: 38px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  font-size: 13px;
+  justify-content: center;
+}
+.bar-editor button.primary {
+  text-decoration: none;
+  background: var(--fg);
+  color: var(--bg);
+}
+.bar-editor summary {
+  cursor: pointer;
+  padding: 6px 0;
+  color: var(--link);
+}
+.bar-editor pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bar-editor .mark-words {
+  gap: 4px;
+}
+.bar-editor .mark-words button[aria-current="true"] {
+  border-color: var(--lyric-live);
+}
+.bar-editor p[role="alert"] {
+  color: var(--warn);
+}

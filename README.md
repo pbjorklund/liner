@@ -42,6 +42,30 @@ If Windows denies access or a player doesn't share a session, choose **Reader** 
 
 [Track options](docs/screenshots/options.png) · [All notes](docs/screenshots/notes.png) · [Settings](docs/screenshots/settings.png)
 
+## Read a verse in bars
+
+Choose **Track options → Bars** on Linux or Windows or **Bars** above the lyrics in the standalone or Android reader. Liner remembers this layout for the next song with timed lyrics. Liner estimates the tempo, meter and first downbeat on your device. It uses tempo metadata from the file or Linux player when available. It does not listen to the audio.
+
+Lyric timing can fit more than one rhythm. If there are too few regular timestamps, Liner starts with 120 BPM in 4/4. Open **Edit bars** to check the estimate, correct the beat or mark a later downbeat if it drifts. Choose **Use automatic timing** to undo a manual grid without losing word edits.
+
+Each row is one bar. The columns are beats. Read syllables from left to right, following a split word across the downbeat. For example, **pa-** can land at the end of one bar and **per** at the start of the next. Instrumental bars stay blank. If a syllable has an end time, a faint tint shows a hold across bars without repeating the word.
+
+On phones, each bar fits on one line. Liner narrows the text in crowded beats so you never have to scroll sideways. **Edit bars → Zoom** enlarges the lyrics where there's room.
+
+Matching colors connect rhymes, repeated phrases and words that share an opening sound. Select a word to isolate its matches without seeking. Use the left and right arrows to move between them. Press Escape or choose **Resume live** to follow playback again.
+
+Liner matches LRCLIB word times to the displayed lyrics even when punctuation or line times differ slightly. It skips uncertain matches and keeps your edits and embedded LRC timestamps. For longer songs, it checks the tempo against repeated phrases across the recording.
+
+For a repeated phrase, Liner can estimate missing syllable starts from timed repetitions in the same recording. It fits that rhythm between known starts. If the repetitions disagree, it uses pronunciation, stress and the pace of nearby words instead. Estimates can differ from the performance. They never become saved corrections.
+
+If a syllable has no end time, the highlight follows the next nearby syllable or turns off before a long gap. Only a supplied or marked end can show a hold across bars.
+
+In **Edit bars → Mark hits**, select a syllable to check its estimated start. Split or join syllables, tap along, or enter a time and choose **Set hit**. Choose **Save bars** to keep your corrections. Plain text needs a mark before you can place it in a bar.
+
+English rhyme suggestions use a dictionary on your device. If a word sounds different in the recording, choose its pronunciation or select the words and choose **Link selected**. Use **Manual** for other languages. Liner does not record audio or send lyrics for analysis.
+
+**Edit bars → Reset track** removes the recording's beat map and corrections. **Settings → Clear bar maps** removes them for all songs on this device. **Clear downloaded lyrics** removes cached lyrics and their word timings, not your bar maps. Your files stay unchanged.
+
 ## Read from the couch
 
 In the live desktop view, choose **Settings → Enter TV mode**. Liner fills the screen with large type. As on desktop, the highlight starts at the top. Once the highlight reaches a quarter of the way down, the lyrics scroll to keep it there. On desktop, the note heading follows the same line. The cover, track details and current note sit beside it. When a line has no annotation, the last note stays visible.
@@ -187,6 +211,10 @@ npm test
 dbus-run-session -- cargo test --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ```
+
+Run `npm run test:bars:coverage` to measure coverage of the Bars timing, layout, editing and rhyme calculations. The report excludes the browser UI. Run `npm test` after building to exercise the editor and playback on desktop and phone layouts.
+
+For a local Bars preview with synthetic lyrics, set `LINER_BARS_SHOTS` to an existing output directory and run `node --test tests/bars.test.mjs tests/bar-patterns.test.mjs` after building the web assets. The phone preview uses the Android web entry point in Chromium.
 
 ### Check Windows playback
 

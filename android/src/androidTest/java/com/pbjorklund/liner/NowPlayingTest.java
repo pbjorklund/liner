@@ -119,11 +119,14 @@ public final class NowPlayingTest {
     }
   }
 
-  // Replace only the online responses. Reads of the approved media session
-  // still cross the installed app's JavascriptInterface and Android service.
+  // Stub online replies and start this WebView in Lyrics without changing
+  // a saved Bars preference. Session reads still use the Android service.
   void connectFixture(MainActivity activity) throws Exception {
     waitFor(activity, "!!document.querySelector('.now-playing nav')");
     waitFor(activity, "(() => {"
+        + "const get = Storage.prototype.getItem;"
+        + "Storage.prototype.getItem = function(key) {"
+        + "return key === 'liner.bars.v1:layout' ? 'lyrics' : get.call(this, key);};"
         + "const native = window.LinerAndroid; window.lookups = [];"
         + "Object.defineProperty(window, 'LinerAndroid', {configurable:true, value:{"
         + "request(id, action, value) {"
