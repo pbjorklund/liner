@@ -70,6 +70,26 @@ async function checkTouch(browser, base) {
   await page.close();
 }
 
+async function verifyDisplays(page) {
+  const displays = await page
+    .locator(".mode .display")
+    .evaluateAll((elements) =>
+      elements.map((el) => {
+        const frame = el.querySelector("iframe").getBoundingClientRect();
+        return {
+          ratio: frame.width / frame.height,
+          tv: el.classList.contains("television"),
+          gap: Math.abs(el.clientHeight - frame.height),
+        };
+      }),
+    );
+  assert.equal(displays.length, 4);
+  for (const { ratio, tv, gap } of displays) {
+    assert.ok(Math.abs(ratio - (tv ? 16 / 9 : 16 / 10)) < 0.08);
+    assert.ok(gap < 2, "Preview should fill the frame");
+  }
+}
+
 async function verifyPhone(page) {
   const phone = page.frameLocator(".reader-frame");
   const pane = phone.getByRole("region", { name: "Song excerpt" });
@@ -186,6 +206,8 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
       headline.x + headline.width < phone.x ||
         headline.y + headline.height < phone.y,
     );
+    assert.ok(phone.height > phone.width);
+    await verifyDisplays(page);
     const album = await page.locator(".album .sleeve").boundingBox();
     const gallery = await page.locator("#reader").boundingBox();
     assert.ok(album.y > gallery.y + gallery.height);
@@ -228,6 +250,12 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
         await frame.getByText("Resume live").click();
         await frame.locator(".note.pinned").waitFor({ state: "detached" });
       } else if (name === "tv") {
+        const info = await frame.locator(".tv-info").boundingBox();
+        const lyrics = await frame.locator(".tv-lyrics").boundingBox();
+        assert.ok(
+          info.x + info.width < lyrics.x,
+          "TV notes should stay beside the lyrics",
+        );
         await frame.getByRole("button", { name: "Next" }).click();
         await frame.getByText("Resume live").click();
         await frame.getByRole("slider").press("ArrowRight");

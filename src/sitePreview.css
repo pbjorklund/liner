@@ -124,26 +124,68 @@ main.phone.preview {
 .preview .tv-lyrics > div p {
   font-size: clamp(19px, 4vw, 26px);
 }
-@media (min-width: 500px) {
-  .preview .tv-grid {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    grid-template-rows: minmax(0, 1fr);
-    gap: 20px;
+.preview .tv-grid {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+}
+main.preview:not(.phone) {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+@media (max-height: 390px) {
+  .preview:not(.phone) .transport {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    padding: 6px 12px;
+  }
+  .preview:not(.phone) .transport h1 {
+    font-size: 15px;
+  }
+  .preview:not(.phone) .transport input {
+    grid-area: 1 / 3;
+  }
+  .preview .tv-stage {
+    padding: 10px;
+    --tv-note: 15px;
+  }
+  .preview .tv-lyrics > div p {
+    font-size: clamp(16px, 3.6vw, 22px);
+  }
+  .preview .tv-notes nav button {
+    min-height: 30px;
+  }
+  .preview .tv-notes nav {
+    gap: 0 12px;
+  }
+  .preview .spread {
+    gap: 8px;
+    padding-inline: 5px;
+  }
+  .preview .spread .row {
+    padding-inline: 5px;
+  }
+  .preview .spread .line {
+    font-size: 14px;
+  }
+  .standalone .excerpt {
+    padding-block: 10px;
+  }
+  .standalone .continuous {
+    margin-top: 6px;
   }
 }
-@media (max-width: 420px) {
-  .preview .spread {
-    gap: 4px;
-    padding-inline: 3px;
-  }
-  .preview .row {
-    padding-inline: 4px;
-  }
-  .preview .line {
-    overflow-wrap: anywhere;
+@media (max-width: 470px) {
+  .preview .tv-notes header {
+    gap: 0.5em;
+    letter-spacing: 0.05em;
+    font-size: 11px;
   }
   .preview .tv-grid {
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .preview .tv-stage {
+    padding: 7px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

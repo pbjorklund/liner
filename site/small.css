@@ -70,7 +70,7 @@
   .mode h2 {
     font-size: clamp(38px, 10vw, 56px);
   }
-  .mode iframe {
+  .mode .display {
     margin-top: 24px;
   }
   .reader-frame {
