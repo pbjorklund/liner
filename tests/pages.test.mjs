@@ -359,8 +359,17 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
     }
     const support = page.locator("#get");
     assert.ok(await support.getByText(/On macOS/).isVisible());
-    assert.ok(await support.getByText("Sign in with Genius").isVisible());
-    assert.ok(await support.getByText("Liner now playing").isVisible());
+    assert.ok(
+      await support
+        .getByText("Sign in with Genius", { exact: true })
+        .isVisible(),
+    );
+    const android = support.getByText(/To match songs automatically/);
+    assert.match(
+      await android.innerText(),
+      /sign in with Genius and grant notification access/,
+    );
+    assert.ok(await android.getByText("Liner now playing").isVisible());
     assert.ok(await support.getByText(/without signing in/).isVisible());
     for (const [name, path] of [
       ["View desktop downloads", "tag/v" + version],
@@ -387,6 +396,12 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
   const live = local.frameLocator(".reader-frame");
   await live.getByRole("button", { name: "Pause demo" }).waitFor();
   await live.locator('.row.live[data-line="1"]').waitFor({ timeout: 8000 });
+  // With normal motion the phone runs, but the separate Bars example waits.
+  const barsDemo = local.locator("#mode-bars");
+  await barsDemo.scrollIntoViewIfNeeded();
+  const barsFrame = barsDemo.frameLocator("iframe");
+  await barsFrame.getByRole("button", { name: "Run demo" }).waitFor();
+  await barsFrame.locator('.measure[aria-current][data-bar="1"]').waitFor();
   assert.deepEqual(
     await local.evaluate(() =>
       Array.from(document.fonts, (font) => font.status),

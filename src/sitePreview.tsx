@@ -46,7 +46,8 @@ function Preview() {
     mode === "pin" ? sheet.lines[live.start].at! : 0,
   );
   const [playing, setPlaying] = useState(
-    !matchMedia("(prefers-reduced-motion: reduce)").matches,
+    // Keep the split word in the first bar visible until the visitor starts the demo.
+    mode !== "bars" && !matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
   const [visible, setVisible] = useState(false);
   const [browsing, setBrowsing] = useState(false);
