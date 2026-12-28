@@ -19,6 +19,7 @@ import { scrollHandlers } from "./useFollow.ts";
 
 type Props = {
   fit: boolean;
+  preview?: boolean;
   clock: Playback;
   settings: Settings;
   lines: CueLine[];
@@ -470,7 +471,8 @@ export function BarCanvas(props: Props) {
       </div>
       {estimated && !error && (
         <small className="bar-estimate">
-          Some syllable starts are estimated. Correct them in Edit bars.
+          Some syllable starts are estimated.
+          {!props.preview && " Correct them in Edit bars."}
         </small>
       )}
       {error && <p role="alert">{error}</p>}

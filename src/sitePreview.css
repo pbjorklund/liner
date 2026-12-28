@@ -55,6 +55,30 @@ main.phone.preview {
   min-height: 44px;
   flex-shrink: 0;
 }
+.preview .bar-layout {
+  padding-inline: 12px;
+  gap: 4px;
+  border-bottom: 1px solid var(--rule);
+}
+.preview .bar-layout button {
+  min-width: 64px;
+  min-height: 48px;
+  justify-content: center;
+}
+.preview .bar-layout button[aria-pressed="true"] {
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: inset 0 -2px currentColor;
+}
+.preview .bar-scroll {
+  overscroll-behavior: auto;
+  width: calc(100% - 24px);
+  margin-top: 6px;
+}
+.preview .bar-estimate,
+.preview .reading-status {
+  padding: 4px 14px;
+}
 .excerpt {
   padding-inline: 16px;
   overflow: auto;

@@ -1,6 +1,6 @@
 # Liner website
 
-Run `npm ci` and `npm run build:site`, then open `site/index.html` for a local preview. The page uses relative paths and local fonts, so it works at a domain root or under `/liner/`. The homepage opens with the Android reader. Each mode has its own interactive preview. Playback is simulated and silent. Run `npm run build:site` again after changing the reader or the example song. The manual Pages workflow builds the preview before uploading `site/`.
+Run `npm ci` and `npm run build:site`, then open `site/index.html` for a local preview. The page uses relative paths and local fonts, so it works at a domain root or under `/liner/`. The homepage opens with the Android reader. Each mode has its own interactive preview. Tap **Bars** in the Android preview to switch between the beat grid and lyrics. The Bars section opens directly in the grid. Playback is simulated and silent. Run `npm run build:site` again after changing the reader or the example song. The manual Pages workflow builds the preview before uploading `site/`.
 
 ## Check the page
 

@@ -18,6 +18,10 @@ async function checkTouch(browser, base) {
   await page.goto(base);
   const phone = page.frameLocator(".reader-frame");
   const frame = phone.locator(".excerpt");
+  const bars = phone.getByRole("button", { name: "Bars", exact: true });
+  await bars.tap();
+  await phone.getByRole("region", { name: "Lyrics in bars" }).waitFor();
+  await bars.tap();
   const note = phone.locator("details").first();
   await note.locator("summary").tap();
   assert.equal(await note.evaluate((el) => el.open), false);
@@ -85,7 +89,7 @@ async function verifyDisplays(page) {
         };
       }),
     );
-  assert.equal(displays.length, 4);
+  assert.equal(displays.length, 5);
   for (const { ratio, tv, gap } of displays) {
     assert.ok(Math.abs(ratio - (tv ? 16 / 9 : 16 / 10)) < 0.08);
     assert.ok(gap < 2, "Preview should fill the frame");
@@ -108,6 +112,13 @@ async function verifyPhone(page) {
   assert.equal(await phone.locator(".row.live").getAttribute("data-line"), "1");
   await phone.locator(".line").last().click();
   await phone.locator('.row.live[data-line="17"]').waitFor();
+  const bars = phone.getByRole("button", { name: "Bars", exact: true });
+  await bars.press("Space");
+  await phone.locator('.measure[aria-current][data-bar="35"]').waitFor();
+  assert.equal(await bars.getAttribute("aria-pressed"), "true");
+  await bars.press("Enter");
+  await phone.locator('.row.live[data-line="17"]').waitFor();
+  assert.equal(await bars.getAttribute("aria-pressed"), "false");
   assert.ok(await pane.evaluate((el) => el.scrollTop > 0));
   await run.click();
   await pause.click();
@@ -237,7 +248,23 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
     assert.equal(await flip.getAttribute("aria-pressed"), "false");
     await page.getByText("Explore the modes").click();
     assert.equal(new URL(page.url()).hash, "#reader");
-    assert.equal(await page.locator("#reader section").count(), 4);
+    assert.equal(await page.locator("#reader section").count(), 5);
+    const bars = page.locator("#mode-bars");
+    await bars.scrollIntoViewIfNeeded();
+    const demo = bars.frameLocator("iframe");
+    const grid = demo.getByRole("region", { name: "Lyrics in bars" });
+    await grid.locator('.measure[aria-current][data-bar="1"]').waitFor();
+    assert.equal(
+      await grid.locator(".measure[aria-current] .bar-cell").count(),
+      4,
+    );
+    assert.ok(await grid.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await grid.locator('button[data-tone]:not([data-tone=""])').first().click();
+    await grid.locator('button[aria-pressed="true"]').first().waitFor();
+    await demo.getByText("Resume live").click();
+    await demo.getByText("Run demo").click();
+    await grid.locator('.measure[aria-current][data-bar="2"]').waitFor();
+    await demo.getByText("Pause demo").click();
     for (const name of ["follow", "pin", "tv", "reader"]) {
       const section = page.locator("#mode-" + name);
       await section.scrollIntoViewIfNeeded();

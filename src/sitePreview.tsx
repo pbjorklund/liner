@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./style.css";
 import { MobileReader } from "./MobileReader.tsx";
 import {
+  cues,
   currentLine,
   passages,
   parseLrc,
@@ -13,6 +14,9 @@ import { scrollHandlers, useFollow } from "./useFollow.ts";
 import { DesktopReader } from "./Reader.tsx";
 import { LiveLayout } from "./LiveLayout.tsx";
 import { TvReading } from "./TvMode.tsx";
+import { BarCanvas } from "./BarCanvas.tsx";
+import { defaults } from "./barSettings.ts";
+import "./bars.css";
 import "./sitePreview.css";
 
 const mode = location.hash.slice(1);
@@ -21,18 +25,22 @@ declare const __SONG__: {
   title: string;
   artist: string;
   lrc: string;
+  pronunciations: Record<string, string>;
   notes: Omit<Note, "url">[];
 };
 const song = __SONG__;
 const start = parseLrc(song.lrc)[0].at!;
+const source = `[offset:${start}]\n${song.lrc}`;
+const { voices } = cues(source);
 const sheet = reading(
-  `[offset:${start}]\n${song.lrc}`,
+  source,
   song.notes.map((note) => ({ ...note, url: "" })),
 );
 const [, pinned, live] = passages(sheet.aligned);
 // Loop just the timed excerpt, leaving one phrase for the last line.
 const duration = sheet.lines.at(-1)!.at! + 4000;
 function Preview() {
+  const [bars, showBars] = useState(mode === "bars");
   const pane = useRef<HTMLDivElement>(null);
   const [elapsed, setElapsed] = useState(
     mode === "pin" ? sheet.lines[live.start].at! : 0,
@@ -46,7 +54,7 @@ function Preview() {
     pane,
     ".row.live",
     currentLine(sheet.lines, elapsed),
-    browsing || !!mode,
+    browsing || !!mode || bars,
     sheet,
   );
 
@@ -105,7 +113,38 @@ function Preview() {
           {playing ? "Pause demo" : "Run demo"}
         </button>
       </header>
-      {mode === "follow" || mode === "pin" ? (
+      {!mode && (
+        <nav className="bar-layout" aria-label="Lyrics layout">
+          <button
+            type="button"
+            aria-pressed={!bars}
+            onClick={() => showBars(false)}
+          >
+            Lyrics
+          </button>
+          <button
+            type="button"
+            aria-pressed={bars}
+            onClick={() => {
+              setBrowsing(false);
+              showBars(!bars);
+            }}
+          >
+            Bars
+          </button>
+        </nav>
+      )}
+      {bars ? (
+        <BarCanvas
+          preview
+          fit
+          // The demo advances elapsed itself, including pauses and looping.
+          clock={{ read: () => elapsed, playing: false, duration, offset: 0 }}
+          lines={voices}
+          dictionary={song.pronunciations}
+          settings={defaults}
+        />
+      ) : mode === "follow" || mode === "pin" ? (
         <LiveLayout persist={false}>
           <DesktopReader
             initialPin={mode === "pin" ? pinned : undefined}
