@@ -60,8 +60,7 @@
     translate: -1% 0;
   }
   .mode,
-  .mode:nth-child(even),
-  .get {
+  .mode:nth-child(even) {
     display: block;
   }
   .mode {
@@ -76,9 +75,11 @@
   .reader-frame {
     margin-top: 24px;
   }
+  .get {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .get h2 {
     font-size: 14vw;
-    margin-bottom: 0.3em;
   }
   footer {
     padding-block: 21px;

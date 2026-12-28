@@ -76,6 +76,13 @@ async function checkTouch(browser, base) {
   await page.close();
 }
 
+async function verifyDownloads(page, width) {
+  for (const link of await page.locator("#get .cta").all()) {
+    const box = await link.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= width, await link.innerText());
+  }
+}
+
 async function verifyDisplays(page) {
   const displays = await page
     .locator(".mode .display")
@@ -222,6 +229,7 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
     );
     assert.ok(phone.height > phone.width);
     await verifyDisplays(page);
+    await verifyDownloads(page, width);
     const album = await page.locator(".album .sleeve").boundingBox();
     const gallery = await page.locator("#reader").boundingBox();
     assert.ok(album.y > gallery.y + gallery.height);
@@ -246,14 +254,19 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
     );
     await page.keyboard.press("Enter");
     assert.equal(await flip.getAttribute("aria-pressed"), "false");
-    await page.getByText("Explore the modes").click();
+    await page.getByRole("link", { name: "Try the demos" }).click();
     assert.equal(new URL(page.url()).hash, "#reader");
     assert.equal(await page.locator("#reader section").count(), 5);
     const bars = page.locator("#mode-bars");
     await bars.scrollIntoViewIfNeeded();
     const demo = bars.frameLocator("iframe");
     const grid = demo.getByRole("region", { name: "Lyrics in bars" });
-    await grid.locator('.measure[aria-current][data-bar="1"]').waitFor();
+    const firstBar = grid.locator('.measure[aria-current][data-bar="1"]');
+    await firstBar.waitFor();
+    // The page uses this split to explain how to read the grid.
+    const beats = firstBar.locator(".bar-cell");
+    assert.match(await beats.nth(0).textContent(), /tic$/);
+    assert.match(await beats.nth(1).textContent(), /^ket/);
     assert.equal(
       await grid.locator(".measure[aria-current] .bar-cell").count(),
       4,
@@ -344,15 +357,15 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
       assert.equal(await link.getAttribute("href"), url);
       assert.ok(await link.isVisible());
     }
-    const support = page.locator("#get details");
-    await support.locator("summary").click();
+    const support = page.locator("#get");
     assert.ok(await support.getByText(/On macOS/).isVisible());
     assert.ok(await support.getByText("Sign in with Genius").isVisible());
-    await support.locator("summary").click();
+    assert.ok(await support.getByText("Liner now playing").isVisible());
+    assert.ok(await support.getByText(/without signing in/).isVisible());
     for (const [name, path] of [
       ["View desktop downloads", "tag/v" + version],
       [
-        "Download Android APK",
+        "Download Android test APK",
         "download/v" + version + "/Liner-" + version + "-android-debug.apk",
       ],
     ]) {

@@ -6,13 +6,13 @@
     <title>Liner · Lyrics with footnotes</title>
     <meta
       name="description"
-      content="Liner shows lyrics and Genius notes in sync with your music player. It doesn't play music itself."
+      content="Follow timed lyrics, read Genius notes and see how syllables fit the beat in Liner. Try the silent demos or open your own lyrics file in the app."
     />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#121214" />
     <meta property="og:title" content="Liner · Lyrics with footnotes" />
     <meta
       property="og:description"
-      content="Liner shows lyrics and Genius notes in sync with your music player. It doesn't play music itself."
+      content="Liner follows your music player. It highlights the line you're hearing and shows the note from Genius when there's one for that passage."
     />
     <link rel="icon" href="art/disc.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="liner.css" />
@@ -38,17 +38,18 @@
             Lyrics <span>with</span><br /><strong>footnotes</strong>
           </h1>
           <p class="lead">
-            <strong
-              >Liner follows your music player. It doesn't play music.</strong
-            >
-            Listen on Spotify, YouTube Music, YouTube, Bandcamp or any app or
-            browser tab that shares what's playing with your device. Liner shows
-            the lyrics and Genius notes as you listen.
+            <strong>Liner follows your music player.</strong> As you listen, the
+            current line lights up beside the notes people have written about it
+            on Genius.
           </p>
           <div class="actions">
-            <a class="cta" href="#get">Get Liner</a>
-            <a href="#reader">Explore the modes</a>
+            <a class="cta" href="#get">Downloads</a>
+            <a href="#reader">Try the demos</a>
           </div>
+          <p class="demo-caption">
+            <i>Half Past Two</i> is a fictional song with made-up notes and
+            votes. These silent demos don't connect to your player.
+          </p>
         </div>
         <iframe
           class="reader-frame"
@@ -61,16 +62,17 @@
           <div>
             <h2 id="follow-heading">Follow playback</h2>
             <p class="lead">
-              When your player shares the playback position, Liner highlights
-              the current line beside its Genius note. If it only shares the
-              song title and artist, you can still read at your own pace.
+              Play a song in Spotify, YouTube Music or a browser tab. Liner
+              matches the time on your player's clock to the timestamps in the
+              lyrics. The current line turns gold. If your player shares only
+              the title and artist, you can still read along without the
+              highlight.
             </p>
             <a
               class="artwork-link"
               href="screens/follow.webp"
               data-description="The current lyric beside its numbered Genius note."
-              aria-label="View Follow playback screenshot"
-              >View screenshot</a
+              >View the desktop screenshot</a
             >
           </div>
           <div class="display monitor">
@@ -85,16 +87,15 @@
           <div>
             <h2 id="pin-heading">Pin a note</h2>
             <p class="lead">
-              Some stories take longer than a verse. Click a footnote number to
-              keep its explanation in view. Choose Resume live when you want to
-              catch up.
+              The song has moved on, but you're still reading about the "paper
+              moon" in footnote 2. Click a blue number to pin a note.
+              <strong>Resume live</strong> takes you back to the current line.
             </p>
             <a
               class="artwork-link"
               href="screens/pin.webp"
               data-description="A pinned note beside the passage it explains."
-              aria-label="View Pin a note screenshot"
-              >View screenshot</a
+              >View the pinned note screenshot</a
             >
           </div>
           <div class="display monitor">
@@ -109,12 +110,15 @@
           <div>
             <h2 id="bars-heading">Bars</h2>
             <p class="lead">
-              See where each syllable lands. Each row is a bar and each column
-              is a beat. Tap a colored word to highlight matching sounds.
+              Each row is a bar, each column a beat. In the first row, "ticket"
+              straddles two beats: "tic" in the first column and "ket" in the
+              second. Tap a colored syllable to see which sounds repeat.
             </p>
             <p>
-              On Android, tap <strong>Bars</strong> above the lyrics. Tap it
-              again to return to the notes.
+              When only the lines have timestamps, Liner estimates the syllable
+              timing. Tap <strong>Bars</strong> above the lyrics on Android, or
+              choose <strong>Track options → Bars</strong> in the live desktop
+              view.
             </p>
           </div>
           <div class="display monitor">
@@ -129,15 +133,16 @@
           <div>
             <h2 id="tv-heading">TV mode</h2>
             <p class="lead">
-              Read across the room. Use Previous and Next to browse the notes
-              while the lyrics keep moving.
+              The lyrics scroll on the right. Use <strong>Previous</strong> and
+              <strong>Next</strong> to browse the notes on the left without
+              interrupting the song. In the live desktop view, choose
+              <strong>Settings → Enter TV mode</strong>.
             </p>
             <a
               class="artwork-link"
               href="screens/tv.webp"
               data-description="TV mode with a large lyric and one annotation."
-              aria-label="View TV mode screenshot"
-              >View screenshot</a
+              >View the TV screenshot</a
             >
           </div>
           <div class="display television">
@@ -152,15 +157,15 @@
           <div>
             <h2 id="reader-heading">Standalone reader</h2>
             <p class="lead">
-              Read at your own pace, even when nothing is playing. Open a lyrics
-              file and expand the notes that interest you.
+              Nothing has to be playing. Search Genius by artist and title or
+              open a TXT or LRC file. The notes sit under the lines they
+              explain, so you can fold them away as you read.
             </p>
             <a
               class="artwork-link"
               href="screens/reader.webp"
               data-description="The standalone reader with notes below each passage."
-              aria-label="View Standalone reader screenshot"
-              >View screenshot</a
+              >View the reader screenshot</a
             >
           </div>
           <div class="display monitor">
@@ -172,23 +177,21 @@
           </div>
         </section>
         <small
-          >These demos use a fictional song, <i>Half Past Two</i>. They don't
-          play audio or connect to your player. The notes and votes are
-          examples.
-          <a href="preview/bar-notices.txt">Pronunciation credits</a></small
+          ><a href="preview/bar-notices.txt">Pronunciation credits</a></small
         >
       </div>
       <section class="album wrap" aria-labelledby="album-title">
         <div>
           <h2 id="album-title">Inside the sleeve</h2>
           <p class="lead">
-            Pick a pressing to see what came with the record. One edition might
-            have scans of both labels, the back cover and a foldout poster.
-            Another might have just the front.
+            Two pressings can share a front cover and have different liner
+            notes. Click the album cover in Liner and pick a pressing to see
+            which scans are available.
           </p>
           <p class="lead">
-            Liner finds editions on MusicBrainz and scans in the Cover Art
-            Archive. You can also add your own scans.
+            Liner looks up editions on MusicBrainz and images in the Cover Art
+            Archive. If you've scanned your own copy, choose
+            <strong>Add scans</strong>.
           </p>
           <a
             class="artwork-link"
@@ -239,39 +242,44 @@
         </div>
       </section>
       <section id="get" class="get wrap" aria-labelledby="get-title">
-        <div>
-          <h2 id="get-title">Get Liner</h2>
+        <h2 id="get-title">Get Liner</h2>
+        <div class="download">
+          <h3>Desktop</h3>
+          <p>
+            Live lyrics work on Windows x64 and Linux x64. On macOS and Linux
+            ARM64, use the standalone reader to search for songs or open files.
+          </p>
+          <a
+            class="cta"
+            href="https://github.com/pbjorklund/liner/releases/tag/v0.4.2"
+            >View desktop downloads <span aria-hidden="true">↗</span></a
+          >
+        </div>
+        <div class="download">
+          <h3>Android 8 or later</h3>
+          <p>
+            For live lyrics, grant notification access to "<strong
+              >Liner now playing</strong
+            >" in Android Settings. Liner reads playback information from your
+            music app, not the text of your notifications.
+          </p>
+          <a
+            class="cta"
+            href="https://github.com/pbjorklund/liner/releases/download/v0.4.2/Liner-0.4.2-android-debug.apk"
+            >Download Android test APK <span aria-hidden="true">↗</span></a
+          >
         </div>
         <div class="access">
-          <p>Catch the references you missed in songs you know by heart.</p>
-          <div class="downloads">
-            <a
-              class="cta"
-              href="https://github.com/pbjorklund/liner/releases/tag/v0.4.2"
-              >View desktop downloads <span aria-hidden="true">↗</span></a
-            >
-            <a
-              class="cta"
-              href="https://github.com/pbjorklund/liner/releases/download/v0.4.2/Liner-0.4.2-android-debug.apk"
-              >Download Android APK <span aria-hidden="true">↗</span></a
-            >
-          </div>
-          <details>
-            <summary>Which devices support live lyrics?</summary>
-            <p>
-              Liner follows your music player on Windows x64, Linux x64 and
-              Android. On Android, it uses notification access to read the song
-              title and playback position.
-            </p>
-            <p>
-              On macOS and Linux ARM64, you can read at your own pace. On any
-              device, you can open a local lyrics file without an account.
-            </p>
-            <p>
-              For notes, choose <strong>Sign in with Genius</strong> in Liner
-              and approve access in your browser on the same device.
-            </p>
-          </details>
+          <h3>Do I need a Genius account?</h3>
+          <p>
+            You need one for Genius notes and song searches. Choose
+            <strong>Sign in with Genius</strong>, then approve access in your
+            browser on the same device.
+          </p>
+          <p>
+            You can open a local file without signing in. Liner uses your file
+            instead of lyrics from LRCLIB.
+          </p>
           <small
             >Source code under the
             <a href="https://github.com/pbjorklund/liner/blob/main/LICENSE"
