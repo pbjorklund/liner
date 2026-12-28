@@ -108,6 +108,8 @@ If nothing is playing when you reopen Liner, it shows the last song you opened w
 
 When the player shares its position, Liner highlights the current line in timed lyrics. Scroll to read at your own pace and tap **Resume live** to catch up. Without Genius, you can still see the current song and open a local file.
 
+Tap **Bars** to see the beats. Tap **Bars** again or choose **Lyrics** to return to the words and notes. Liner remembers your choice. You can also switch **Settings → Show timed lyrics in bars** on or off before opening a song.
+
 <p>
   <img src="docs/screenshots/android.png" width="40%" alt="The Android reader shows each note below its passage.">
   <img src="docs/screenshots/android-collapsed.png" width="40%" alt="The same song with the notes collapsed to show more lines.">
@@ -127,7 +129,7 @@ Anyone in the car can see those details, including lines from a timed file you o
 
 ## Download Liner
 
-Choose your package from [Liner v0.4.1](https://github.com/pbjorklund/liner/releases/tag/v0.4.1). Check the package's SHA-256 digest against the release's `SHA256SUMS` file before installing.
+Choose your package from [Liner v0.4.2](https://github.com/pbjorklund/liner/releases/tag/v0.4.2). Check the package's SHA-256 digest against the release's `SHA256SUMS` file before installing.
 
 | System | Download | Reader |
 | --- | --- | --- |
@@ -137,9 +139,9 @@ Choose your package from [Liner v0.4.1](https://github.com/pbjorklund/liner/rele
 | macOS | Universal app ZIP for Apple silicon and Intel | Standalone |
 | Android 8 or later | Debug APK for testing only | Live lyrics or standalone |
 
-If you see **Browser sign-in is unavailable in this build** in v0.3.0, update to v0.4.1 and open Settings.
+If you see **Browser sign-in is unavailable in this build** in v0.3.0, update to v0.4.2 and open Settings.
 
-On Android, update through Obtainium or install the APK over v0.2.0, v0.2.1, v0.2.2, v0.3.0, v0.3.1, v0.3.2 or v0.4.0. These releases use the same signing key. GitHub Actions builds use temporary keys, so Android may reject an update from one of those builds. Uninstalling Liner removes your settings and local app data.
+On Android, update through Obtainium or install the APK over v0.2.0, v0.2.1, v0.2.2, v0.3.0, v0.3.1, v0.3.2, v0.4.0 or v0.4.1. These releases use the same signing key. GitHub Actions builds use temporary keys, so Android may reject an update from one of those builds. Uninstalling Liner removes your settings and local app data.
 
 Windows builds lack a publisher signature. macOS builds use an ad hoc signature without notarization.
 

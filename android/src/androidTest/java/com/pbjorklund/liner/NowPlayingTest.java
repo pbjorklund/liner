@@ -130,6 +130,60 @@ public final class NowPlayingTest {
         + "try {lyrics.click();} finally {localStorage.setItem(key, 'bars');}return true;})()");
   }
 
+  private void toggleBars(MainActivity reader, boolean fromBars) throws Exception {
+    waitFor(reader, "(() => {const button = [...document.querySelectorAll('.bar-layout button')]"
+        + ".find(el => el.textContent === 'Bars');"
+        + "if (!button || button.disabled || button.getAttribute('aria-pressed') !== '" + fromBars + "') return false;"
+        + "const box = button.getBoundingClientRect();"
+        + "if (box.width < 48 || box.height < 48 || box.top < 0 || box.bottom > innerHeight "
+        + "|| document.elementFromPoint(box.x + 24, box.y + 24) !== button) return false;"
+        + "button.click(); return true;})()");
+  }
+
+  @Test(timeout = 45000)
+  public void barsToggleKeepsTheLocalFileAndPausedPosition() throws Exception {
+    boolean original = NowPlaying.enabled(context);
+    MediaSession session = new MediaSession(context, "Liner bars fixture");
+    MainActivity reader = null;
+    try {
+      access(true);
+      publish(session, "Evening", PlaybackState.STATE_PAUSED, 40000);
+      reader = (MainActivity) test.startActivitySync(new Intent(context, MainActivity.class)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+      waitFor(reader, "document.querySelector('.now-playing h1')?.textContent === 'Evening'");
+      waitFor(reader, "(() => {document.querySelector('.setup header button')?.click();"
+          + "window.priorBars = localStorage.getItem('liner.bars.v1:layout');"
+          + "const lines = Array.from({length: 50}, (_, i) => '[00:' + String(i).padStart(2, '0') + ']Cue ' + i);"
+          + "const data = new DataTransfer();data.items.add(new File([lines.join('\\n')], 'local.lrc'));"
+          + "const input = document.querySelector('input[type=file]');input.files=data.files;"
+          + "input.dispatchEvent(new Event('change', {bubbles:true}));return true;})()");
+      showLyrics(reader);
+      String cue = "document.querySelector('.line[aria-current]')?.textContent === 'Cue 40'";
+      waitFor(reader, cue + " && scrollY > 0");
+      toggleBars(reader, false);
+      waitFor(reader, "document.querySelector('.measure[aria-current]')?.textContent.includes('Cue 40') === true"
+          + " && localStorage.getItem('liner.bars.v1:layout') === 'bars'");
+      toggleBars(reader, true);
+      waitFor(reader, cue + " && !document.querySelector('.bar-scroll')"
+          + " && localStorage.getItem('liner.bars.v1:layout') === 'lyrics'");
+      assertEquals(40000, awaitTrack("Evening", false).getLong("position"));
+    } finally {
+      session.release();
+      if (reader != null) {
+        MainActivity activity = reader;
+        try {
+          waitFor(activity, "(() => {const key = 'liner.bars.v1:layout';"
+              + "if (window.priorBars === null) localStorage.removeItem(key);"
+              + "else if (window.priorBars !== undefined) localStorage.setItem(key, window.priorBars);"
+              + "return true;})()");
+        } finally {
+          test.runOnMainSync(activity::finish);
+        }
+      }
+      access(original);
+    }
+  }
+
   // Replace only the online responses. Reads of the approved media session
   // still cross the installed app's JavascriptInterface and Android service.
   void connectFixture(MainActivity activity) throws Exception {

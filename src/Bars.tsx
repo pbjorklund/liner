@@ -2,14 +2,16 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import {
   defaults,
   chooseBars,
-  preference,
+  useBarPreference,
   useBarSettings,
   clearBars,
   type Playback,
@@ -78,7 +80,7 @@ type Input = {
   loading?: boolean;
 };
 function useBarSession({ source, file, recording, clock, loading }: Input) {
-  const [wanted, want] = useState(preference);
+  const [wanted, want] = useBarPreference();
   const [editing, edit] = useState(false);
   const { saved, save } = useBarSettings(
     recording,
@@ -120,13 +122,11 @@ function useBarSession({ source, file, recording, clock, loading }: Input) {
       return;
     }
     chooseBars(on);
-    want(on);
   }
   function apply(next?: Settings) {
     const persisted = save(next);
     if (!persisted && !next) return;
     edit(false);
-    want(!!next);
     chooseBars(!!next);
   }
   return {
@@ -174,21 +174,32 @@ export function BarsProvider({
     </Context.Provider>
   );
 }
-export function BarButtons({ remember }: { remember?: () => void }) {
+export function BarButtons({
+  remember,
+  toggle = false,
+}: {
+  remember?: () => void;
+  toggle?: boolean;
+}) {
   const b = useBars();
   return (
     <>
       <button
+        type="button"
         disabled={!b.ready}
         aria-pressed={b.active}
         onClick={() => {
           remember?.();
-          b.select(true);
+          b.select(toggle ? !b.active : true);
         }}
       >
         Bars
       </button>
-      {b.settings && <button onClick={() => b.edit(true)}>Edit bars</button>}
+      {b.settings && (
+        <button type="button" onClick={() => b.edit(true)}>
+          Edit bars
+        </button>
+      )}
     </>
   );
 }
@@ -232,18 +243,36 @@ export function BarsView({
 export function PhoneLayout({
   children,
   fit,
+  visible,
 }: {
   children: ReactNode;
   fit: boolean;
+  visible: boolean;
 }) {
   const bars = useBars();
+  const android = !!window.LinerAndroid;
+  const reader = useRef<HTMLDivElement>(null);
+  const showGrid = android && visible && bars.active && !bars.preparing;
+  useLayoutEffect(() => {
+    if (!showGrid) return;
+    // Bars scrolls inside its own pane. Reveal it on entry and rotation,
+    // not every time the player reports a new position.
+    const reveal = () => reader.current?.scrollIntoView({ block: "start" });
+    reveal();
+    window.addEventListener("resize", reveal);
+    return () => window.removeEventListener("resize", reveal);
+  }, [showGrid]);
   return (
-    <>
+    <div ref={reader} className={android ? "android-reader" : undefined}>
       <nav className="bar-layout" aria-label="Lyrics layout">
-        <button aria-pressed={!bars.active} onClick={() => bars.select(false)}>
+        <button
+          type="button"
+          aria-pressed={!bars.active}
+          onClick={() => bars.select(false)}
+        >
           Lyrics
         </button>
-        <BarButtons />
+        <BarButtons toggle={android} />
       </nav>
       {bars.pending ? (
         <BarsLoading />
@@ -252,7 +281,27 @@ export function PhoneLayout({
       ) : (
         children
       )}
-    </>
+    </div>
+  );
+}
+export function BarsSetting() {
+  const [wanted, , temporary] = useBarPreference();
+  if (!window.LinerAndroid) return null;
+  return (
+    <div className="bars-setting">
+      <button
+        type="button"
+        role="switch"
+        aria-label="Show timed lyrics in bars"
+        aria-checked={wanted}
+        onClick={() => chooseBars(!wanted)}
+      >
+        Show timed lyrics in bars · {wanted ? "On" : "Off"}
+      </button>
+      {temporary && (
+        <p role="status">This choice applies only until you close Liner.</p>
+      )}
+    </div>
   );
 }
 export function ClearBars() {

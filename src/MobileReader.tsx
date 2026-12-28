@@ -127,6 +127,7 @@ function FollowDocument({
 
 const noNotes: Note[] = [];
 export function PhoneReader({
+  visible,
   source,
   notes = noNotes,
   position,
@@ -134,6 +135,7 @@ export function PhoneReader({
   file,
   recording,
 }: {
+  visible: boolean;
   source: string;
   clock: Playback;
   file?: string;
@@ -168,7 +170,9 @@ export function PhoneReader({
       clock={clock}
       recording={recording}
     >
-      <PhoneLayout fit={compact || !!window.LinerAndroid}>{normal}</PhoneLayout>
+      <PhoneLayout fit={compact || !!window.LinerAndroid} visible={visible}>
+        {normal}
+      </PhoneLayout>
     </BarsProvider>
   );
 }

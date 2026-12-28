@@ -36,8 +36,21 @@ function midpoint(box: HTMLElement, target: HTMLElement) {
     box === document.scrollingElement ? 0 : box.getBoundingClientRect().top;
   return box.scrollTop + rect.top + rect.height / 2 - top;
 }
-function followHeight(box: HTMLElement, lyrics?: HTMLElement | null) {
+function followHeight(
+  box: HTMLElement,
+  target: HTMLElement | null,
+  lyrics?: HTMLElement | null,
+) {
   const readingLine = box.clientHeight * 0.25;
+  if (box === document.scrollingElement && target) {
+    // Large text and wrapped lines can reach behind the sticky layout buttons.
+    const tools = box.querySelector<HTMLElement>(".android-reader .bar-layout");
+    if (tools)
+      return Math.max(
+        readingLine,
+        tools.offsetHeight + target.offsetHeight / 2,
+      );
+  }
   const row =
     lyrics?.querySelector<HTMLElement>(".passage-mark.pinned") ??
     lyrics?.querySelector<HTMLElement>(".row.active");
@@ -67,8 +80,11 @@ export function useFollow(
     let destination: number | undefined;
     function follow(animate: boolean) {
       if (!box) return;
-      const goal = followHeight(box, lyrics?.current);
-      box.style.setProperty("--breathing-room", box.clientHeight - goal + "px");
+      const goal = followHeight(box, target, lyrics?.current);
+      box.style.setProperty(
+        "--breathing-room",
+        Math.max(0, box.clientHeight - goal) + "px",
+      );
       if (!target) {
         if (anchor === -1) box.scrollTop = 0;
         return;

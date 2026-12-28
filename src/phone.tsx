@@ -16,8 +16,8 @@ import type { Details } from "./contextCache.ts";
 import { createRoot } from "react-dom/client";
 import { Mast } from "./Mast.tsx";
 import "./style.css";
-import { BarsLoading, ClearBars } from "./Bars.tsx";
-import { preference } from "./barSettings.ts";
+import { BarsLoading, BarsSetting, ClearBars } from "./Bars.tsx";
+import { useBarPreference } from "./barSettings.ts";
 import { PhoneReader } from "./MobileReader.tsx";
 import { useTimedLyrics, type Lookup } from "./useSynced.ts";
 import { normalize, type Song } from "./timing.ts";
@@ -130,8 +130,9 @@ function LyricsStatus({
 }: {
   lyrics: ReturnType<typeof useSongLyrics>;
 }) {
+  const [bars] = useBarPreference();
   if (lyrics.source) return null;
-  if (lyrics.state === "loading" && preference()) return <BarsLoading />;
+  if (lyrics.state === "loading" && bars) return <BarsLoading />;
   return (
     <p role="status">
       {lyrics.state === "loading"
@@ -255,6 +256,7 @@ function SongPage({
       {fileError && <p role="alert">{fileError}</p>}
       <AnnotationStatus {...reader} />
       <PhoneReader
+        visible={active}
         source={lyrics.source}
         file={lyrics.lyricsfile}
         notes={notes}
@@ -390,6 +392,7 @@ function Phone() {
               Manage notification access
             </button>
           )}
+          <BarsSetting />
           <ClearBars />
           <GeniusSettings account={account} />
           <p>
@@ -480,6 +483,7 @@ function SearchPage({
       {error && <p role="alert">{error}</p>}
       <PhoneReader
         key={playback.track?.key}
+        visible={!settings}
         recording={
           playback.track
             ? JSON.stringify([playback.track.key, playback.track.duration])

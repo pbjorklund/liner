@@ -173,15 +173,20 @@ public final class AutoServiceTest {
     assertEquals(0, state.getActions());
   }
 
+  private void toggleSharing(MainActivity phone, boolean enable) throws Exception {
+    String toggle = "document.querySelector('[role=switch][aria-label=\"Show lyrics on Android Auto\"]')";
+    player.waitFor(phone, toggle + "?.getAttribute('aria-checked') === '" + !enable + "'");
+    player.waitFor(phone, "(() => {" + toggle + ".click();return true;})()");
+    player.waitFor(phone, toggle + "?.getAttribute('aria-checked') === '" + enable + "'");
+  }
+
   private MainActivity enableWithFile() throws Exception {
     MainActivity phone = (MainActivity) test.startActivitySync(new Intent(context, MainActivity.class)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
     player.waitFor(phone, "document.querySelector('.now-playing h1')?.textContent === 'Courier'");
     player.waitFor(phone, "(() => {document.querySelector('.setup header button')?.click();"
         + "document.querySelector('button[aria-label=Settings]').click();return true;})()");
-    player.waitFor(phone, "document.querySelector('[role=switch]')?.getAttribute('aria-checked') === 'false'");
-    player.waitFor(phone, "(() => {document.querySelector('[role=switch]').click();return true;})()");
-    player.waitFor(phone, "document.querySelector('[role=switch]')?.getAttribute('aria-checked') === 'true'");
+    toggleSharing(phone, true);
     player.waitFor(phone, "(() => {document.querySelector('button[aria-label=Settings]').click();"
         + "const file = new File(['[00:00]Opening\\n[00:15]Station\\n[00:35]Tunnel"
         + "\\n[00:50]Bridge\\n[01:10]End'], 'private.lrc');"
@@ -249,8 +254,7 @@ public final class AutoServiceTest {
       otherPair.waitFor("Notification access is off");
       test.runOnMainSync(() -> test.callActivityOnResume(activity));
       player.waitFor(phone, "(() => {document.querySelector('button[aria-label=Settings]').click();return true;})()");
-      player.waitFor(phone, "document.querySelector('[role=switch]')?.getAttribute('aria-checked') === 'true'");
-      player.waitFor(phone, "(() => {document.querySelector('[role=switch]').click();return true;})()");
+      toggleSharing(phone, false);
       live.waitFor("Android Auto is off");
       assertFalse(settings.getBoolean(AutoLink.ENABLED, true));
       assertTrue(AutoLink.selection().isEmpty());

@@ -34,12 +34,30 @@ export type Playback = {
 
 const prefix = "liner.bars.v1:";
 const clearEvent = "liner-clear-bars";
+// Settings and the open reader share one choice, even before a song loads.
+const layoutListeners = new Set<(on: boolean) => void>();
+let sessionLayout: boolean | undefined;
+
+export function useBarPreference() {
+  const [wanted, want] = useState(preference);
+  useEffect(() => {
+    layoutListeners.add(want);
+    return () => {
+      layoutListeners.delete(want);
+    };
+  }, []);
+  return [wanted, want, sessionLayout !== undefined] as const;
+}
+
 export function clearBars() {
   for (const key of Object.keys(localStorage))
     if (key.startsWith(prefix)) localStorage.removeItem(key);
+  sessionLayout = undefined;
+  for (const update of layoutListeners) update(false);
   window.dispatchEvent(new Event(clearEvent));
 }
-export function preference() {
+function preference() {
+  if (sessionLayout !== undefined) return sessionLayout;
   try {
     return localStorage.getItem(prefix + "layout") === "bars";
   } catch {
@@ -49,9 +67,11 @@ export function preference() {
 export function chooseBars(on: boolean) {
   try {
     localStorage.setItem(prefix + "layout", on ? "bars" : "lyrics");
+    sessionLayout = undefined;
   } catch {
-    /* The in-memory choice still works. */
+    sessionLayout = on;
   }
+  for (const update of layoutListeners) update(on);
 }
 async function fingerprint(text: string) {
   const data = await crypto.subtle.digest(
