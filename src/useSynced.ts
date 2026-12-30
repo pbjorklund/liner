@@ -1,29 +1,22 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useEffectEvent, useState } from "react";
-import { withoutStudio, type Track } from "./timing.ts";
+import type { Track } from "./timing.ts";
+import { lookupLyrics, type Lookup, type Recording } from "./lyricLookup.ts";
 import { lyricsEpoch, onCacheChange } from "./cacheEvents.ts";
 import {
   readCached,
   revised,
-  validators,
   writeCached,
   type CachedLyrics,
-  type LookupResult,
-  type Revision,
 } from "./lyricsCache.ts";
 
-export type Recording = Pick<Track, "title" | "artist" | "album" | "duration">;
-export type Lookup = (
-  track: Recording,
-  revision?: Revision,
-) => Promise<LookupResult | null>;
-const desktop: Lookup = (track, revision) =>
-  invoke("lrclib", { track, revision });
+const desktop: Lookup = (payload) => invoke("lrclib", payload);
 
 type View = {
   key: string;
   state: "off" | "loading" | "ok" | "miss" | "error";
   source?: string;
+  plain?: boolean;
   lyricsfile?: string;
   message?: string;
 };
@@ -57,6 +50,7 @@ export function useTimedLyrics(
           key,
           state: "ok",
           source: row.source,
+          plain: row.plain,
           lyricsfile: row.lyricsfile,
         });
     }
@@ -64,7 +58,12 @@ export function useTimedLyrics(
       if (!active()) return;
       const started = Date.now();
       try {
-        const result = await lookup(recording(), validators(saved));
+        const result = await lookupLyrics(
+          recording(),
+          saved,
+          lookup,
+          () => active() && navigator.onLine,
+        );
         if (!active()) return;
         accept(revised(key, saved, result, started), saved);
       } catch (error) {
@@ -118,6 +117,7 @@ export function useTimedLyrics(
   const current = view.key === key && mode !== "off" ? view : undefined;
   return {
     source: current?.source,
+    plain: current?.plain,
     lyricsfile: current?.lyricsfile,
     message: current?.message,
     state: current?.state ?? (mode === "off" ? "off" : "loading"),
@@ -141,7 +141,7 @@ export function useSynced(
   ]);
   const remote = useTimedLyrics(
     key,
-    { ...track, title: withoutStudio(track.title) },
+    track,
     local || skipLookup || !ready || !track.artist ? "off" : "search",
   );
   return {

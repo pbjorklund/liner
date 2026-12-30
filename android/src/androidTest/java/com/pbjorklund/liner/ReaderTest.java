@@ -129,6 +129,25 @@ public final class ReaderTest {
   }
 
   @Test
+  public void editionSearchUsesOnlyTitleAndArtistAndKeepsPlainLyrics() throws Exception {
+    JSONObject track = new JSONObject().put("title", "Wood").put("artist", "Ferry")
+        .put("album", "Demo").put("duration", 134900).put("source", "private file");
+    assertEquals("https://lrclib.net/api/v2/search?track_name=Wood&artist_name=Ferry",
+        Lyrics.endpoint(track, 0, true).toString());
+    JSONObject row = new JSONObject().put("id", 17).put("trackName", "Wood").put("artistName", "Ferry")
+        .put("duration", 135).put("albumName", "Other").put("instrumental", false)
+        .put("hasSyncedLyrics", false).put("hasPlainLyrics", true).put("plainLyrics", "Gate");
+    JSONObject result = (JSONObject) Lyrics.result(row, 17);
+    assertEquals("Gate", result.getString("plainLyrics"));
+    assertEquals(135, result.getJSONObject("recording").getInt("duration"));
+    assertFalse(result.has("syncedLyrics"));
+    JSONObject candidate = Lyrics.candidates(new JSONArray().put(row)).getJSONArray("candidates").getJSONObject(0);
+    assertEquals("Ferry", candidate.getString("artistName"));
+    assertTrue(candidate.getBoolean("hasPlainLyrics"));
+    assertFalse(candidate.has("plainLyrics"));
+  }
+
+  @Test
   public void keystoreRoundTripAndDisconnect() throws Exception {
     Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
     SharedPreferences prefs = context.getSharedPreferences("reader-test", Context.MODE_PRIVATE);

@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { Lookup } from "./lyricLookup.ts";
 import type { Destination } from "./destinations.ts";
 import type { RequestArt } from "./artwork.ts";
 declare global {
@@ -63,6 +64,8 @@ export function open(url: string) {
   window.LinerAndroid.open(url);
 }
 
+export const androidLyrics: Lookup = (payload) =>
+  call("lyrics", JSON.stringify(payload));
 export const loadArt: RequestArt = (action, value) =>
   call("artwork", JSON.stringify({ action, value }));
 export const launchAlbum = (destination: Destination) =>

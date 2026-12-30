@@ -81,8 +81,8 @@ function AskAccess({
       </p>
       <p>
         With Genius connected, Liner sends the title and artist to Genius for
-        notes and to LRCLIB for timed lyrics. LRCLIB also gets the album and
-        duration when available.
+        notes and to LRCLIB for lyrics. LRCLIB also gets the album and duration
+        when available.
       </p>
       {message && <p role="status">{message}</p>}
       <nav>

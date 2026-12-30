@@ -9,19 +9,6 @@ fn text(track: &Value, key: &str) -> String {
     track[key].as_str().unwrap_or("").trim().to_owned()
 }
 
-fn first_artist(artists: &str) -> String {
-    artists.split(',').next().unwrap_or("").trim().to_owned()
-}
-
-fn last_artist(artists: &str) -> String {
-    artists
-        .split(',')
-        .next_back()
-        .unwrap_or("")
-        .trim()
-        .to_owned()
-}
-
 fn seconds(track: &Value) -> Option<String> {
     let secs = track["duration"].as_f64()? / 1000.0;
     (1.0..=3600.0).contains(&secs).then(|| format!("{secs:.0}"))
@@ -141,34 +128,57 @@ async fn fetch(
     Ok(Some(data))
 }
 
-fn result(row: &Value) -> Option<Value> {
-    Some(json!({"syncedLyrics":synced(row)?, "id":row["id"].as_u64(),
-        "lyricsfile":row["lyricsfile"].as_str().filter(|s| s.len() <= 500_000),
-        "hasWordSync":row["hasWordSync"].as_bool(),
-        "plainLyrics":row["plainLyrics"].as_str().filter(|s| s.len() <= 500_000),
-        "etag":row["etag"].as_str(),"modified":row["modified"].as_str()}))
+fn details(row: &Value) -> Value {
+    json!({"trackName":row["trackName"], "artistName":row["artistName"],
+        "albumName":row["albumName"], "duration":row["duration"]})
 }
 
-fn synced(row: &Value) -> Option<&str> {
-    if row["instrumental"] == true {
+fn candidates(rows: &Value) -> Value {
+    let records = rows
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(20)
+        .map(|row| {
+            let mut item = details(row);
+            for field in ["id", "instrumental", "hasSyncedLyrics", "hasPlainLyrics"] {
+                item[field] = row[field].clone();
+            }
+            item
+        })
+        .collect::<Vec<_>>();
+    json!({"candidates":records})
+}
+
+fn result(row: &Value) -> Option<Value> {
+    let text = |key: &str| row[key].as_str().filter(|s| s.len() <= 500_000);
+    let synced = text("syncedLyrics");
+    let plain = text("plainLyrics");
+    if row["instrumental"] == true || (synced.is_none() && plain.is_none()) {
         return None;
     }
-    row["syncedLyrics"].as_str()
+    Some(
+        json!({"syncedLyrics":synced, "id":row["id"].as_u64(), "recording":details(row),
+        "lyricsfile":text("lyricsfile"), "hasWordSync":row["hasWordSync"].as_bool(),
+        "plainLyrics":plain, "etag":row["etag"].as_str(),"modified":row["modified"].as_str()}),
+    )
 }
 
-fn distance(row: &Value, duration: f64) -> f64 {
-    (row["duration"].as_f64().unwrap_or(0.0) * 1000.0 - duration).abs()
-}
-
-/// Best synced lyrics for a track: the exact-signature endpoint first, then a duration-ranked search.
+/// The shared reader selects editions. Never retry by dropping the duration
+/// or replacing the artist with the last guest on the track.
 #[tauri::command]
 pub async fn lrclib(
     client: tauri::State<'_, Client>,
     track: Value,
     revision: Option<Value>,
+    search: Option<bool>,
 ) -> Result<Value, String> {
     if let Some(saved) = revision.filter(|r| r["id"].as_u64().is_some_and(|id| id > 0)) {
         return refresh(&client, &saved).await;
+    }
+    if search == Some(true) {
+        let rows = get_json(request(&client, &track, true)).await?;
+        return Ok(candidates(&rows.unwrap_or(Value::Null)));
     }
     lookup(&client, track).await
 }
@@ -186,62 +196,31 @@ async fn refresh(client: &Client, saved: &Value) -> Result<Value, String> {
     }
 }
 
+fn request(client: &Client, track: &Value, search: bool) -> reqwest::RequestBuilder {
+    let path = if search { "v2/search" } else { "get" };
+    let mut request = client
+        .get(format!("https://lrclib.net/api/{path}"))
+        .header(header::USER_AGENT, USER_AGENT)
+        .timeout(Duration::from_secs(10))
+        .query(&[
+            ("track_name", text(track, "title")),
+            ("artist_name", text(track, "artist")),
+        ]);
+    if !search {
+        let album = text(track, "album");
+        if !album.is_empty() {
+            request = request.query(&[("album_name", album)]);
+        }
+        if let Some(duration) = seconds(track) {
+            request = request.query(&[("duration", duration)]);
+        }
+    }
+    request
+}
+
 pub async fn lookup(client: &Client, track: Value) -> Result<Value, String> {
-    let base = |path: &str| {
-        client
-            .get(format!("https://lrclib.net/api/{path}"))
-            .header(header::USER_AGENT, USER_AGENT)
-            .timeout(Duration::from_secs(10))
-    };
-    let title = text(&track, "title");
-    let artists = text(&track, "artist");
-    let album = text(&track, "album");
-    // SONE joins multiple artists with ", "; services differ in which form they index.
-    let mut forms = Vec::new();
-    for artist in [
-        artists.clone(),
-        first_artist(&artists),
-        last_artist(&artists),
-    ] {
-        if !artist.is_empty() && !forms.contains(&artist) {
-            forms.push(artist);
-        }
-    }
-    let mut metadata = Vec::new();
-    if !album.is_empty() {
-        metadata.push(("album_name", album));
-    }
-    if let Some(duration) = seconds(&track) {
-        metadata.push(("duration", duration));
-    }
-    let mut variants = vec![metadata.as_slice()];
-    if !metadata.is_empty() {
-        variants.push(&[]);
-    }
-    for params in variants {
-        for artist in &forms {
-            let request = base("get")
-                .query(&[("track_name", &title), ("artist_name", artist)])
-                .query(params);
-            if let Some(item) = get_json(request).await?.as_ref().and_then(result) {
-                return Ok(item);
-            }
-        }
-    }
-    let rows = get_json(base("search").query(&[
-        ("q", format!("{title} {artists}")),
-        ("artist_name", artists.clone()),
-    ]))
-    .await?
-    .and_then(|rows| rows.as_array().cloned())
-    .unwrap_or_default();
-    let duration = track["duration"].as_f64().unwrap_or_default();
-    rows.iter()
-        .filter(|row| synced(row).is_some())
-        .filter(|row| duration <= 0.0 || distance(row, duration) <= 3000.0)
-        .min_by(|a, b| distance(a, duration).total_cmp(&distance(b, duration)))
-        .and_then(result)
-        .ok_or_else(|| "No synced lyrics found for this track.".into())
+    let row = get_json(request(client, &track, false)).await?;
+    Ok(row.as_ref().and_then(result).unwrap_or(Value::Null))
 }
 
 #[cfg(test)]
@@ -273,6 +252,31 @@ mod tests {
         assert_eq!(item["plainLyrics"], "Gate\nPlatform");
         assert!(item.get("artistName").is_none());
         assert!(result(&json!({"instrumental":true, "syncedLyrics":"[00:02]Gate"})).is_none());
+    }
+    #[test]
+    fn metadata_search_and_plain_lyrics_are_separate() {
+        let row = json!({"id":9, "trackName":"Gate", "artistName":"North Loop", "albumName":"Stations", "duration":421,
+            "plainLyrics":"Gate", "hasSyncedLyrics":false, "hasPlainLyrics":true, "instrumental":false});
+        let item = result(&row).unwrap();
+        assert_eq!(item["plainLyrics"], "Gate");
+        assert_eq!(item["recording"]["duration"], 421);
+        let search = candidates(&json!([row]));
+        assert_eq!(search["candidates"][0]["id"], 9);
+        assert!(search["candidates"][0].get("plainLyrics").is_none());
+        let track = json!({"title":"Gate", "artist":"North Loop", "album":"Stations", "duration":421100, "player":"private"});
+        let client = Client::new();
+        let url = |search| {
+            request(&client, &track, search)
+                .build()
+                .unwrap()
+                .url()
+                .clone()
+        };
+        assert_eq!(
+            url(true).as_str(),
+            "https://lrclib.net/api/v2/search?track_name=Gate&artist_name=North+Loop"
+        );
+        assert_eq!(url(false).as_str(), "https://lrclib.net/api/get?track_name=Gate&artist_name=North+Loop&album_name=Stations&duration=421");
     }
     #[test]
     fn fine_timing_is_optional_and_bounded() {

@@ -346,6 +346,17 @@ test("Android Auto can read the phone's saved copy offline; clearing songs retir
   const tagged = await until(page, "Marker 4 1", studio, "Note 1");
   assert.equal(tagged.title, studio.track.title);
   assert.deepEqual(tagged.lyrics, offline.lyrics);
+  const catalog = {
+    track: {
+      ...input.track,
+      artist: "North Loop ft. River",
+      title: "Half Past Two (2014 Remaster)",
+    },
+  };
+  assert.deepEqual(
+    (await until(page, "Marker 4 1", catalog, "Note 1")).lyrics,
+    offline.lyrics,
+  );
   await until(page, "Marker 4 1", input, "Note 1");
   const cleared = await frame(page, { ...input, cleared: true });
   assert.match(cleared.status, /Waiting for the next song/);

@@ -376,6 +376,7 @@ function Session({
               }
             />
             <ReadingControls
+              timed={model.timed}
               source={source}
               manual={manual}
               notesCount={model.ordered.length}

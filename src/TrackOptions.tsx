@@ -43,6 +43,7 @@ export function TrackOptions({ children }: { children: ReactNode }) {
   );
 }
 export function ReadingControls({
+  timed,
   source,
   manual,
   notesCount,
@@ -53,6 +54,7 @@ export function ReadingControls({
   offset,
   adjust,
 }: {
+  timed: boolean;
   source?: string;
   manual: string;
   notesCount: number;
@@ -71,7 +73,7 @@ export function ReadingControls({
             aria-pressed={mode === "live"}
             onClick={() => setMode("live")}
           >
-            Live lines
+            {timed ? "Live lines" : "Lyrics"}
           </button>
           <button aria-pressed={mode === "all"} onClick={() => setMode("all")}>
             All notes · {notesCount}
@@ -79,12 +81,13 @@ export function ReadingControls({
         </nav>
       )}
       {source && mode === "live" && <LayoutChoice />}
-      {source && (
+      {source && !timed && <span>Untimed lyrics · LRCLIB</span>}
+      {timed && (
         <div className="bar sync">
           <span
             title={manual ? "Manual file" : (filename ?? origin ?? undefined)}
           >
-            {manual ? "LRC" : (origin ?? "No lyrics")}
+            {manual ? "LRC" : origin}
             {offset ? ` ${offset > 0 ? "+" : ""}${offset} ms` : ""}
           </span>
           <div className="segmented">

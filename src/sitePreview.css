@@ -70,6 +70,7 @@ main.phone.preview {
   text-decoration: none;
   box-shadow: inset 0 -2px currentColor;
 }
+.preview .bar-pattern,
 .preview .bar-tempo,
 .preview .bar-scroll {
   width: calc(100% - 24px);

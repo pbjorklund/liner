@@ -1,4 +1,6 @@
 import { groupsOf } from "./lrc.ts";
+import { catalog, normalize, type Names } from "./catalog.ts";
+export { normalize } from "./catalog.ts";
 
 export type Line = { at?: number; text: string };
 export type Note = {
@@ -83,52 +85,38 @@ export function currentLine(lines: Line[], position?: number) {
     : lines.findLastIndex((l) => l.at !== undefined && l.at <= position);
 }
 
-export const normalize = (text: string) =>
-  text
-    .normalize("NFKD")
-    .toLowerCase()
-    .replace(/\p{M}|['’]/gu, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-// Some catalogs append a studio label to every track. A bare word, a
-// subtitle or a different take (including Live in Studio) is part of the title.
-export function withoutStudio(title: string) {
-  const base = title
-    .trim()
-    .replace(
-      /(?:\(\s*studio(?:\s+version)?\s*\)|\[\s*studio(?:\s+version)?\s*\]|\s[-\u2013\u2014]\s+studio(?:\s+version)?)$/i,
-      "",
-    )
-    .trimEnd();
-  return normalize(base) ? base : title;
-}
-
-// SONE can list the same guest in the artist credits and the title.
-function withoutGuest(title: string) {
+// Compare the original spellings before falling back to catalog labels. A
+// missing guest is common; two explicitly different credits are not equivalent.
+export function songRank(track: Names, hit: Names) {
+  const wanted = catalog(track),
+    candidate = catalog(hit);
+  const artist = normalize(wanted.artist),
+    title = normalize(wanted.title);
+  if (!artist || !title) return 0;
+  const full = normalize(wanted.full) === normalize(candidate.full);
+  if (!full && normalize(candidate.full) !== artist) return 0;
+  if (wanted.guest && candidate.guest && wanted.guest !== candidate.guest)
+    return 0;
+  const exact = normalize(track.title) === normalize(hit.title);
+  if (!exact && title !== normalize(candidate.title)) return 0;
   return (
-    title
-      .replace(/\s*[(\[](?:feat\.?|ft\.?|featuring)\s+[^)\]]+[)\]]\s*$/i, "")
-      .trim() || title
+    1 +
+    Number(full) +
+    2 * Number(!!wanted.guest && wanted.guest === candidate.guest) +
+    4 * Number(exact)
   );
 }
-// Guest credits can appear on either side of the studio label.
-export function songTitle(title: string) {
-  const credited = withoutGuest(title);
-  const base = withoutStudio(credited);
-  return base === credited ? base : withoutGuest(base);
-}
-export function autoMatch(track: Track, hits: Song[]) {
-  const artist = normalize(track.artist.split(", ")[0]);
-  const title = normalize(track.title);
-  if (!artist || !title) return;
-  const candidates = hits.filter((hit) => normalize(hit.artist) === artist);
-  const exact = candidates.filter((hit) => normalize(hit.title) === title);
-  if (exact.length) return exact.length === 1 ? exact[0] : undefined;
-  const base = normalize(songTitle(track.title));
-  const matches = candidates.filter(
-    (hit) => normalize(songTitle(hit.title)) === base,
-  );
-  return matches.length === 1 ? matches[0] : undefined;
+export function autoMatch(track: Names, hits: Song[]) {
+  let best = 0,
+    match: Song | undefined;
+  for (const hit of hits) {
+    const score = songRank(track, hit);
+    if (score === best) match = undefined;
+    if (score <= best) continue;
+    best = score;
+    match = hit;
+  }
+  return match;
 }
 // The displayed LRC owns all character offsets (including saved edits). A
 // Lyricsfile is a second transcription, not a replacement for that text.

@@ -26,10 +26,14 @@ final class Lyrics {
     return new Genius.UserError("LRCLIB asked Liner to wait. Try again in " + ((remaining+999)/1000) + " s.");
   }
   static Uri endpoint(JSONObject track, long recordingId) throws JSONException {
-    Uri.Builder url = Uri.parse("https://lrclib.net/api/get").buildUpon();
+    return endpoint(track, recordingId, false);
+  }
+  static Uri endpoint(JSONObject track, long recordingId, boolean search) throws JSONException {
+    Uri.Builder url = Uri.parse(search ? "https://lrclib.net/api/v2/search" : "https://lrclib.net/api/get").buildUpon();
     if (recordingId > 0) return url.appendPath(Long.toString(recordingId)).build();
     url.appendQueryParameter("track_name", track.getString("title").trim());
     url.appendQueryParameter("artist_name", track.getString("artist").trim());
+    if (search) return url.build();
     String album = track.optString("album", "").trim();
     if (!album.isEmpty()) url.appendQueryParameter("album_name", album);
     long seconds = Math.round(track.optDouble("duration", 0) / 1000);
@@ -45,7 +49,7 @@ final class Lyrics {
     if (value.matches("[ -~]{1,512}")) connection.setRequestProperty(header, value);
   }
 
-  private static JSONObject read(InputStream input) throws IOException, JSONException {
+  private static String read(InputStream input) throws IOException, JSONException {
     try (InputStream stream = input) {
       ByteArrayOutputStream bytes = new ByteArrayOutputStream();
       byte[] chunk = new byte[8192];
@@ -54,24 +58,40 @@ final class Lyrics {
         if (bytes.size() + n > 4000000) throw new IOException();
         bytes.write(chunk, 0, n);
       }
-      return new JSONObject(bytes.toString(UTF_8.name()));
+      return bytes.toString(UTF_8.name());
     }
+  }
+
+  private static final String[] DETAILS = {"trackName", "artistName", "albumName", "duration"};
+
+  static JSONObject candidates(JSONArray rows) throws JSONException {
+    JSONArray items = new JSONArray();
+    for (int i = 0; i < Math.min(rows.length(), 20); i++) {
+      JSONObject row = rows.optJSONObject(i);
+      if (row == null) continue;
+      JSONObject item = new JSONObject(row, DETAILS);
+      for (String field : new String[]{"id", "instrumental", "hasSyncedLyrics", "hasPlainLyrics"})
+        item.put(field, row.opt(field));
+      items.put(item);
+    }
+    return new JSONObject().put("candidates", items);
   }
 
   static Object result(JSONObject row, long expectedId) throws JSONException {
     long id = row.getLong("id");
-    if (id <= 0 || (expectedId > 0 && expectedId != id) || row.optBoolean("instrumental")
-        || !(row.opt("syncedLyrics") instanceof String)) return JSONObject.NULL;
-    JSONObject item = new JSONObject().put("id", id).put("syncedLyrics", row.getString("syncedLyrics"));
-    for (String field : new String[]{"lyricsfile", "plainLyrics"}) {
+    if (id <= 0 || (expectedId > 0 && expectedId != id) || row.optBoolean("instrumental"))
+      return JSONObject.NULL;
+    JSONObject item = new JSONObject().put("id", id).put("recording", new JSONObject(row, DETAILS));
+    for (String field : new String[]{"syncedLyrics", "lyricsfile", "plainLyrics"}) {
       Object value = row.opt(field);
       if (value instanceof String && ((String) value).getBytes(UTF_8).length <= 500000) item.put(field, value);
     }
+    if (!item.has("syncedLyrics") && !item.has("plainLyrics")) return JSONObject.NULL;
     if (row.opt("hasWordSync") instanceof Boolean) item.put("hasWordSync", row.getBoolean("hasWordSync"));
     return item;
   }
 
-  private static Object fetch(HttpURLConnection connection, long id) throws Exception {
+  private static Object fetch(HttpURLConnection connection, long id, boolean search) throws Exception {
     int code = connection.getResponseCode();
     if (code == 304) return new JSONObject().put("unchanged", true);
     if (code == 404) return JSONObject.NULL;
@@ -81,7 +101,9 @@ final class Lyrics {
       throw waitMessage(delay);
     }
     if (code != 200) throw new Genius.UserError("LRCLIB returned HTTP " + code + ". Try again later.");
-    Object item = result(read(connection.getInputStream()), id);
+    String body = read(connection.getInputStream());
+    if (search) return candidates(new JSONArray(body));
+    Object item = result(new JSONObject(body), id);
     if (item instanceof JSONObject)
       ((JSONObject) item).put("etag", connection.getHeaderField("ETag"))
           .put("modified", connection.getHeaderField("Last-Modified"));
@@ -101,7 +123,8 @@ final class Lyrics {
     JSONObject payload = new JSONObject(value);
     JSONObject previous = payload.optJSONObject("revision");
     long id = previous == null ? 0 : previous.optLong("id");
-    Uri uri = endpoint(payload.getJSONObject("track"), id);
+    boolean search = id == 0 && payload.optBoolean("search");
+    Uri uri = endpoint(payload.getJSONObject("track"), id, search);
     HttpURLConnection conn = (HttpURLConnection) new URL(uri.toString()).openConnection();
     try {
       conn.setInstanceFollowRedirects(false);
@@ -113,9 +136,9 @@ final class Lyrics {
         validator(conn, previous, "etag", "If-None-Match");
         validator(conn, previous, "modified", "If-Modified-Since");
       }
-      return fetch(conn, id);
+      return fetch(conn, id, search);
     } catch (IOException | JSONException e) {
-      throw new Genius.UserError("Could not load timed lyrics from LRCLIB.");
+      throw new Genius.UserError("Could not load lyrics from LRCLIB.");
     } finally {
       available = SystemClock.elapsedRealtime() + 250;
       conn.disconnect();

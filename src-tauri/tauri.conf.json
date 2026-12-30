@@ -1,6 +1,6 @@
 {
   "productName": "Liner",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "identifier": "com.pbjorklund.liner",
   "build": {
     "frontendDist": "../dist",

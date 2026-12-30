@@ -7,7 +7,7 @@ import {
   GeniusSettings,
   openTokenSettings,
 } from "./GeniusSettings.tsx";
-import { call, open, loadArt } from "./readerBridge.ts";
+import { androidLyrics, call, open, loadArt } from "./readerBridge.ts";
 import { ReaderAlbum } from "./ReaderAlbum.tsx";
 import { ReleaseDate } from "./ReleaseDate.tsx";
 import { useState } from "react";
@@ -19,7 +19,7 @@ import "./style.css";
 import { BarsLoading, BarsSetting, ClearBars } from "./Bars.tsx";
 import { useBarPreference } from "./barSettings.ts";
 import { PhoneReader } from "./MobileReader.tsx";
-import { useTimedLyrics, type Lookup } from "./useSynced.ts";
+import { useTimedLyrics } from "./useSynced.ts";
 import { normalize, type Song } from "./timing.ts";
 import { PlaybackTime, PlayingOffer, SearchForm } from "./PlayingOffer.tsx";
 import {
@@ -31,9 +31,6 @@ import {
   type Playback,
 } from "./useAndroidPlayback.ts";
 import { usePhoneSearch } from "./usePhoneSearch.ts";
-
-const androidLyrics: Lookup = (track, revision) =>
-  call("lyrics", JSON.stringify({ track, revision }));
 
 function albumData(song: Song, track?: Playing, info?: Details) {
   const title = track?.album || info?.albumName || "";
@@ -131,6 +128,7 @@ function LyricsStatus({
   lyrics: ReturnType<typeof useSongLyrics>;
 }) {
   const [bars] = useBarPreference();
+  if (lyrics.plain) return <p role="status">Untimed lyrics · LRCLIB</p>;
   if (lyrics.source) return null;
   if (lyrics.state === "loading" && bars) return <BarsLoading />;
   return (
@@ -138,7 +136,7 @@ function LyricsStatus({
       {lyrics.state === "loading"
         ? "Looking for timed lyrics…"
         : lyrics.message ||
-          "No timed lyrics found. Open your own LRC or TXT file."}
+          "No matching lyrics on LRCLIB. Open your own LRC or TXT file."}
       {lyrics.state === "error" && (
         <button type="button" onClick={lyrics.retry}>
           Retry lyrics
@@ -399,7 +397,7 @@ function Phone() {
             {android &&
               "With notification access and Genius connected, Liner automatically searches Genius for each playing song by title and artist. "}
             Liner sends the title, artist, album and duration to LRCLIB for
-            timed lyrics. Your files stay on this device.
+            lyrics. Your files stay on this device.
           </p>
           <AndroidAuto settings={car} />
           <SavedSongs />

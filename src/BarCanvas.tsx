@@ -10,6 +10,7 @@ import {
 import type { CueLine } from "./timing.ts";
 import { location, measureAt } from "./barGrid.ts";
 import { useBarCursor } from "./useBarCursor.ts";
+import { BarPatterns, lineStarts, spoken } from "./BarPatterns.tsx";
 import { BarTempo, type TempoSource } from "./BarTempo.tsx";
 import { release } from "./vocalTimeline.ts";
 import { hitsFor, phrases, type Unit, type Hit } from "./barLyrics.ts";
@@ -119,10 +120,28 @@ function usePage(
     [lines, phrasesByLine, settings.detail, offset, duration, settings.grid],
   );
   const [through, extend] = useState(0);
-  const layout = useMemo(
-    () => build(settings, hits, duration, through, width, fit, textScale),
-    [settings, hits, duration, through, width, fit, textScale],
+  const starts = useMemo(
+    () => lineStarts(hits, lines, offset),
+    [hits, lines, offset],
   );
+  const layout = useMemo(() => {
+    const result = build(
+      settings,
+      hits,
+      duration,
+      through,
+      width,
+      fit,
+      textScale,
+    );
+    // An instrumental break can start between beats without a vocal onset.
+    const rests = starts.filter((s) => s.voice === undefined);
+    if (result.page && rests.length) {
+      result.page.events.push(...rests.map((s) => s.at));
+      result.page.events.sort((a, b) => a - b);
+    }
+    return result;
+  }, [settings, hits, duration, through, width, fit, textScale, starts]);
   useEffect(() => {
     if (duration || !layout.page) return;
     const now = clock.read(performance.now());
@@ -132,7 +151,7 @@ function usePage(
     () => hits.some((h) => h.origin === "estimated"),
     [hits],
   );
-  return { matches, estimated, ...layout };
+  return { matches, starts, estimated, ...layout };
 }
 function visible(page: Page, top: number, height: number, focus?: string) {
   const start = Math.max(0, floorIndex(page.rows, top, (r) => r.top) - 3);
@@ -151,7 +170,13 @@ function tone(unit: Unit, map: RhymeMap, selected?: string) {
   const key = selected ?? keys[0];
   const match = !!key && keys.includes(key);
   const color = match ? map.colors.get(key) || (selected ? "sky" : "") : "";
-  return { color, match, keys };
+  const pattern = key?.split(":", 1)[0];
+  return {
+    color,
+    match,
+    keys,
+    pattern: match && key.includes(":") ? pattern : undefined,
+  };
 }
 function reveal(el: HTMLElement, index: number, page: Page, time?: number) {
   const row = page.rows[index];
@@ -241,25 +266,14 @@ function navigation(
   if (!unit) return ids[0];
   return ids[(ids.indexOf(unit) + direction + ids.length) % ids.length];
 }
-function spoken(unit: Unit, row: Row, beat: number, hit: Hit, keys: string[]) {
-  const family = keys
-    .map((key) =>
-      key.startsWith("repeat:")
-        ? " · repeated phrase " + key.slice(7)
-        : key.startsWith("prefix:")
-          ? " · matching opening " + key.slice(7)
-          : " · rhyme " + key,
-    )
-    .join("");
-  const source = hit.origin === "estimated" ? "estimated " : "";
-  const position =
-    " · beat " + beat + " · " + source + Math.round(hit.at) + " milliseconds";
-  return unit.word + " · bar " + row.number + position + family;
-}
 export function BarCanvas(props: Props) {
   const pane = useRef<HTMLDivElement>(null);
   const { width, height, textScale } = useSize(pane, props.fit);
-  const { matches, page, estimated, error } = usePage(props, width, textScale);
+  const { matches, starts, page, estimated, error } = usePage(
+    props,
+    width,
+    textScale,
+  );
   const { cursor: now, needle } = useBarCursor(props.clock, page);
   const { held, hold, top, scroll, current } = useScroll(
     pane,
@@ -337,6 +351,14 @@ export function BarCanvas(props: Props) {
         beat={pulse}
         top={top}
         basis={props.basis}
+      />
+      <BarPatterns
+        page={page}
+        top={top}
+        starts={starts}
+        now={held ? undefined : now}
+        matches={matches}
+        selected={selected}
       />
       <div
         className="bar-scroll"
@@ -423,7 +445,7 @@ export function BarCanvas(props: Props) {
                         }}
                       >
                         {hit.units.map((unit) => {
-                          const { color, match, keys } = tone(
+                          const { color, match, keys, pattern } = tone(
                             unit,
                             matches,
                             selected,
@@ -435,14 +457,9 @@ export function BarCanvas(props: Props) {
                               className="bar-word"
                               data-hit={unit.id}
                               data-tone={color}
+                              data-pattern={pattern}
                               data-muted={(!!selected && !match) || undefined}
-                              aria-label={spoken(
-                                unit,
-                                row,
-                                hit.beat,
-                                hit,
-                                keys,
-                              )}
+                              aria-label={spoken(unit, row, hit, keys, matches)}
                               aria-pressed={selected ? match : undefined}
                               onFocus={() => focusOn(unit.id)}
                               onClick={() => isolate(keys)}

@@ -3,7 +3,14 @@ import { lyricsEpoch } from "./cacheEvents.ts";
 
 // Only the provider's recording ID and HTTP validators travel back to LRCLIB.
 export type Revision = { id?: number; etag?: string; modified?: string };
+export type RecordDetails = {
+  trackName: string;
+  artistName: string;
+  albumName: string;
+  duration: number;
+};
 export type LookupResult = Revision & {
+  recording?: RecordDetails;
   syncedLyrics?: string;
   lyricsfile?: string;
   hasWordSync?: boolean;
@@ -13,6 +20,7 @@ export type LookupResult = Revision & {
 export type CachedLyrics = {
   key: string;
   source: string;
+  plain?: boolean;
   lyricsfile?: string;
   hasWordSync?: boolean;
   revision: Revision;
@@ -32,11 +40,15 @@ function safeText(value: unknown): value is string {
   );
 }
 
-function validLrc(value: unknown): value is string {
+export function validLrc(value: unknown): value is string {
   if (!safeText(value)) return false;
   return parseLrc(value).some(
     (line) => Number.isFinite(line.at) && !!line.text,
   );
+}
+
+function plainText(value: unknown): value is string {
+  return safeText(value) && !!value.trim() && !parseLrc(value).length;
 }
 
 // Some recordings have timestamps only for the opening section. Use the
@@ -108,7 +120,7 @@ export async function readCached(
     );
     if (
       row?.key === key &&
-      validLrc(row.source) &&
+      (row.plain ? plainText(row.source) : validLrc(row.source)) &&
       row.revision &&
       Number.isFinite(row.saved)
     )
@@ -194,8 +206,10 @@ export async function writeCached(row: CachedLyrics, generation: number) {
         if (
           current &&
           (current.saved > row.saved ||
-            (validLrc(current.source) &&
-              (outdated(current.revision ?? {}, row.revision) ||
+            (!current.plain &&
+              validLrc(current.source) &&
+              (row.plain ||
+                outdated(current.revision ?? {}, row.revision) ||
                 losesCoverage(current.source, row.source))))
         )
           return;
@@ -231,6 +245,7 @@ function outdated(previous: Revision, result: Revision) {
 
 function sameTiming(row: CachedLyrics, result: LookupResult, file?: string) {
   return (
+    row.checkedPlain &&
     row.checkedWords &&
     row.lyricsfile === file &&
     row.hasWordSync === result.hasWordSync
@@ -262,6 +277,35 @@ function timedFile(result: LookupResult) {
     ? value
     : undefined;
 }
+function plainCopy(
+  key: string,
+  cached: CachedLyrics | undefined,
+  result: LookupResult,
+  saved: number,
+): CachedLyrics | undefined {
+  const { id, etag, modified, plainLyrics } = result;
+  if (!plainText(plainLyrics))
+    throw Error("No readable lyrics for this track.");
+  if (cached && (!cached.plain || outdated(cached.revision, result)))
+    return cached;
+  return {
+    key,
+    source: plainLyrics.trim(),
+    plain: true,
+    revision: { id, etag, modified },
+    saved,
+    checkedWords: true,
+    checkedPlain: true,
+  };
+}
+
+function sameRevision(row: CachedLyrics, result: LookupResult) {
+  return (
+    row.revision.id === result.id &&
+    row.revision.modified === result.modified &&
+    row.revision.etag === result.etag
+  );
+}
 export function revised(
   key: string,
   cached: CachedLyrics | undefined,
@@ -270,19 +314,18 @@ export function revised(
 ) {
   if (!result || result.unchanged) return cached;
   if (!validLrc(result.syncedLyrics))
-    throw Error("No readable timed lyrics for this track.");
+    return plainCopy(key, cached, result, started);
   const { id, etag, modified } = result;
   const lyricsfile = timedFile(result);
+  if (cached?.plain && cached.revision.id !== result.id) cached = undefined;
   if (cached && outdated(cached.revision, result)) return cached;
   const source = withContinuation(result.syncedLyrics, result.plainLyrics);
   if (cached && partial(cached, result, source, lyricsfile)) return cached;
   if (
-    cached?.checkedPlain &&
+    cached &&
     cached.source === source &&
     sameTiming(cached, result, lyricsfile) &&
-    cached.revision.etag === etag &&
-    cached.revision.modified === modified &&
-    cached.revision.id === id
+    sameRevision(cached, result)
   )
     return cached;
   return {

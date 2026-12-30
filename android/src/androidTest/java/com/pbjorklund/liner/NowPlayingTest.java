@@ -202,6 +202,11 @@ public final class NowPlayingTest {
         + "return reply([{id:window.lookups.length, title, artist:'North Loop',url:'https://genius.com/'}]);}"
         + "if (action === 'song') return reply({description:'Summary ' + value});"
         + "if (action === 'notes') return reply([{id:Number(value),fragment:'Gate',body:'Note ' + value}]);"
+        + "if (action === 'lyrics' && JSON.parse(value).track.title === 'Westbound') {"
+        + "const q = JSON.parse(value), recording = {trackName:'Westbound',artistName:'North Loop',albumName:'Collection',duration:120};"
+        + "if(q.search) return reply({candidates:[{...recording,id:65,hasSyncedLyrics:true,instrumental:false}]});"
+        + "if(q.revision?.id===65) return reply({recording,id:65,syncedLyrics:'[00:00]Night\\n[00:15]Rain\\n[01:00]Light\\n[01:30]Train'});"
+        + "return reply({id:64,plainLyrics:'Night\\nRain\\nLight\\nTrain'});}"
         + "if (action === 'lyrics') return reply({id:42,"
         + "syncedLyrics:'[00:00]Start\\n[00:15]Gate\\n[00:35]Tunnel\\n[00:40]End'});"
         + "return reply(null);}}});"
@@ -244,12 +249,19 @@ public final class NowPlayingTest {
       waitFor(reader, "!document.querySelector('.time')");
       publish(session, "Skipped", PlaybackState.STATE_PLAYING, 0);
       SystemClock.sleep(1300);
-      publish(session, "Westbound (Studio)", PlaybackState.STATE_PLAYING, 20000);
-      awaitTrack("Westbound (Studio)", true);
+      String edition = "Westbound (Studio) - 2014 Remaster";
+      publish(session, edition, PlaybackState.STATE_PLAYING, 20000);
+      awaitTrack(edition, true);
       test.runOnMainSync(() -> test.callActivityOnResume(reader));
       waitFor(reader, "document.querySelector('.summary p')?.textContent === 'Summary 3'");
       waitFor(reader, "document.querySelector('.song-heading h1')?.textContent === 'Westbound'");
       waitFor(reader, "window.lookups.join('|') === 'North Loop Half Past Two|North Loop Gate|North Loop Westbound'");
+      showLyrics(reader);
+      waitFor(reader, "document.querySelector('.line[aria-current]')?.textContent === 'Rain'");
+      // The lyrics can render before the saved bar map has loaded.
+      toggleBars(reader, false);
+      waitFor(reader, "document.querySelector('.scheme')?.textContent === 'ABAB'");
+      toggleBars(reader, true);
       access(false);
       waitFor(reader, "!!document.querySelector('.now-playing nav') && !document.querySelector('.summary')");
     } finally {

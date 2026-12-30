@@ -58,7 +58,9 @@ Each row is one bar. The columns are beats. When the player shares its position,
 
 On phones, each bar fits on one line. Liner narrows the text in crowded beats so you never have to scroll sideways. **Edit bars → Zoom** enlarges the lyrics where there's room.
 
-Matching colors connect rhymes, repeated phrases and words that share an opening sound. Select a word to isolate its matches without seeking. Use the left and right arrows to move between them. Press Escape or choose **Resume live** to follow playback again.
+Above the grid, **ABAB** means the first and third lines rhyme, as do the second and fourth. **AABB** marks two couplets. The underline follows the current lyric line, even when it crosses a bar. A dash means Liner found no clear partner for that ending.
+
+Select a colored word to see which sounds match. Select it again to cycle through overlapping patterns, including internal rhymes, repeated phrases, alliteration and shared vowel sounds. Dotted underlines mark repetition. Choose **Edit bars → Suggest near rhymes** to show less certain matches with dashed underlines. Use the left and right arrows to move between matches without seeking. Press Escape or choose **Resume live** to follow playback again.
 
 Liner matches LRCLIB word times to the displayed lyrics even when punctuation or line times differ slightly. It skips uncertain matches and keeps your edits and embedded LRC timestamps. For longer songs, it checks the tempo against repeated phrases across the recording.
 
@@ -98,7 +100,7 @@ Choose **About the album → Find album links**. Liner checks MusicBrainz for an
 
 ## Read without a player
 
-With Genius connected, search by artist and title and choose a result. If Genius is offline, search for a previously saved title or artist. Liner displays saved lyrics first and checks LRCLIB for updates in the background. Each note appears below the passage it explains. If there are no timed lyrics, you can still browse the notes or open your own TXT or LRC file. Local files work without a Genius account.
+With Genius connected, search by artist and title and choose a result. If Genius is offline, search for a previously saved title or artist. Liner displays saved lyrics first and checks LRCLIB for updates in the background. Each note appears below the passage it explains. If LRCLIB has only plain text, you can read it with the notes without a playback highlight. You can also open your own TXT or LRC file. Local files work without a Genius account.
 
 ![The standalone desktop reader shows the song summary and an uninterrupted column of lyrics and notes.](docs/screenshots/reader.png)
 
@@ -135,7 +137,7 @@ Anyone in the car can see those details, including lines from a timed file you o
 
 ## Download Liner
 
-Choose your package from [Liner v0.5.0](https://github.com/pbjorklund/liner/releases/tag/v0.5.0). Check the package's SHA-256 digest against the release's `SHA256SUMS` file before installing.
+Choose your package from [Liner v0.6.0](https://github.com/pbjorklund/liner/releases/tag/v0.6.0). Check the package's SHA-256 digest against the release's `SHA256SUMS` file before installing.
 
 | System | Download | Reader |
 | --- | --- | --- |
@@ -145,9 +147,9 @@ Choose your package from [Liner v0.5.0](https://github.com/pbjorklund/liner/rele
 | macOS | Universal app ZIP for Apple silicon and Intel | Standalone |
 | Android 8 or later | Debug APK for testing only | Live lyrics or standalone |
 
-If you see **Browser sign-in is unavailable in this build** in v0.3.0, update to v0.5.0 and open Settings.
+If you see **Browser sign-in is unavailable in this build** in v0.3.0, update to v0.6.0 and open Settings.
 
-On Android, update through Obtainium or install the APK over v0.2.0, v0.2.1, v0.2.2, v0.3.0, v0.3.1, v0.3.2, v0.4.0, v0.4.1 or v0.4.2. These releases use the same signing key. GitHub Actions builds use temporary keys, so Android may reject an update from one of those builds. Uninstalling Liner removes your settings and local app data.
+On Android, update through Obtainium or install the APK over v0.2.0, v0.2.1, v0.2.2, v0.3.0, v0.3.1, v0.3.2, v0.4.0, v0.4.1, v0.4.2 or v0.5.0. These releases use the same signing key. GitHub Actions builds use temporary keys, so Android may reject an update from one of those builds. Uninstalling Liner removes your settings and local app data.
 
 Windows builds lack a publisher signature. macOS builds use an ad hoc signature without notarization.
 
@@ -187,11 +189,11 @@ The build runs Android lint, checks the signature and prints the path to `androi
 
 ## When a song doesn't line up
 
-**Wrong recording?** Liner can match a title ending in "(Studio)" or "- Studio" to the plain title by the same artist. It keeps labels such as "(Live)" and "(Remix)" distinct. To pick a different recording on desktop, use **Track options → Change match**. Liner remembers the Genius selection for that track. The **Genius** link in the top bar opens the selected song or searches for it if there is no match.
+**Wrong recording?** Liner checks the artist and title, allowing for guest credits and labels such as "(Studio)" and "2014 Remaster". It keeps live takes, demos and remixes distinct. To pick a different recording on desktop, use **Track options → Change match**. Liner remembers the Genius selection for that track. The **Genius** link in the top bar opens the selected song or searches for it if there is no match.
 
 **Only the first verse?** Lines without timestamps remain visible, but only timed lines can follow playback. If LRCLIB returns a longer plain version of the same recording, Liner uses the extra lines only when the opening text agrees line for line. An incomplete update won't replace a saved copy with just its opening lines. If the source itself ends early, open your own file.
 
-**Missing or late lyrics?** In Track options, choose a local timed `.lrc` file or use **Earlier**, **Later** and **Reset**. On Linux, **Settings → Connect folder** checks for changes on track switches and every 15 seconds. **Import folder** saves a local copy instead. Name files `Artist - Title.lrc` or use the numeric TIDAL track ID. A file selected for one song takes priority over a folder match.
+**Missing or late lyrics?** Genius supplies annotations, not the lyrics. If LRCLIB has no timing for the album track, Liner checks other editions by artist, title and duration. If two versions fit equally well, Liner keeps the album text rather than guessing. In Track options, choose a local timed `.lrc` file or use **Earlier**, **Later** and **Reset**. On Linux, **Settings → Connect folder** checks for changes on track switches and every 15 seconds. **Import folder** saves a local copy instead. Name files `Artist - Title.lrc` or use the numeric TIDAL track ID. A file selected for one song takes priority over a folder match.
 
 **Missing notes?** Liner only numbers notes that match the text. A live version or a different transcription can change which notes match. In the standalone reader, scroll to the end and choose **Show unmatched notes** to read the rest. A repeated passage links back to the first copy of its note. Without lyrics, you can read all the notes on their own.
 
@@ -199,7 +201,7 @@ The build runs Android lint, checks the signature and prints the path to `androi
 
 - **Playback.** Linux x64 reads desktop media controls (MPRIS). On Windows, Liner checks which apps have active media sessions, then reads the selected session's song details, timeline and thumbnail. Liner remembers a fixed player choice on your device. Browser session identifiers stay in memory. Liner doesn't send tab addresses or playback positions to Genius or LRCLIB.
 - **Android.** Notification access lets Liner read media sessions. With Genius connected, it sends the playing song's title and artist to Genius to find a match. The player name, playback position and embedded cover stay on the device. Liner excludes its app data from Android backups and device transfers. To remove all local data, including the Genius connection and settings, clear Liner's storage in Android Settings.
-- **Lyrics.** When you select a recording or playback changes, Liner asks [LRCLIB](https://lrclib.net/) for timed lyrics by title and artist, plus album and duration when available. It skips that lookup for local lyrics. Liner keeps up to 128 downloaded recordings on the device. It checks for updates by recording ID when possible, using the server's ETag or last-modified date if available. A failed check leaves your copy in place.
+- **Lyrics.** When you select a recording or playback changes, Liner asks [LRCLIB](https://lrclib.net/) for lyrics by title and artist, plus album and duration when available. It skips that lookup for local lyrics. Liner keeps up to 128 downloaded recordings on the device. It checks for updates by recording ID when possible, using the server's ETag or last-modified date if available. A failed check leaves your copy in place.
 - **Annotations.** Searches, song IDs and album IDs go directly to Genius. Liner displays saved notes and summaries first. It saves notes for the songs you open, including those matched during playback. You can reopen them offline after a restart. Liner keeps up to 768 song, match and album entries on this device. Opening one track does not download the rest of the album.
 - **Artwork and links.** The player or Genius can supply a cover image address. Opening the viewer sends the artist and album title to MusicBrainz and requests scans by release ID from Cover Art Archive. **Find album links** sends the same names to MusicBrainz. Only the service you open receives its album ID or your search. Local scans and lyric files stay on the device.
 - **Credentials.** For browser sign-in, a Cloudflare Worker exchanges a one-time code with Genius. Liner checks access by searching Genius for `Liner`. Liner never asks for your Genius password. Linux stores the token in the login keyring, macOS in Keychain and Windows in Credential Manager. Android encrypts it with a key from Android Keystore.

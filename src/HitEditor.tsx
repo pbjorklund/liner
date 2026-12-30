@@ -216,6 +216,12 @@ function MatchEditor({
             Confirm{" "}
             {f
               .replace("near:", "near match: ")
+              .replace("onset:", "alliteration: ")
+              .replace("vowel:", "assonance: ")
+              .replace("coda:", "consonance: ")
+              .replace("motif:", "recurring word: ")
+              .replace("start:", "repeated opening: ")
+              .replace("close:", "repeated ending: ")
               .replace("prefix:", "matching opening: ")
               .replace("repeat:", "repeat: ")}
           </button>

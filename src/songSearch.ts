@@ -1,13 +1,9 @@
-import {
-  autoMatch,
-  normalize,
-  songTitle,
-  type Track,
-  type Song,
-} from "./timing.ts";
+import { catalog } from "./catalog.ts";
+import { autoMatch, normalize, type Track, type Song } from "./timing.ts";
 
 export function songQuery(track: Track) {
-  return [track.artist.split(", ")[0], songTitle(track.title)].join(" ").trim();
+  const { artist, title } = catalog(track);
+  return (artist + " " + title).trim();
 }
 
 export async function searchSong(
@@ -16,7 +12,9 @@ export async function searchSong(
   search: (query: string) => Promise<Song[]>,
   isCurrent: () => boolean,
 ) {
-  const artist = track.artist.split(", ")[0];
+  const { artist, title } = catalog(track);
+  if (!normalize(artist) || !normalize(title))
+    return { found: [], match: undefined };
   const queries = new Set([
     songQuery(track),
     artist + " " + track.title,
@@ -35,12 +33,11 @@ export async function searchSong(
   }
   // A translation may be the only result for a search that includes credits.
   const primary = normalize(artist);
-  const title = songTitle(track.title);
-  const sameArtist = (hit: Song) => normalize(hit.artist) === primary;
+  const sameArtist = (hit: Song) =>
+    normalize(catalog(hit).full) === primary ||
+    normalize(hit.artist) === normalize(track.artist);
   if (
     isCurrent() &&
-    primary &&
-    title &&
     !queries.has(title) &&
     ![...results.values()].some((hit) => autoMatch(track, [hit]))
   ) {

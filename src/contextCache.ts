@@ -1,3 +1,4 @@
+import { artistName } from "./catalog.ts";
 import { contextEpoch } from "./cacheEvents.ts";
 import {
   autoMatch,
@@ -133,7 +134,9 @@ async function latestOpenedSong() {
 }
 
 function albumKey(track: AlbumIdentity) {
-  const artist = normalize(track.albumArtist || track.artist.split(", ")[0]);
+  const artist = normalize(
+    track.albumArtist || artistName(track.artist).primary,
+  );
   return track.album && artist
     ? JSON.stringify(["album", artist, normalize(track.album)])
     : undefined;

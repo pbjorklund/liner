@@ -1,4 +1,6 @@
 import type { Phrase, Unit } from "./barLyrics.ts";
+import { schemes, type Scheme } from "./rhymeSchemes.ts";
+import { slantKeys, soundPatterns } from "./soundPatterns.ts";
 
 export type Dictionary = Record<string, string>;
 export type Filter = "both" | "internal" | "ends" | "off";
@@ -44,9 +46,10 @@ export function soundKey(choices: string[], chosen?: string) {
 }
 
 const common =
-  /^(the|a|an|in|to|of|and|i|on|for|or|is|it|at|that|as|be|with|my|you)$/;
+  /^(the|a|an|in|to|of|and|i|on|for|or|is|it|at|that|as|be|with|my|you|it's|its|we|he|she|they|are|was|but|so|if|from|when|then|this|your|our|his|her|their)$/;
 
-type Occurrence = {
+export type Occurrence = {
+  onset: string;
   prefix: string;
   whole: Unit[];
   units: Unit[];
@@ -58,10 +61,12 @@ type Occurrence = {
 function rhymeTail(units: Unit[], choices: string[]) {
   if (units.length < 2 || !choices.length) return units;
   // Variant vowels before the stressed syllable need not affect the rhyme.
-  const patterns = new Set(choices.map((v) => v.replace(/[^012]/g, "")));
+  const patterns = new Set(
+    choices.map((v) => v.replace(/[^012]/g, "").replaceAll("2", "1")),
+  );
   const [stress] = patterns;
   if (patterns.size !== 1 || stress.length !== units.length) return units;
-  const start = Math.max(stress.lastIndexOf("1"), stress.lastIndexOf("2"));
+  const start = stress.lastIndexOf("1");
   return start > 0 ? units.slice(start) : units;
 }
 // Only an unlink or a listener-created link replaces the analyzed sound.
@@ -82,35 +87,43 @@ function occurrences(p: Phrase, dict: Dictionary) {
     ) {
       prev.units.push(unit);
       prev.text += unit.text;
-      prev.ending = unit.ending;
+      prev.ending = prev.ending || unit.ending;
     } else
       words.push({
         units: [unit],
         whole: [],
         prefix: "",
+        onset: "",
         text: unit.text,
         ending: unit.ending,
         line: unit.voice,
         key: "",
       });
   }
-  for (const w of words) {
-    const change = w.units[0].changed;
-    const options = pronunciations(dict, w.text);
-    w.whole = w.units;
-    w.prefix = opening(change.pronunciation ?? options[0]);
-    const manual = override(w.units[0]);
-    w.key = manual ?? soundKey(options, change.pronunciation);
-    w.text = clean(w.text);
-    // Avoid painting repeated function words throughout a verse.
-    if (!w.ending && manual === undefined && common.test(w.text)) w.key = "";
-    if (manual === undefined)
-      w.units = rhymeTail(
-        w.units,
-        change.pronunciation ? [change.pronunciation] : options,
-      );
-  }
+  for (const word of words) analyzeWord(word, dict);
   return words;
+}
+function analyzeWord(w: Occurrence, dict: Dictionary) {
+  const change = w.units[0].changed;
+  const options = pronunciations(dict, w.text);
+  w.whole = w.units;
+  const sounds = change.pronunciation ? [change.pronunciation] : options;
+  w.prefix = agreed(sounds, opening);
+  w.onset = agreed(
+    sounds,
+    (phones) => phones.match(/^[A-Z]+ /)?.[0].trim() ?? "",
+  );
+  const manual = override(w.units[0]);
+  w.key = manual ?? soundKey(options, change.pronunciation);
+  w.text = clean(w.text);
+  // Avoid painting repeated function words throughout a verse.
+  if (manual !== undefined || common.test(w.text)) w.onset = "";
+  if (!w.ending && manual === undefined && common.test(w.text)) w.key = "";
+  if (manual === undefined) w.units = rhymeTail(w.units, sounds);
+}
+function agreed(sounds: string[], key: (value: string) => string) {
+  const values = new Set(sounds.map(key));
+  return values.size === 1 ? [...values][0] : "";
 }
 function groupBy<T>(values: T[], key: (v: T) => string) {
   const groups = new Map<string, T[]>();
@@ -167,11 +180,18 @@ function participants(
 export type RhymeMap = {
   families: Map<string, string[]>;
   colors: Map<string, string>;
+  schemes: Map<number, Scheme>;
+  examples: Map<string, string[]>;
+  endings: Set<string>;
 };
 function assign(result: RhymeMap, key: string, words: Iterable<Occurrence>) {
   if (!result.colors.has(key))
     result.colors.set(key, palette[result.colors.size % palette.length]);
-  for (const w of words)
+  const examples = result.examples.get(key) ?? [];
+  result.examples.set(key, examples);
+  for (const w of words) {
+    if (examples.length < 4 && !examples.includes(w.text))
+      examples.push(w.text);
     for (const u of key.startsWith("prefix:")
       ? w.whole.slice(0, 2)
       : key.startsWith("repeat:")
@@ -181,6 +201,7 @@ function assign(result: RhymeMap, key: string, words: Iterable<Occurrence>) {
       if (!keys.includes(key)) keys.push(key);
       result.families.set(u.id, keys);
     }
+  }
 }
 // Prefer a shared sequence over two unrelated one-word matches. Keep the
 // individual families when the words also rhyme elsewhere in the passage.
@@ -188,7 +209,16 @@ function compounds(result: RhymeMap, lines: Occurrence[][]) {
   const pairs: Occurrence[][] = [];
   for (const line of lines)
     for (let i = 1; i < line.length; i++) {
-      if (line[i - 1].key && line[i].key) pairs.push([line[i - 1], line[i]]);
+      const first = line[i - 1],
+        second = line[i];
+      if (
+        first.key &&
+        second.key &&
+        first.key !== second.key &&
+        automatic(first) &&
+        automatic(second)
+      )
+        pairs.push([first, second]);
     }
   for (const [key, group] of groupBy(pairs, (p) =>
     p.map((w) => w.key).join("|"),
@@ -207,11 +237,13 @@ function compounds(result: RhymeMap, lines: Occurrence[][]) {
   }
 }
 function nearMatches(result: RhymeMap, words: Occurrence[], filter: Filter) {
-  const byPrefix = groupBy(words, (w) =>
-    /1(?: [A-Z]+)* [A-Z]+$/.test(w.key)
-      ? w.key.slice(0, w.key.lastIndexOf(" "))
-      : "",
-  );
+  const byPrefix = new Map<string, Occurrence[]>();
+  for (const word of words)
+    for (const key of slantKeys(word)) {
+      const list = byPrefix.get(key) ?? [];
+      list.push(word);
+      byPrefix.set(key, list);
+    }
   for (const group of byPrefix.values()) {
     const byKey = groupBy(group, (w) => w.key);
     for (const [a, first] of byKey)
@@ -245,7 +277,7 @@ function runs(result: RhymeMap, line: Occurrence[]) {
     const first = line[i];
     let next = i + 1;
     while (next < line.length && first.text === line[next].text) next++;
-    if (first.text && next - i >= 2) {
+    if (first.text && !common.test(first.text) && next - i >= 2) {
       const group = line.slice(i, next).filter(automatic);
       if (group.length > 1) assign(result, "repeat:" + first.text, group);
     }
@@ -288,7 +320,7 @@ function repeats(result: RhymeMap, lines: Occurrence[][]) {
       for (let i = 0; i + n <= line.length; i++) {
         const phrase = line.slice(i, i + n);
         if (phrase.some((w) => used.has(w))) continue;
-        if (n === 2 && phrase.every((w) => common.test(w.text))) continue;
+        if (phrase.every((w) => common.test(w.text))) continue;
         const key = phrase.map((w) => w.text).join(" ");
         const group = phrases.get(key) ?? [];
         group.push(phrase);
@@ -305,13 +337,45 @@ function repeats(result: RhymeMap, lines: Occurrence[][]) {
   }
 }
 
+// A returning, distinctive word can frame a verse even when it isn't
+// repeated back to back. Leave a repeated phrase or an exact rhyme first.
+function motifs(result: RhymeMap, words: Occurrence[]) {
+  const groups = groupBy(words, (w) =>
+    automatic(w) && w.text.length >= 6 && w.whole.length > 1 ? w.text : "",
+  );
+  for (const [text, group] of groups) {
+    if (group.at(-1)!.line - group[0].line < 2) continue;
+    if (
+      group.every((w) =>
+        result.families
+          .get(w.whole[0].id)
+          ?.some((k) => k.startsWith("repeat:")),
+      )
+    )
+      continue;
+    assign(
+      result,
+      "motif:" + text,
+      group.map((w) => ({ ...w, units: w.whole })),
+    );
+  }
+}
+function emptyMap(): RhymeMap {
+  return {
+    families: new Map(),
+    colors: new Map(),
+    schemes: new Map(),
+    examples: new Map(),
+    endings: new Set(),
+  };
+}
 function matchingFamilies(
   words: Occurrence[],
   lines: Occurrence[][],
   filter: Filter,
   near: boolean,
 ) {
-  const result: RhymeMap = { families: new Map(), colors: new Map() };
+  const result = emptyMap();
   if (filter !== "ends") {
     repeats(result, lines);
     compounds(result, lines);
@@ -322,9 +386,28 @@ function matchingFamilies(
       ? new Set(group)
       : participants(group, filter);
     if (linked.size) assign(result, key, linked);
+    if (
+      filter !== "internal" &&
+      new Set(group.filter((w) => w.ending).map((w) => w.text)).size > 1
+    )
+      result.endings.add(key);
   }
   if (near) nearMatches(result, words, filter);
+  if (filter !== "ends") {
+    soundPatterns(lines, (key, group) => assign(result, key, group));
+    motifs(result, words);
+  }
   return result;
+}
+function schemePriority(
+  word: Occurrence,
+  unit: Unit,
+  patterns: Map<number, Scheme>,
+  families: RhymeMap["families"],
+) {
+  if (!word.ending || !families.get(unit.id)?.[0].startsWith("repeat:")) return;
+  const scheme = patterns.get(unit.voice);
+  return scheme && scheme.keys[unit.voice - scheme.first];
 }
 export function rhymes(
   phrases: Phrase[],
@@ -332,15 +415,18 @@ export function rhymes(
   filter: Filter,
   near = false,
 ): RhymeMap {
-  if (filter === "off") return { families: new Map(), colors: new Map() };
+  if (filter === "off") return emptyMap();
   const lines = phrases.map((p) => occurrences(p, dict));
   const words = lines.flat();
   const all = matchingFamilies(words, lines, "both", near);
-  const { families } =
+  const { families, examples, endings } =
     filter === "both" ? all : matchingFamilies(words, lines, filter, near);
-  for (const { units } of phrases)
-    for (const unit of units) {
-      const preferred = unit.changed.family;
+  const patterns =
+    filter === "internal" ? new Map<number, Scheme>() : schemes(lines);
+  for (const word of words)
+    for (const unit of word.whole) {
+      const preferred =
+        unit.changed.family ?? schemePriority(word, unit, patterns, families);
       const keys = families.get(unit.id);
       if (preferred && keys && keys.indexOf(preferred) > 0)
         families.set(unit.id, [
@@ -348,5 +434,11 @@ export function rhymes(
           ...keys.filter((k) => k !== preferred),
         ]);
     }
-  return { families, colors: all.colors };
+  return {
+    ...all,
+    families,
+    examples,
+    endings,
+    schemes: patterns,
+  };
 }

@@ -80,6 +80,17 @@ async function reader(t, initial = {}, entry = "phone.html") {
         };
       }
       Object.defineProperty(navigator, "onLine", { get: () => !state.offline });
+      function lyrics(value) {
+        const payload = JSON.parse(value);
+        state.lyrics.push(payload);
+        if (state.lyricReplies) return state.lyricReplies.shift() ?? null;
+        const id = songs.find((s) => s.title === payload.track.title)?.id;
+        const lines = Array.from(
+          { length: 10 },
+          (_, n) => `[0${Math.floor(n / 6)}:${n % 6}0]Marker ${n} ${id}`,
+        );
+        return { id, syncedLyrics: lines.join("\n") };
+      }
       function response(action, value) {
         switch (action) {
           case "sign_in_ready":
@@ -116,14 +127,7 @@ async function reader(t, initial = {}, entry = "phone.html") {
               },
             ];
           case "lyrics": {
-            const payload = JSON.parse(value);
-            state.lyrics.push(payload);
-            const id = songs.find((s) => s.title === payload.track.title)?.id;
-            const lines = Array.from(
-              { length: 10 },
-              (_, n) => `[0${Math.floor(n / 6)}:${n % 6}0]Marker ${n} ${id}`,
-            );
-            return { id, syncedLyrics: lines.join("\n") };
+            return lyrics(value);
           }
           default:
             throw Error("Unexpected request: " + action);

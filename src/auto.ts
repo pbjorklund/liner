@@ -1,13 +1,10 @@
+import { catalog } from "./catalog.ts";
 import { cachedContext } from "./albumContext.ts";
 import { onCacheChange } from "./cacheEvents.ts";
 import { contextCache, savedSongs } from "./contextCache.ts";
-import {
-  cachedSongs,
-  readCached,
-  revised,
-  type LookupResult,
-} from "./lyricsCache.ts";
-import { call, cancelReaderRequests } from "./readerBridge.ts";
+import { cachedSongs, readCached, revised } from "./lyricsCache.ts";
+import { lookupLyrics } from "./lyricLookup.ts";
+import { androidLyrics, call, cancelReaderRequests } from "./readerBridge.ts";
 import { searchSong } from "./songSearch.ts";
 import {
   autoMatch,
@@ -16,7 +13,6 @@ import {
   type Note,
   normalize,
   reading,
-  songTitle,
   type Song,
 } from "./timing.ts";
 import { type Playing, sample } from "./useAndroidPlayback.ts";
@@ -97,7 +93,7 @@ async function savedMatch(track: Playing, signal: AbortSignal) {
     autoMatch(track, [known])
   )
     return known;
-  const title = songTitle(track.title);
+  const { title } = catalog(track);
   const [lyrics, notes] = await Promise.all([
     cachedSongs(title).catch(() => []),
     savedSongs(title).catch(() => []),
@@ -115,18 +111,21 @@ async function savedMatch(track: Playing, signal: AbortSignal) {
 async function loadLyrics(track: Playing, song: Song, signal: AbortSignal) {
   const key = JSON.stringify(["genius", song.id, song.artist, song.title]);
   const saved = await readCached(key).catch(() => undefined);
-  if (saved || signal.aborted || !navigator.onLine) return saved?.source;
+  if ((saved && !saved.plain) || signal.aborted || !navigator.onLine)
+    return saved?.source;
   const request = {
     title: song.title,
     artist: song.artist,
     album: track.album,
     duration: track.duration,
   };
-  const reply = await call<LookupResult | null>(
-    "lyrics",
-    JSON.stringify({ track: request }),
+  const reply = await lookupLyrics(
+    request,
+    saved,
+    androidLyrics,
+    () => !signal.aborted && navigator.onLine,
   );
-  return revised(key, undefined, reply, Date.now())?.source;
+  return revised(key, saved, reply, Date.now())?.source;
 }
 
 async function loadNotes(track: Playing, song: Song, signal: AbortSignal) {
