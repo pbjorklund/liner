@@ -2,6 +2,7 @@ import { copyFile } from "node:fs/promises";
 import { dictionary } from "cmu-pronouncing-dictionary";
 import { build } from "vite";
 import { example } from "./screenshot-fixture.mjs";
+import { previewLyrics } from "./preview-lyrics.mjs";
 
 const {
   track: { title, artist },
@@ -19,10 +20,18 @@ await build({
   publicDir: false,
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
-    __SONG__: JSON.stringify({ title, artist, lrc, notes, pronunciations }),
+    __SONG__: JSON.stringify({
+      title,
+      artist,
+      lrc: previewLyrics(lrc, pronunciations),
+      notes,
+      pronunciations,
+    }),
   },
   build: {
     outDir: "site/preview",
+    // The silent demo has no editor. Exclude it before Vite emits its audio worker.
+    rollupOptions: { external: ["./BarEditor.tsx"] },
     lib: {
       entry: "src/sitePreview.tsx",
       name: "LinerPreview",

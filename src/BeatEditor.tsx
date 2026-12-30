@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   measures,
+  recount,
+  type tempoSections,
   tapTempo,
   type Meter,
   type Grid,
@@ -100,12 +102,16 @@ function useTaps(clock: Playback) {
     },
   };
 }
+type Sections = ReturnType<typeof tempoSections>;
+
 function Anchors({
   grid,
   change,
   clock,
+  sections,
 }: {
   grid: Grid;
+  sections?: Sections;
   change: (value: Partial<Grid>) => void;
   clock: Playback;
 }) {
@@ -125,7 +131,9 @@ function Anchors({
           meter: point.meter ?? grid.meter,
         }
       : { bar: point.bar, beat: point.beat, at: point.at };
-    const anchors = [...grid.anchors, a];
+    const anchors = [...grid.anchors, a].sort(
+      (a, b) => a.bar - b.bar || a.beat - b.beat,
+    );
     try {
       measures({ ...grid, anchors }, clock.duration, 0);
       change({ anchors });
@@ -137,24 +145,27 @@ function Anchors({
   return (
     <details>
       <summary>Correct drift or change meter</summary>
-      {grid.anchors.map((a, i) => (
-        <div className="bar-fields" key={i}>
-          <span>
-            Bar {a.bar}, beat {a.beat} at {a.at} ms {a.meter} {a.bpm}
-          </span>
-          <button
-            type="button"
-            onClick={() =>
-              change({ anchors: grid.anchors.filter((v) => v !== a) })
-            }
-          >
-            Remove
-          </button>
-        </div>
-      ))}
+      {[...grid.anchors]
+        .sort((a, b) => a.bar - b.bar || a.beat - b.beat)
+        .map((a, i) => (
+          <div className="bar-fields" key={i}>
+            <span>
+              Bar {a.bar}, beat {a.beat} at {a.at} ms {a.meter}
+              {sections && ` · ${sections[i + 1].bpm} BPM`}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                change({ anchors: grid.anchors.filter((v) => v !== a) })
+              }
+            >
+              Remove
+            </button>
+          </div>
+        ))}
       <p>
-        Mark a later beat. Liner fits the beats between marks and continues at
-        the last measured tempo.
+        The time between marks sets the tempo. After the last mark, Liner uses
+        the BPM you enter or continues at the last measured tempo.
       </p>
       <button
         type="button"
@@ -211,6 +222,14 @@ function Anchors({
   );
 }
 function GridSource({ basis }: { basis: Estimate["basis"] }) {
+  if (basis === "sections")
+    return (
+      <p>
+        Tempo changes estimated from lyric timestamps. A change in flow can look
+        like a beat switch. Check the marks below or choose Find beats to use a
+        recording.
+      </p>
+    );
   if (basis === "fallback")
     return (
       <p>
@@ -228,51 +247,70 @@ function GridSource({ basis }: { basis: Estimate["basis"] }) {
   );
 }
 
-export function BeatEditor({
-  value,
-  estimate,
-  update,
+function TempoControls({
+  grid,
+  sections,
+  change,
   clock,
 }: {
-  value: Settings;
-  estimate: Estimate;
-  update: (patch: Partial<Settings>) => void;
+  grid: Grid;
+  sections?: Sections;
+  change: (patch: Partial<Grid>) => void;
   clock: Playback;
 }) {
-  const { grid } = value;
-  const change = (patch: Partial<Grid>) =>
-    update({ automatic: false, grid: { ...grid, ...patch } });
   const { count, tap } = useTaps(clock);
-  const canMark = clock.read(performance.now()) !== undefined;
+  const half = recount(grid, 0.5);
+  const double = recount(grid, 2);
+  const marked = grid.anchors.length > 0;
   return (
     <>
-      {value.automatic ? (
-        <GridSource basis={estimate.basis} />
-      ) : (
-        <button
-          type="button"
-          onClick={() => update({ automatic: true, grid: estimate.grid })}
-        >
-          Use automatic timing
-        </button>
-      )}
       <div className="bar-fields">
         <MeterChoice meter={grid.meter} change={(meter) => change({ meter })} />
-        <Numeric
-          label={
-            grid.meter === "6/8" ? "BPM · dotted quarter" : "BPM · quarter"
-          }
-          value={grid.bpm}
-          change={(bpm) => change({ bpm })}
-        />
-        <button type="button" onClick={() => change({ bpm: grid.bpm / 2 })}>
+        {marked ? (
+          <>
+            {sections && <span>Opening tempo: {sections[0].bpm} BPM</span>}
+            <button
+              type="button"
+              onClick={() =>
+                change({ bpm: sections?.[0].bpm ?? grid.bpm, anchors: [] })
+              }
+            >
+              Remove all marks
+            </button>
+          </>
+        ) : (
+          <Numeric
+            label={
+              grid.meter === "6/8" ? "BPM · dotted quarter" : "BPM · quarter"
+            }
+            value={grid.bpm}
+            change={(bpm) => change({ bpm })}
+          />
+        )}
+        <button
+          type="button"
+          disabled={!half}
+          onClick={() => half && change(half)}
+        >
           Half
         </button>
-        <button type="button" onClick={() => change({ bpm: grid.bpm * 2 })}>
+        <button
+          type="button"
+          disabled={!double}
+          onClick={() => double && change(double)}
+        >
           Double
         </button>
       </div>
-      {canMark && (
+      {marked && (
+        <p>
+          Marks set the tempo. Remove them to enter or tap one BPM for the whole
+          song.
+          {!half &&
+            " Half would move a mark off its beat or a change off the downbeat."}
+        </p>
+      )}
+      {!marked && clock.read(performance.now()) !== undefined && (
         <button
           type="button"
           disabled={!clock.playing}
@@ -284,6 +322,47 @@ export function BeatEditor({
           Tap tempo {count < 4 ? count + "/4" : ""}
         </button>
       )}
+    </>
+  );
+}
+
+export function BeatEditor({
+  value,
+  estimate,
+  update,
+  clock,
+  sections,
+}: {
+  value: Settings;
+  sections?: Sections;
+  estimate: Estimate;
+  update: (patch: Partial<Settings>) => void;
+  clock: Playback;
+}) {
+  const { grid } = value;
+  const change = (patch: Partial<Grid>) =>
+    update({
+      automatic: false,
+      audio: undefined,
+      grid: { ...grid, ...patch, cueResolution: undefined },
+    });
+  const canMark = clock.read(performance.now()) !== undefined;
+  return (
+    <>
+      {value.audio && <p>Beat map estimated from a local recording.</p>}
+      {value.automatic ? (
+        <GridSource basis={estimate.basis} />
+      ) : (
+        <button
+          type="button"
+          onClick={() =>
+            update({ automatic: true, audio: undefined, grid: estimate.grid })
+          }
+        >
+          Use automatic timing
+        </button>
+      )}
+      <TempoControls {...{ grid, sections, change, clock }} />
       <div className="bar-fields">
         <Numeric
           label="First downbeat (ms)"
@@ -302,7 +381,7 @@ export function BeatEditor({
           </button>
         )}
       </div>
-      <Anchors grid={grid} change={change} clock={clock} />
+      <Anchors {...{ grid, sections, change, clock }} />
     </>
   );
 }

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { searchSong, songQuery } from "../src/songSearch.ts";
+import { autoMatch } from "../src/timing.ts";
 const track = {
   title: "Eye (feat. Stacy Epps)",
   artist: "Madvillain, Madlib, MF Doom, Stacy Epps",
@@ -91,6 +92,103 @@ test("Guinnessez finds the original when credited searches only return a transla
     undefined,
   );
 });
+const original = { id: 21, artist: "North Loop", title: "Westbound" };
+const studio = { ...original, title: "Westbound (Studio)" };
+const live = { ...original, id: 22, title: "Westbound (Live in Studio)" };
+
+test("studio labels are optional on either side, with or without guest credits", async () => {
+  for (const suffix of [
+    " (Studio)",
+    " [STUDIO]",
+    " - Studio",
+    " \u2013 Studio Version",
+    " ( Studio Version ) ",
+    " (feat. River) (Studio)",
+    " [Studio] (ft. River)",
+  ]) {
+    const titled = { ...studio, title: original.title + suffix };
+    assert.equal(autoMatch(original, [titled]), titled);
+    const calls = [];
+    const result = await searchSong(
+      titled,
+      null,
+      async (query) => {
+        calls.push(query);
+        return query === "North Loop Westbound" ? [live, original] : [];
+      },
+      current,
+    );
+    assert.deepEqual(calls, ["North Loop Westbound"]);
+    assert.equal(result.match, original);
+  }
+});
+
+test("a studio fallback requires an unambiguous title and artist and never beats an exact or saved choice", async () => {
+  const exact = { ...studio, id: 23 };
+  const other = { ...original, id: 24, artist: "South Loop" };
+  assert.equal(autoMatch(studio, [original, exact]), exact);
+  assert.equal(
+    autoMatch(studio, [original, exact, { ...exact, id: 25 }]),
+    undefined,
+  );
+  assert.equal(
+    autoMatch(studio, [original, { ...original, id: 26 }]),
+    undefined,
+  );
+  assert.equal(autoMatch(studio, [other, live]), undefined);
+  const calls = [];
+  const result = await searchSong(
+    studio,
+    null,
+    async (q) => {
+      calls.push(q);
+      return q === "Westbound" ? [other, original] : [live];
+    },
+    current,
+  );
+  assert.equal(result.match, original);
+  assert.deepEqual(calls, [
+    "North Loop Westbound",
+    "North Loop Westbound (Studio)",
+    "Westbound",
+  ]);
+  const saved = await searchSong(
+    studio,
+    "22",
+    async (q) => (q.endsWith("(Studio)") ? [live] : [original]),
+    current,
+  );
+  assert.equal(saved.match, live);
+  assert.equal(
+    (await searchSong(studio, "99", async () => [original], current)).match,
+    undefined,
+  );
+});
+
+test("meaningful version labels and words in the title survive automatic search", () => {
+  for (const title of [
+    "Studio",
+    "(Studio)",
+    "Westbound Studio",
+    "Westbound (Studio) Part II",
+    "Westbound (Studio Session)",
+    "Westbound (Studio Remix)",
+    live.title,
+    "Westbound (Demo)",
+    "Westbound (Instrumental)",
+    "Westbound (Rehearsal)",
+    "Westbound (Part II)",
+    "Westbound (Studio]",
+  ]) {
+    assert.equal(songQuery({ ...original, title }), "North Loop " + title);
+    assert.equal(autoMatch({ ...original, title }, [original]), undefined);
+  }
+  assert.equal(
+    autoMatch({ ...original, title: "Westbound (Live) (Studio)" }, [original]),
+    undefined,
+  );
+});
+
 test("switching tracks stops fallback searches", async () => {
   let calls = 0;
   await searchSong(

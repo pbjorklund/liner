@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  beatBpm,
   defaultGrid,
   location,
   measureAt,
@@ -47,6 +48,37 @@ for (const [meter, count] of Object.entries(pulses)) {
     },
   );
 }
+
+test("metronome events include pickup, anchored and changing beats through empty bars", () => {
+  const grid = {
+    ...defaultGrid,
+    start: 500,
+    anchors: [
+      { bar: 1, beat: 3, at: 1350 },
+      { bar: 2, beat: 1, at: 2500, meter: "3/4", bpm: 100 },
+      { bar: 3, beat: 1, at: 4300, meter: "6/8", bpm: 80 },
+    ],
+  };
+  const page = paginate(grid, [], 5750, 0, 480, () => 10, 16);
+  assert.deepEqual(
+    page.events,
+    [
+      -1500, -1000, -500, 0, 500, 925, 1350, 1925, 2500, 3100, 3700, 4300, 5050,
+      5800,
+    ],
+  );
+  assert.deepEqual(
+    page.rows.map((row) => row.cells.map((_, i) => beatBpm(row, i + 1))),
+    [
+      [120, 120, 120, 120],
+      [141.18, 141.18, 104.35, 104.35],
+      [100, 100, 100],
+      [80, 80],
+    ],
+  );
+  assert.deepEqual(location(page.rows[1], 1637.5), { beat: 3, x: 0.625 });
+  assert.deepEqual(location(page.rows[3], 5050), { beat: 2, x: 0.5 });
+});
 
 test("rational downbeats don't create phantom pickups, trailing bars or sustain slivers", () => {
   const grid = { ...defaultGrid, bpm: 78 };

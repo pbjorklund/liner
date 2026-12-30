@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import { MobileReader } from "./MobileReader.tsx";
@@ -39,12 +39,26 @@ const sheet = reading(
 const [, pinned, live] = passages(sheet.aligned);
 // Loop just the timed excerpt, leaving one phrase for the last line.
 const duration = sheet.lines.at(-1)!.at! + 4000;
+const initial = mode === "pin" ? sheet.lines[live.start].at! : 0;
+
+// The demo has no player. Anchor it to monotonic time rather than advancing
+// by a fixed interval: the grid can sample between ordinary lyric updates.
+function demoClock(position: number, started?: number) {
+  return {
+    duration,
+    offset: 0,
+    playing: started !== undefined,
+    read: (now: number) =>
+      started === undefined
+        ? position
+        : (position + (now - started)) % duration,
+  };
+}
 function Preview() {
   const [bars, showBars] = useState(mode === "bars");
   const pane = useRef<HTMLDivElement>(null);
-  const [elapsed, setElapsed] = useState(
-    mode === "pin" ? sheet.lines[live.start].at! : 0,
-  );
+  const [clock, setClock] = useState(() => demoClock(initial));
+  const [elapsed, setElapsed] = useState(initial);
   const [playing, setPlaying] = useState(
     // Keep the split word in the first bar visible until the visitor starts the demo.
     mode !== "bars" && !matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -60,27 +74,38 @@ function Preview() {
   );
 
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) =>
-      setVisible(entry.isIntersecting),
-    );
+    let inView = false;
+    function update() {
+      setVisible(inView && !document.hidden);
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      update();
+    });
     observer.observe(document.body);
-    return () => observer.disconnect();
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
   }, []);
-  useEffect(() => {
-    if (mode === "reader" || !playing || !visible) return;
-    let last = performance.now();
-    const id = window.setInterval(() => {
-      const now = performance.now();
-      const delta = now - last;
-      last = now;
-      if (!document.hidden) setElapsed((value) => (value + delta) % duration);
-    }, 100);
+  const running = mode !== "reader" && playing && visible;
+  useLayoutEffect(() => {
+    const now = performance.now();
+    setClock((old) => demoClock(old.read(now), running ? now : undefined));
+  }, [running]);
+  useLayoutEffect(() => {
+    if (bars) return;
+    const update = () => setElapsed(clock.read(performance.now()));
+    update();
+    if (!clock.playing) return;
+    const id = window.setInterval(update, 100);
     return () => clearInterval(id);
-  }, [playing, visible]);
+  }, [bars, clock]);
 
   async function jump(at: number) {
     setBrowsing(false);
-    setElapsed(at);
+    setClock(demoClock(at, running ? performance.now() : undefined));
     return true;
   }
   if (mode === "reader")
@@ -137,10 +162,9 @@ function Preview() {
       )}
       {bars ? (
         <BarCanvas
-          preview
+          basis="demo"
           fit
-          // The demo advances elapsed itself, including pauses and looping.
-          clock={{ read: () => elapsed, playing: false, duration, offset: 0 }}
+          clock={clock}
           lines={voices}
           dictionary={song.pronunciations}
           settings={defaults}

@@ -224,12 +224,19 @@ export function BarsView({
   resume?: () => void;
   browse?: (line: number) => void;
 }) {
-  const { clock, settings, lines, dict, preparing } = useBars();
+  const { clock, settings, lines, dict, preparing, estimate } = useBars();
   if (preparing) return <BarsLoading />;
   if (!settings) return null;
   return (
     <BarCanvas
       fit={fit}
+      basis={
+        settings.automatic && estimate
+          ? estimate.basis
+          : settings.audio
+            ? "audio"
+            : "manual"
+      }
       clock={clock}
       settings={settings}
       lines={lines}

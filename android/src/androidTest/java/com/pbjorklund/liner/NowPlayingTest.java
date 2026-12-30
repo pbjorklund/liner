@@ -58,7 +58,7 @@ public final class NowPlayingTest {
     throw new AssertionError("Synthetic session did not reach Liner");
   }
 
-  private static WebView web(MainActivity activity) {
+  static WebView web(MainActivity activity) {
     FrameLayout content = activity.findViewById(android.R.id.content);
     return (WebView) ((FrameLayout) content.getChildAt(0)).getChildAt(0);
   }
@@ -244,9 +244,11 @@ public final class NowPlayingTest {
       waitFor(reader, "!document.querySelector('.time')");
       publish(session, "Skipped", PlaybackState.STATE_PLAYING, 0);
       SystemClock.sleep(1300);
-      publish(session, "Westbound", PlaybackState.STATE_PLAYING, 20000);
+      publish(session, "Westbound (Studio)", PlaybackState.STATE_PLAYING, 20000);
+      awaitTrack("Westbound (Studio)", true);
       test.runOnMainSync(() -> test.callActivityOnResume(reader));
       waitFor(reader, "document.querySelector('.summary p')?.textContent === 'Summary 3'");
+      waitFor(reader, "document.querySelector('.song-heading h1')?.textContent === 'Westbound'");
       waitFor(reader, "window.lookups.join('|') === 'North Loop Half Past Two|North Loop Gate|North Loop Westbound'");
       access(false);
       waitFor(reader, "!!document.querySelector('.now-playing nav') && !document.querySelector('.summary')");

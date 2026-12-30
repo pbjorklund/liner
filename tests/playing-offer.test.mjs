@@ -140,6 +140,22 @@ test("Android resumes at the latest song and ignores old searches and notes", as
   ]);
 });
 
+test("Android follows studio metadata without conflating a live take after a skip", async (t) => {
+  const studio = { ...track, title: "Half Past Two (Studio)" };
+  const page = await reader(t, { track: studio });
+  await summary(page, 1).waitFor();
+  await current(page).filter({ hasText: "Marker 4 1" }).waitFor();
+  assert.deepEqual(await searches(page), ["North Loop Half Past Two"]);
+  assert.equal(
+    await page.evaluate(() => window.state.lyrics[0].track.title),
+    track.title,
+  );
+  await change(page, { track: { ...next, title: "Half Past Two (Live)" } });
+  await button(page, "Half Past Two · North Loop").waitFor();
+  assert.equal(await summary(page, 1).count(), 0);
+  assert.equal(await page.evaluate(() => window.state.lyrics.length), 1);
+});
+
 test("Only a unique title and artist match opens, and browsing lasts until the next track", async (t) => {
   const page = await reader(t, {
     // Keep this a cache miss even if the first page stays open long enough

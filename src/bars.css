@@ -28,6 +28,21 @@ main:has(.bar-scroll) .track-header {
     transform: rotate(1turn);
   }
 }
+.bar-tempo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  width: min(100%, 1020px);
+  margin: 0 auto;
+  padding: 6px 2px;
+  gap: 2px 14px;
+  color: var(--quiet);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.bar-tempo strong {
+  color: var(--lyric-live);
+}
 .bar-scroll {
   flex: 1;
   min-height: 0;
@@ -60,7 +75,6 @@ main:has(.bar-scroll) .track-header {
 }
 .phone .bar-scroll {
   height: min(75dvh, 780px);
-  margin-top: 12px;
 }
 .bar-sheet,
 .measure {
@@ -97,6 +111,40 @@ main:has(.bar-scroll) .track-header {
 .measure[aria-current] {
   box-shadow: inset 2px 0 var(--lyric-live);
   background-color: color-mix(in srgb, var(--lyric-live) 5%, transparent);
+}
+.bar-cell[data-pulse] {
+  background: color-mix(in srgb, var(--lyric-live) 12%, transparent);
+  box-shadow: inset 0 2px var(--lyric-live);
+}
+.bar-cell[data-pulse="1"] {
+  box-shadow: inset 0 3px var(--lyric-live);
+}
+.bar-track {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+.bar-needle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2px;
+  background: color-mix(in srgb, var(--lyric-live) 65%, transparent);
+}
+.bar-needle::before {
+  content: "";
+  position: absolute;
+  left: -3px;
+  width: 8px;
+  height: 6px;
+  background: var(--lyric-live);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar-track {
+    display: none;
+  }
 }
 .bar-hit {
   position: absolute;
@@ -268,6 +316,21 @@ main:has(.bar-scroll) .track-header {
   cursor: pointer;
   padding: 6px 0;
   color: var(--link);
+}
+.bar-changes {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  border-collapse: collapse;
+}
+.bar-changes th,
+.bar-changes td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--rule);
+}
+.bar-changes th:first-child,
+.bar-changes td:first-child {
+  text-align: left;
 }
 .bar-editor pre {
   white-space: pre-wrap;

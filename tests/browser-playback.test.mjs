@@ -164,6 +164,29 @@ test("browser playback matches lyrics and notes, seeks while paused and replaces
   );
 });
 
+test("desktop uses the studio title for playback and the plain title for lyrics and notes", async (t) => {
+  const page = await open(t);
+  await live(page, "First explanation");
+  const studio = { ...next, title: "Westbound (Studio)" };
+  await page.evaluate(() => (window.lookups = []));
+  await change(page, studio);
+  await title(page, studio.title);
+  await live(page, "West explanation");
+  assert.equal(await line(page).innerText(), "West marker");
+  const lookups = await page.evaluate(() => window.lookups);
+  assert.deepEqual(
+    lookups.filter(([, a]) => a.query).map(([, a]) => a.query),
+    ["North Loop Westbound"],
+  );
+  assert.deepEqual(lookups.find(([cmd]) => cmd === "lrclib")[1].track, {
+    title: next.title,
+    artist: next.artist,
+    album: next.album,
+    duration: next.duration,
+  });
+  assert.deepEqual(await page.evaluate(() => window.seeks), []);
+});
+
 test("fixed browser waits across tab changes, rejects old polls and resumes only the selected session", async (t) => {
   const page = await open(t);
   await page.evaluate(() => {

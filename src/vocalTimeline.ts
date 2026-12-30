@@ -247,7 +247,7 @@ function beatLength(
     const row = rows[measureAt(rows, at)];
     if (!row) return fallback;
     const i = row.beats.findLastIndex((t) => t <= at);
-    return i < 0 ? fallback : row.beats[i + 1] - row.beats[i];
+    return row.periods[i] ?? fallback;
   };
 }
 export function hitsFor(

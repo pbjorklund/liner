@@ -1,6 +1,5 @@
 import {
   useEffect,
-  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -9,7 +8,9 @@ import {
   type KeyboardEvent,
 } from "react";
 import type { CueLine } from "./timing.ts";
-import { measureAt } from "./barGrid.ts";
+import { location, measureAt } from "./barGrid.ts";
+import { useBarCursor } from "./useBarCursor.ts";
+import { BarTempo, type TempoSource } from "./BarTempo.tsx";
 import { release } from "./vocalTimeline.ts";
 import { hitsFor, phrases, type Unit, type Hit } from "./barLyrics.ts";
 import { rhymes, type Dictionary, type RhymeMap } from "./barRhymes.ts";
@@ -19,7 +20,7 @@ import { scrollHandlers } from "./useFollow.ts";
 
 type Props = {
   fit: boolean;
-  preview?: boolean;
+  basis: TempoSource;
   clock: Playback;
   settings: Settings;
   lines: CueLine[];
@@ -132,36 +133,6 @@ function usePage(
     [hits],
   );
   return { matches, estimated, ...layout };
-}
-// Wake React at an onset, end or bar crossing, not on every animation frame.
-function useCursor(clock: Playback, page?: Page) {
-  const [cursor, set] = useState<number>();
-  const previous = useRef<number | undefined>(undefined);
-  const sample = useEffectEvent(() => {
-    const time = clock.read(performance.now());
-    const next =
-      time === undefined || !page
-        ? undefined
-        : page.events[floorIndex(page.events, time, (t) => t)];
-    if (previous.current !== next) {
-      previous.current = next;
-      set(next);
-    }
-  });
-  useLayoutEffect(() => {
-    sample();
-  }, [clock, page]);
-  useEffect(() => {
-    if (!clock.playing || !page) return;
-    let frame: number;
-    function tick() {
-      if (!document.hidden) sample();
-      frame = requestAnimationFrame(tick);
-    }
-    tick();
-    return () => cancelAnimationFrame(frame);
-  }, [clock.playing, page]);
-  return cursor;
 }
 function visible(page: Page, top: number, height: number, focus?: string) {
   const start = Math.max(0, floorIndex(page.rows, top, (r) => r.top) - 3);
@@ -289,7 +260,7 @@ export function BarCanvas(props: Props) {
   const pane = useRef<HTMLDivElement>(null);
   const { width, height, textScale } = useSize(pane, props.fit);
   const { matches, page, estimated, error } = usePage(props, width, textScale);
-  const now = useCursor(props.clock, page);
+  const { cursor: now, needle } = useBarCursor(props.clock, page);
   const { held, hold, top, scroll, current } = useScroll(
     pane,
     page,
@@ -297,6 +268,11 @@ export function BarCanvas(props: Props) {
     now,
     width,
   );
+  const currentRow = page?.rows[current];
+  const pulse =
+    currentRow && now !== undefined
+      ? location(currentRow, now).beat
+      : undefined;
   const [selected, select] = useState<string>(),
     [focus, focusOn] = useState<string>();
   useEffect(() => {
@@ -355,6 +331,13 @@ export function BarCanvas(props: Props) {
   }
   return (
     <>
+      <BarTempo
+        page={page}
+        current={currentRow}
+        beat={pulse}
+        top={top}
+        basis={props.basis}
+      />
       <div
         className="bar-scroll"
         ref={pane}
@@ -408,7 +391,15 @@ export function BarCanvas(props: Props) {
                   />
                 ))}
                 {row.cells.map((cell, index) => (
-                  <div className="bar-cell" key={index}>
+                  <div
+                    className="bar-cell"
+                    key={index}
+                    data-pulse={
+                      row === currentRow && index + 1 === pulse
+                        ? pulse
+                        : undefined
+                    }
+                  >
                     {cell.hits.map((hit) => (
                       <div
                         className="bar-hit"
@@ -466,13 +457,16 @@ export function BarCanvas(props: Props) {
                 ))}
               </div>
             ))}
+            <div className="bar-track" aria-hidden="true">
+              <div className="bar-needle" ref={needle} />
+            </div>
           </div>
         )}
       </div>
       {estimated && !error && (
         <small className="bar-estimate">
           Some syllable starts are estimated.
-          {!props.preview && " Correct them in Edit bars."}
+          {props.basis !== "demo" && " Correct them in Edit bars."}
         </small>
       )}
       {error && <p role="alert">{error}</p>}

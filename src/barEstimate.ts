@@ -1,9 +1,10 @@
 import { defaultGrid, pulses, type Grid, type Meter } from "./barGrid.ts";
 import { normalize, type CueLine } from "./timing.ts";
+import { lyricTempoMap, opening } from "./lyricTempo.ts";
 
 export type Estimate = {
   grid: Grid;
-  basis: "metadata" | "lyrics" | "fallback";
+  basis: "metadata" | "lyrics" | "fallback" | "sections";
 };
 
 const meters = Object.keys(pulses) as Meter[];
@@ -254,7 +255,7 @@ function sample(lines: CueLine[], duration: number) {
     if (line.at !== undefined && valid(line.at) && line.at !== starts.at(-1))
       starts.push(line.at);
     for (const part of line.segments) {
-      if (words.length >= 1024) break;
+      if (words.length >= 16384) break;
       if (valid(part.at)) words.push(part.at);
     }
   }
@@ -291,6 +292,44 @@ function chooseMeter(
   return candidates.sort((a, b) => b.score - a.score)[0];
 }
 
+// A second tempo can look like a different meter when measured against a
+// single global BPM. Compare meters in the opening phrase pattern instead.
+function sectionEstimate(
+  starts: number[],
+  words: number[],
+  duration: number,
+  signature?: Meter,
+  bpm?: number,
+): Estimate | undefined {
+  const seed = opening(starts);
+  if (!seed) return;
+  const points = starts.slice(seed.i, seed.i + 5);
+  const samples = words.filter((t) => t >= points[0] && t < points[4]);
+  const meter =
+    signature ??
+    chooseMeter(
+      points,
+      spread(samples),
+      seed.ms,
+      bpm ? 60000 / bpm : undefined,
+      undefined,
+      () => [],
+    ).meter;
+  const grid = lyricTempoMap(
+    starts.slice(seed.i),
+    words,
+    duration,
+    seed.ms,
+    meter,
+    bpm,
+  );
+  if (grid)
+    return {
+      grid,
+      basis: grid.anchors.length ? "sections" : bpm ? "metadata" : "lyrics",
+    };
+}
+
 export function estimateGrid(
   lines: CueLine[],
   source: string,
@@ -307,6 +346,8 @@ export function estimateGrid(
     (n) => n !== undefined && n >= 30 && n <= 300,
   );
   const { starts, words } = sample(lines, duration);
+  const sections = sectionEstimate(starts, words, duration, signature, bpm);
+  if (sections) return sections;
   const length = period(
     starts.slice(0, 256),
     !bpm && !signature && words.length < 4,
@@ -319,19 +360,17 @@ export function estimateGrid(
     };
   const { meter, bar, start } = chooseMeter(
     starts,
-    words,
+    spread(words),
     length,
     step,
     signature,
     () => repeats(lines, duration),
   );
-  return {
-    grid: {
-      meter,
-      bpm: bpm ?? Math.round((6000000 * pulses[meter]) / bar) / 100,
-      start: duration && start >= duration ? 0 : downbeat(starts, start, bar),
-      anchors: [],
-    },
-    basis: bpm ? "metadata" : "lyrics",
+  const grid: Grid = {
+    meter,
+    bpm: bpm ?? Math.round((6000000 * pulses[meter]) / bar) / 100,
+    start: duration && start >= duration ? 0 : downbeat(starts, start, bar),
+    anchors: [],
   };
+  return { grid, basis: bpm ? "metadata" : "lyrics" };
 }

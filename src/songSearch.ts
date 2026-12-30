@@ -1,15 +1,13 @@
 import {
   autoMatch,
   normalize,
-  withoutGuest,
+  songTitle,
   type Track,
   type Song,
 } from "./timing.ts";
 
 export function songQuery(track: Track) {
-  return [track.artist.split(", ")[0], withoutGuest(track.title)]
-    .join(" ")
-    .trim();
+  return [track.artist.split(", ")[0], songTitle(track.title)].join(" ").trim();
 }
 
 export async function searchSong(
@@ -37,7 +35,7 @@ export async function searchSong(
   }
   // A translation may be the only result for a search that includes credits.
   const primary = normalize(artist);
-  const title = withoutGuest(track.title);
+  const title = songTitle(track.title);
   const sameArtist = (hit: Song) => normalize(hit.artist) === primary;
   if (
     isCurrent() &&

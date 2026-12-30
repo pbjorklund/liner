@@ -6,6 +6,7 @@ import type { Filter } from "./barRhymes.ts";
 export type Settings = {
   grid: Grid;
   automatic?: boolean;
+  audio?: true;
   detail: boolean;
   zoom: number;
   filter: Filter;
@@ -121,6 +122,8 @@ function validLayout(value: RecordData, duration: number) {
     ["off", "both", "internal", "ends"].includes(value.filter) &&
     typeof value.detail === "boolean" &&
     typeof value.near === "boolean" &&
+    (value.audio === undefined ||
+      (value.audio === true && value.automatic === false)) &&
     (value.automatic === undefined || typeof value.automatic === "boolean")
   );
 }

@@ -67,6 +67,8 @@ public final class MainActivity extends Activity {
                           .setType("*/*");
         if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE)
           pick.setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        else if (java.util.Arrays.asList(params.getAcceptTypes()).contains("audio/*"))
+          pick.setType("audio/*").putExtra(Intent.EXTRA_LOCAL_ONLY, true);
         try {
           startActivityForResult(pick, 10);
         } catch (android.content.ActivityNotFoundException e) {

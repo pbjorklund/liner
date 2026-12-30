@@ -16,6 +16,7 @@ import {
   type Note,
   normalize,
   reading,
+  songTitle,
   type Song,
 } from "./timing.ts";
 import { type Playing, sample } from "./useAndroidPlayback.ts";
@@ -96,9 +97,10 @@ async function savedMatch(track: Playing, signal: AbortSignal) {
     autoMatch(track, [known])
   )
     return known;
+  const title = songTitle(track.title);
   const [lyrics, notes] = await Promise.all([
-    cachedSongs(track.title).catch(() => []),
-    savedSongs(track.title).catch(() => []),
+    cachedSongs(title).catch(() => []),
+    savedSongs(title).catch(() => []),
   ]);
   const cards = new Map([...lyrics, ...notes].map((song) => [song.id, song]));
   const match = autoMatch(track, [...cards.values()]);

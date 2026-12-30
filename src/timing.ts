@@ -90,28 +90,45 @@ export const normalize = (text: string) =>
     .replace(/\p{M}|['’]/gu, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
+// Some catalogs append a studio label to every track. A bare word, a
+// subtitle or a different take (including Live in Studio) is part of the title.
+export function withoutStudio(title: string) {
+  const base = title
+    .trim()
+    .replace(
+      /(?:\(\s*studio(?:\s+version)?\s*\)|\[\s*studio(?:\s+version)?\s*\]|\s[-\u2013\u2014]\s+studio(?:\s+version)?)$/i,
+      "",
+    )
+    .trimEnd();
+  return normalize(base) ? base : title;
+}
+
 // SONE can list the same guest in the artist credits and the title.
-export function withoutGuest(title: string) {
+function withoutGuest(title: string) {
   return (
     title
       .replace(/\s*[(\[](?:feat\.?|ft\.?|featuring)\s+[^)\]]+[)\]]\s*$/i, "")
       .trim() || title
   );
 }
+// Guest credits can appear on either side of the studio label.
+export function songTitle(title: string) {
+  const credited = withoutGuest(title);
+  const base = withoutStudio(credited);
+  return base === credited ? base : withoutGuest(base);
+}
 export function autoMatch(track: Track, hits: Song[]) {
-  const matching = hits.filter(
-    (hit) =>
-      normalize(hit.title) === normalize(track.title) &&
-      normalize(hit.artist) === normalize(track.artist.split(", ")[0]),
+  const artist = normalize(track.artist.split(", ")[0]);
+  const title = normalize(track.title);
+  if (!artist || !title) return;
+  const candidates = hits.filter((hit) => normalize(hit.artist) === artist);
+  const exact = candidates.filter((hit) => normalize(hit.title) === title);
+  if (exact.length) return exact.length === 1 ? exact[0] : undefined;
+  const base = normalize(songTitle(track.title));
+  const matches = candidates.filter(
+    (hit) => normalize(songTitle(hit.title)) === base,
   );
-  if (matching.length) return matching.length === 1 ? matching[0] : undefined;
-  const base = (title: string) => normalize(withoutGuest(title));
-  const alternatives = hits.filter(
-    (hit) =>
-      base(hit.title) === base(track.title) &&
-      normalize(hit.artist) === normalize(track.artist.split(", ")[0]),
-  );
-  return alternatives.length === 1 ? alternatives[0] : undefined;
+  return matches.length === 1 ? matches[0] : undefined;
 }
 // The displayed LRC owns all character offsets (including saved edits). A
 // Lyricsfile is a second transcription, not a replacement for that text.

@@ -44,11 +44,17 @@ If Windows denies access or a player doesn't share a session, choose **Reader** 
 
 ## Read a verse in bars
 
-Choose **Track options → Bars** on Linux or Windows or **Bars** above the lyrics in the standalone or Android reader. Liner remembers this layout for the next song with timed lyrics. Liner estimates the tempo, meter and first downbeat on your device. It uses tempo metadata from the file or Linux player when available. It does not listen to the audio.
+Choose **Track options → Bars** on Linux or Windows or **Bars** above the lyrics in the standalone or Android reader. Liner remembers this layout for the next song with timed lyrics.
 
-Lyric timing can fit more than one rhythm. If there are too few regular timestamps, Liner starts with 120 BPM in 4/4. Open **Edit bars** to check the estimate, correct the beat or mark a later downbeat if it drifts. Choose **Use automatic timing** to undo a manual grid without losing word edits.
+The BPM and meter above the grid follow the current beat. Liner uses tempo tags from the lyric file or Linux player when available. **Estimated changes** means the timing of repeated phrases suggests a tempo change across several bars. Double-time delivery alone doesn't mean the beat got faster. If there's too little timing information, Liner starts at 120 BPM and labels it **Default**.
 
-Each row is one bar. The columns are beats. Read syllables from left to right, following a split word across the downbeat. For example, **pa-** can land at the end of one bar and **per** at the start of the next. Instrumental bars stay blank. If a syllable has an end time, a faint tint shows a hold across bars without repeating the word.
+To check the beat against a recording, choose **Edit bars → Find beats**. Open a local copy of the same version, up to 64 MiB and 10 minutes long. Liner uses the selected meter and looks for rhythmic accents in the file. It doesn't listen to your player, use the microphone, play the file or upload it.
+
+Check the first downbeat and each tempo change. A map can fit the drums but count in half time or start on the wrong beat. Choose **Use this map** or **Replace beat map**, then **Save bars**. Liner saves the map on this device, not the audio or its filename. Your word and rhyme edits stay. If the beat is unclear, Liner keeps your current map.
+
+To correct drift, open **Edit bars → Correct drift or change meter** and mark a later beat. Choose **New tempo or meter** to set a change on the first beat of a bar. The time between marks sets the tempo. **Half** and **Double** change the count without moving the marks. **Use automatic timing** returns to the lyric and player timing without losing word edits.
+
+Each row is one bar. The columns are beats. When the player shares its position, a silent marker follows the beat even between lyrics. With reduced motion, only the beat highlight moves. Read syllables from left to right, following a split word across the downbeat. For example, **pa-** can land at the end of one bar and **per** at the start of the next. Instrumental bars stay blank. If a syllable has an end time, a faint tint shows a hold across bars without repeating the word.
 
 On phones, each bar fits on one line. Liner narrows the text in crowded beats so you never have to scroll sideways. **Edit bars → Zoom** enlarges the lyrics where there's room.
 
@@ -129,7 +135,7 @@ Anyone in the car can see those details, including lines from a timed file you o
 
 ## Download Liner
 
-Choose your package from [Liner v0.4.2](https://github.com/pbjorklund/liner/releases/tag/v0.4.2). Check the package's SHA-256 digest against the release's `SHA256SUMS` file before installing.
+Choose your package from [Liner v0.5.0](https://github.com/pbjorklund/liner/releases/tag/v0.5.0). Check the package's SHA-256 digest against the release's `SHA256SUMS` file before installing.
 
 | System | Download | Reader |
 | --- | --- | --- |
@@ -139,9 +145,9 @@ Choose your package from [Liner v0.4.2](https://github.com/pbjorklund/liner/rele
 | macOS | Universal app ZIP for Apple silicon and Intel | Standalone |
 | Android 8 or later | Debug APK for testing only | Live lyrics or standalone |
 
-If you see **Browser sign-in is unavailable in this build** in v0.3.0, update to v0.4.2 and open Settings.
+If you see **Browser sign-in is unavailable in this build** in v0.3.0, update to v0.5.0 and open Settings.
 
-On Android, update through Obtainium or install the APK over v0.2.0, v0.2.1, v0.2.2, v0.3.0, v0.3.1, v0.3.2, v0.4.0 or v0.4.1. These releases use the same signing key. GitHub Actions builds use temporary keys, so Android may reject an update from one of those builds. Uninstalling Liner removes your settings and local app data.
+On Android, update through Obtainium or install the APK over v0.2.0, v0.2.1, v0.2.2, v0.3.0, v0.3.1, v0.3.2, v0.4.0, v0.4.1 or v0.4.2. These releases use the same signing key. GitHub Actions builds use temporary keys, so Android may reject an update from one of those builds. Uninstalling Liner removes your settings and local app data.
 
 Windows builds lack a publisher signature. macOS builds use an ad hoc signature without notarization.
 
@@ -181,7 +187,7 @@ The build runs Android lint, checks the signature and prints the path to `androi
 
 ## When a song doesn't line up
 
-**Wrong recording?** Use **Track options → Change match**. Liner remembers the Genius selection for that track. The **Genius** link in the top bar opens the selected song or searches for it if there is no match.
+**Wrong recording?** Liner can match a title ending in "(Studio)" or "- Studio" to the plain title by the same artist. It keeps labels such as "(Live)" and "(Remix)" distinct. To pick a different recording on desktop, use **Track options → Change match**. Liner remembers the Genius selection for that track. The **Genius** link in the top bar opens the selected song or searches for it if there is no match.
 
 **Only the first verse?** Lines without timestamps remain visible, but only timed lines can follow playback. If LRCLIB returns a longer plain version of the same recording, Liner uses the extra lines only when the opening text agrees line for line. An incomplete update won't replace a saved copy with just its opening lines. If the source itself ends early, open your own file.
 

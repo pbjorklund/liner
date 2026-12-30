@@ -139,6 +139,11 @@ test("Bars opens on the estimated beat, remembers corrections and can return to 
   const live = page.locator(".measure[aria-current]");
   const cells = live.locator(".bar-cell");
   await live.filter({ hasText: "Seven" }).waitFor();
+  assert.deepEqual(await page.locator(".bar-tempo > *").allTextContents(), [
+    "100 BPM",
+    "3/4",
+    "Estimated",
+  ]);
   assert.deepEqual(await cells.allTextContents(), ["Seven ", "eight ", "nine"]);
   assert.equal(await page.getByRole("dialog").count(), 0);
   await menu(page, "Edit bars");
@@ -165,6 +170,12 @@ test("Bars opens on the estimated beat, remembers corrections and can return to 
 test("edit an unmarked word into two hits, cancel, restart, seek and reset", async (t) => {
   const page = await reader(t, "desktop", "[00:02.875]paper\n[00:06]tail");
   await menu(page, "Bars");
+  await page.locator(".bar-tempo").waitFor();
+  assert.deepEqual(await page.locator(".bar-tempo > *").allTextContents(), [
+    "120 BPM",
+    "4/4",
+    "Default",
+  ]);
   await menu(page, "Edit bars");
   await page.getByLabel("First downbeat (ms)").fill("1000");
   await button(page, "Mark hits").click();

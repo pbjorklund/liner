@@ -184,8 +184,9 @@ function holds(rows: Row[]) {
 }
 function index(rows: Row[], hits: Hit[]) {
   const places = new Map<string, number>();
-  const events = new Set<number>(rows.map((row) => row.start));
-  events.add(rows.at(-1)!.end);
+  // A beat can cross a sustained syllable or a rest without a lyric event.
+  const events = new Set<number>();
+  for (const row of rows) for (const beat of row.beats) events.add(beat);
   for (const hit of hits) {
     const idx = measureAt(rows, hit.at),
       row = rows[idx];

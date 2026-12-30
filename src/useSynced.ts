@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useEffectEvent, useState } from "react";
-import type { Track } from "./timing.ts";
+import { withoutStudio, type Track } from "./timing.ts";
 import { lyricsEpoch, onCacheChange } from "./cacheEvents.ts";
 import {
   readCached,
@@ -141,7 +141,7 @@ export function useSynced(
   ]);
   const remote = useTimedLyrics(
     key,
-    track,
+    { ...track, title: withoutStudio(track.title) },
     local || skipLookup || !ready || !track.artist ? "off" : "search",
   );
   return {

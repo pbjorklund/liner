@@ -143,6 +143,15 @@ test("library refuses ambiguity or duration mismatch, accepts tags, filenames an
   assert.equal(resolve(track, [b]), b);
   assert.equal(resolve(track, [a, b]), undefined);
   assert.equal(resolve(track, [a, b, c]), c);
+  const studio = { ...track, title: "Test (Studio)" };
+  const exact = entry("Fixture - Test (Studio).lrc", line);
+  assert.equal(resolve(studio, [a]), a);
+  assert.equal(resolve(studio, [b]), b);
+  assert.equal(resolve(studio, [a, b]), undefined);
+  assert.equal(resolve(studio, [a, exact]), exact);
+  assert.equal(resolve(studio, [a, exact, { ...exact }]), undefined);
+  assert.equal(resolve(studio, [a, exact, c]), c);
+  assert.equal(resolve({ ...track, title: "Test (Live)" }, [b]), undefined);
   assert.equal(
     resolve(track, [entry("Fixture - Test.lrc", "[length:02:00]\n" + line)]),
     undefined,

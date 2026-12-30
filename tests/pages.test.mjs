@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium, devices } from "playwright-core";
 import { preview } from "vite";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { packagePages } from "../scripts/package-pages.mjs";
@@ -83,6 +83,52 @@ async function verifyDownloads(page, width) {
   }
 }
 
+async function verifyMetronome(browser, base) {
+  const page = await browser.newPage({ viewport: { width: 720, height: 420 } });
+  await page.clock.install();
+  await page.goto(base + "android.html#bars");
+  await page.locator(".bar-needle").waitFor();
+  await page.clock.pauseAt(new Date(Date.now() + 2000));
+  const toggle = () =>
+    page.locator(".demo-heading button").evaluate((el) => el.click());
+  await toggle();
+  let previous = 0;
+  for (const [ms, word, beat] of [
+    [288, "tic", 1],
+    [544, "ket", 2],
+    [608, "ket", 2],
+    [2048, "from", 1],
+  ]) {
+    await page.clock.runFor(ms - previous);
+    previous = ms;
+    await page
+      .locator('[data-pulse="' + beat + '"] [data-live]')
+      .filter({ hasText: word })
+      .waitFor();
+    const position = await page
+      .locator(".measure[aria-current]")
+      .evaluate((row) => {
+        const needle = document
+          .querySelector(".bar-needle")
+          .getBoundingClientRect();
+        const box = row.getBoundingClientRect();
+        return ((needle.left - box.left) / box.width) * 2000;
+      });
+    // The animation must track the virtual player within one 16 ms frame,
+    // even between the old demo's 100 ms samples.
+    assert.ok(
+      Math.abs(position - (ms % 2000)) <= 17,
+      "needle at " + position + " ms",
+    );
+  }
+  await toggle();
+  const needle = page.locator(".bar-needle");
+  const stopped = await needle.boundingBox();
+  await page.clock.runFor(2500);
+  assert.deepEqual(await needle.boundingBox(), stopped);
+  await page.close();
+}
+
 async function verifyDisplays(page) {
   const displays = await page
     .locator(".mode .display")
@@ -151,6 +197,15 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
   const outDir = join(temp, "site");
   const revision = "a".repeat(40);
   await packagePages(outDir, revision);
+  assert.deepEqual((await readdir(join(outDir, "preview"))).sort(), [
+    "android.css",
+    "android.js",
+    "bar-notices.txt",
+  ]);
+  assert.doesNotMatch(
+    await readFile(join(outDir, "preview/android.js"), "utf8"),
+    /OfflineAudioContext|beatWorker|Choose audio file/,
+  );
   const server = await preview({
     configFile: false,
     base: "/liner/",
@@ -263,6 +318,13 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
     const grid = demo.getByRole("region", { name: "Lyrics in bars" });
     const firstBar = grid.locator('.measure[aria-current][data-bar="1"]');
     await firstBar.waitFor();
+    assert.deepEqual(await demo.locator(".bar-tempo > *").allTextContents(), [
+      "120 BPM",
+      "4/4",
+      "Demo",
+    ]);
+    await firstBar.locator('[data-pulse="1"]').waitFor();
+    assert.equal(await grid.locator('[data-timing="estimated"]').count(), 0);
     // The page uses this split to explain how to read the grid.
     const beats = firstBar.locator(".bar-cell");
     assert.match(await beats.nth(0).textContent(), /tic$/);
@@ -388,6 +450,7 @@ test("GitHub Pages: self-contained sleeve, reader gallery and access link under 
     }
   }
   assert.deepEqual(errors, []);
+  await verifyMetronome(browser, base);
   await checkTouch(browser, base);
   const local = await browser.newPage();
   local.on("requestfailed", (request) => errors.push(request.url()));

@@ -1,4 +1,4 @@
-import { normalize, parseLrc, type Track } from "./timing.ts";
+import { normalize, parseLrc, withoutStudio, type Track } from "./timing.ts";
 type Entry = {
   name: string;
   source: string;
@@ -39,14 +39,13 @@ function conflicts(
     (item.length > 0 && Math.abs(item.length - duration) > 2500)
   );
 }
-export function resolve(track: Track, entries: Entry[]) {
-  const title = normalize(track.title);
+function rank(track: Track, entries: Entry[], title: string) {
   const artists = [
     normalize(track.artist),
     normalize(track.artist.split(", ")[0]),
   ].filter(Boolean);
   const id = track.id.match(/^tidal:\/\/track\/(\d+)$/)?.[1];
-  const ranked = entries
+  return entries
     .map((item) => {
       const parts = item.name.split("/");
       const file = parts.pop()!.replace(/\.lrc$/i, "");
@@ -76,6 +75,15 @@ export function resolve(track: Track, entries: Entry[]) {
     })
     .filter((row) => !!row)
     .sort((a, b) => b.score - a.score);
+}
+export function resolve(track: Track, entries: Entry[]) {
+  const exact = rank(track, entries, normalize(track.title));
+  const base = withoutStudio(track.title);
+  // An ambiguous exact result must not fall through to a different file.
+  const ranked =
+    exact.length || base === track.title
+      ? exact
+      : rank(track, entries, normalize(base));
   return ranked[0]?.score === ranked[1]?.score ? undefined : ranked[0]?.item;
 }
 function db() {

@@ -1,8 +1,9 @@
 /// <reference types="vite/client" />
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { measures, type Grid } from "./barGrid.ts";
+import { measures, tempoSections, type Grid } from "./barGrid.ts";
 import type { Estimate } from "./barEstimate.ts";
 import { BeatEditor } from "./BeatEditor.tsx";
+import { RecordingEditor } from "./RecordingEditor.tsx";
 import { defaults, type Playback, type Settings } from "./barSettings.ts";
 import type { CueLine } from "./timing.ts";
 import type { Dictionary, Filter } from "./barRhymes.ts";
@@ -101,6 +102,7 @@ function preview(grid: Grid, duration: number) {
       .map((r) => Math.round(r.start) + " ms")
       .join(" · ");
     return {
+      sections: tempoSections(grid),
       text:
         projected +
         (grid.anchors.length
@@ -123,8 +125,8 @@ export function BarEditor({
 }: EditorProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [history, set] = useState([settings ?? defaults]);
-  const [marking, mark] = useState(
-    () => !lines.some((line) => line.at !== undefined),
+  const [panel, show] = useState<"beat" | "hits" | "recording">(() =>
+    lines.some((line) => line.at !== undefined) ? "beat" : "hits",
   );
   const value = history[history.length - 1];
   const check = useMemo(
@@ -143,7 +145,7 @@ export function BarEditor({
   }, []);
   function save(event: FormEvent) {
     event.preventDefault();
-    if (timed && !check.error) apply(value);
+    if (panel !== "recording" && timed && !check.error) apply(value);
   }
   return (
     <dialog
@@ -156,25 +158,45 @@ export function BarEditor({
         <nav>
           <button
             type="button"
-            aria-pressed={!marking}
-            onClick={() => mark(false)}
+            aria-pressed={panel === "beat"}
+            onClick={() => show("beat")}
           >
             Beat and display
           </button>
           <button
             type="button"
-            aria-pressed={marking}
-            onClick={() => mark(true)}
+            aria-pressed={panel === "hits"}
+            onClick={() => show("hits")}
           >
             Mark hits
           </button>
+          <button
+            type="button"
+            aria-pressed={panel === "recording"}
+            disabled={!!check.error}
+            onClick={() => show("recording")}
+          >
+            Find beats
+          </button>
         </nav>
         {warning && <p role="status">{warning}</p>}
-        {marking ? (
+        {panel === "recording" ? (
+          <RecordingEditor
+            value={value}
+            duration={clock.duration}
+            onReview={(grid) => {
+              if (grid) update({ grid, automatic: false, audio: true });
+              show("beat");
+            }}
+          />
+        ) : panel === "hits" ? (
           <HitEditor {...{ value, lines, dict, clock, update }} />
         ) : (
           <>
-            <BeatEditor {...{ value, estimate, update, clock }} />
+            <BeatEditor
+              {...{ value, estimate, update, clock }}
+              sections={check.sections}
+            />
             {check.text && <p>Projected downbeats: {check.text}</p>}
             <ViewOptions value={value} update={update} />
           </>
@@ -189,7 +211,7 @@ export function BarEditor({
           <button type="button" onClick={() => edit(false)}>
             Cancel
           </button>
-          {settings && (
+          {panel !== "recording" && settings && (
             <button
               type="button"
               onClick={() => {
@@ -206,12 +228,15 @@ export function BarEditor({
           )}
           <button
             type="button"
-            disabled={history.length === 1}
+            disabled={history.length === 1 || panel === "recording"}
             onClick={() => set((h) => h.slice(0, -1))}
           >
             Undo
           </button>
-          <button className="primary" disabled={!!check.error || !timed}>
+          <button
+            className="primary"
+            disabled={panel === "recording" || !!check.error || !timed}
+          >
             Save bars
           </button>
         </footer>
